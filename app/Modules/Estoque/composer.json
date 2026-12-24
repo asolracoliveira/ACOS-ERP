@@ -1,0 +1,30 @@
+{
+    "name": "nwidart/estoque",
+    "description": "",
+    "authors": [
+        {
+            "name": "Nicolas Widart",
+            "email": "n.widart@gmail.com"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [],
+            "aliases": {
+
+            }
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Modules\\Estoque\\": "",
+            "App\\Modules\\Estoque\\Database\\Factories\\": "Database/Factories/",
+            "App\\Modules\\Estoque\\Database\\Seeders\\": "Database/Seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Modules\\Estoque\\Tests\\": "Tests/"
+        }
+    }
+}

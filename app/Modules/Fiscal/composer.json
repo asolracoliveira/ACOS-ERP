@@ -1,0 +1,30 @@
+{
+    "name": "nwidart/fiscal",
+    "description": "",
+    "authors": [
+        {
+            "name": "Nicolas Widart",
+            "email": "n.widart@gmail.com"
+        }
+    ],
+    "extra": {
+        "laravel": {
+            "providers": [],
+            "aliases": {
+
+            }
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Modules\\Fiscal\\": "",
+            "App\\Modules\\Fiscal\\Database\\Factories\\": "Database/Factories/",
+            "App\\Modules\\Fiscal\\Database\\Seeders\\": "Database/Seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Modules\\Fiscal\\Tests\\": "Tests/"
+        }
+    }
+}

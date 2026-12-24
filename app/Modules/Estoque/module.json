@@ -1,0 +1,11 @@
+{
+    "name": "Estoque",
+    "alias": "estoque",
+    "description": "",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "App\\Modules\\Estoque\\Providers\\EstoqueServiceProvider"
+    ],
+    "files": []
+}

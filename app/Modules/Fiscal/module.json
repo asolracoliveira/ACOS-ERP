@@ -1,0 +1,11 @@
+{
+    "name": "Fiscal",
+    "alias": "fiscal",
+    "description": "",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "App\\Modules\\Fiscal\\Providers\\FiscalServiceProvider"
+    ],
+    "files": []
+}

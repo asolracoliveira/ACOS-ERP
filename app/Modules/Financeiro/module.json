@@ -1,0 +1,11 @@
+{
+    "name": "Financeiro",
+    "alias": "financeiro",
+    "description": "",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "App\\Modules\\Financeiro\\Providers\\FinanceiroServiceProvider"
+    ],
+    "files": []
+}

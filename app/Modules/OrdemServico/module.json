@@ -1,0 +1,11 @@
+{
+    "name": "OrdemServico",
+    "alias": "ordemservico",
+    "description": "",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "App\\Modules\\OrdemServico\\Providers\\OrdemServicoServiceProvider"
+    ],
+    "files": []
+}

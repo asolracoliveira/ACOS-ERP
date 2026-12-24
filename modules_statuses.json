@@ -1,0 +1,7 @@
+{
+    "Core": true,
+    "Financeiro": true,
+    "Estoque": true,
+    "OrdemServico": true,
+    "Fiscal": true
+}
