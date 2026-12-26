@@ -5,11 +5,11 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Fase 1 concluída no repositório** — Release 0 preparada (runbook, backup/restore testados, health check, template de produção); implantação pendente de domínio/hospedagem |
-| Versão | 1.9 |
+| Status | **Replanejamento do ecossistema aprovado (v2.0)** — foco atual no ACOS-ERP: tema visual ACOS + cadastros (clientes, fornecedores, produtos) + financeiro; ACOSped com padronização futura documentada |
+| Versão | 2.0 |
 | Data | 26/12/2026 |
-| Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0 e pesquisa de interface (seção 14.12) |
-| Próxima etapa | **Definir domínio/hospedagem (Q-12 a Q-14) para implantar a Release 0 ou iniciar a Fase 2 — Empresas, usuários e segurança** |
+| Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
+| Próxima etapa | **Iniciar frente visual do ACOS-ERP (tema ACOS no Filament 5) e em seguida cadastros de clientes, fornecedores, produtos e financeiro** |
 
 > Este é o documento único de referência do projeto. Ele consolida, padroniza e substitui operacionalmente os dois documentos de origem, que permanecem apenas como histórico. Nenhuma implementação deve começar antes da conclusão da Fase 0 e da aprovação explícita das decisões pendentes.
 
@@ -43,6 +43,22 @@ A direção técnica consolidada é:
 - **Idioma:** português do Brasil; moeda BRL; timezone `America/Sao_Paulo`; locale `pt_BR`;
 - **Versionamento:** Git desde o primeiro commit, em repositório privado.
 
+### 1.1 Ecossistema ACOS e foco atual (v2.0)
+
+O ACOS-ERP integra o **ecossistema ACOS** ao lado do **ACOSped**:
+
+- **ACOS-ERP (este documento):** ERP modular de retaguarda, multiempresa/multifilial, voltado a gestão empresarial — inclui empresas/usuários/papéis, cadastros (clientes, fornecedores, produtos), estoque, financeiro, OS/chamados (módulo opcional), fiscal de retaguarda e relatórios. Não faz salão, PDV, KDS, cardápio digital ou delivery operacional.
+- **ACOSped:** sistema operacional de food/restaurantes, multiempresa e enxuto — cardápio, mesas, PDV, cozinha, pedidos, delivery, caixa, entregas, equipe e emissão de cupom fiscal ao consumidor. Fica em projeto separado; a padronização futura para Filament 5 + tema ACOS está documentada em `ACOSped_Padronizacao_Futura.md`.
+- **Base comum:** identidade visual ACOS (originalmente criada no ACOSped), convenções de engenharia e futura integração por API/eventos, **sem banco compartilhado**.
+
+**Foco atual do desenvolvimento (26/12/2026):** ACOS-ERP, nas frentes:
+
+1. frente visual ACOS (tema Filament 5 baseado no layout do ACOSped);
+2. cadastro de **clientes**, **fornecedores** e **produtos**;
+3. **financeiro** (plano de contas, contas a pagar/receber, baixas, relatórios).
+
+O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog de fundação. A migração de UI do ACOSped e a integração entre os sistemas ficam para fases futuras.
+
 ---
 
 ## 2. Decisões consolidadas
@@ -59,9 +75,9 @@ A direção técnica consolidada é:
 | D-008 | Autenticação web | Sessão Laravel + CSRF + cookies seguros | Sem JWT artesanal; Sanctum apenas para API futura |
 | D-009 | Interface | **Filament 5 + Livewire 4 + Tailwind + Vite** (Q-24 resolvida em 24/12/2026) | Interface em pt-BR; atualizar do Filament 3.3.57 existente |
 | D-010 | Produção | Produção desde a primeira entrega segura | Release 0 antes dos módulos de negócio |
-| D-011 | Prioridade funcional | Ordem de serviço e financeiro | Chamados e cadastros sustentam esse núcleo |
+| D-011 | Prioridade funcional | **Foco atual (v2.0): cadastros de clientes, fornecedores e produtos + financeiro**; OS/chamados ficam como módulo opcional posterior | Replanejamento de 26/12/2026 |
 | D-012 | Estoque | Módulo já implementado mantido como base (Q-30); expansão completa (estoque/inventário/compras) fora do foco inicial | Produto será catálogo na primeira versão do Financeiro/OS; Estoque existente permanece funcional e testado |
-| D-013 | PDV híbrido | Planejado para fase futura | Preparar arquitetura, não implementar agora |
+| D-013 | PDV híbrido / operação food | Pertence ao **ACOSped**; no ACOS-ERP apenas integração futura por API/eventos | Não implementar PDV/cardápio/KDS no ERP |
 | D-014 | IDs e dinheiro | **UUID como chave primária em todas as tabelas** (Q-27); **valores monetários em centavos** (`bigInteger`, sufixo `_cents`, nunca float — Q-26) | UUID também em `grupo_uuid` de parcelamentos/recorrências e identificadores de sincronização/externos |
 | D-015 | Segurança | Security by Design e Security by Default | Segurança é propriedade de todos os módulos, não um módulo isolado |
 | D-016 | Documentação | Evoluir junto ao código e registrar decisões em ADR | Este documento é a base; decisões novas devem ser registradas e versionadas |
@@ -74,6 +90,11 @@ A direção técnica consolidada é:
 | D-023 | Auditoria inicial | Tabela `audit_logs` append-only (UUID, empresa, usuário, ação, entidade, `changes` jsonb, IP, user agent); trait `Auditable` nos models do Estoque; eventos de login/login_failed/logout | Dados sensíveis (senhas, tokens, segredos) filtrados; sem coluna de updated_at |
 | D-024 | Autenticação | Login/logout nativos do Filament 5 (sessão Laravel, `session()->regenerate()` no login, invalidação no logout), rate limit de 5 tentativas/min por IP no login, registro público desativado, sem JWT | Primeiro admin via `DatabaseSeeder` usando `ACOS_ADMIN_EMAIL`/`ACOS_ADMIN_PASSWORD` (`config/admin.php`); se a senha não existir, gera aleatória e exibe uma vez no console |
 | D-025 | Release 0 (preparação) | Runbook em `docs/RELEASE_0.md`; `.env.production.example`; health check `/up` testado; scripts `scripts/backup.sh` e `scripts/restore-db.sh`; seeder de produção exige `ACOS_COMPANY_*` e `ACOS_ADMIN_*`; implantação real bloqueada até definir domínio/hospedagem | Backup local não substitui cópia externa; teste de restauração em banco separado validado em desenvolvimento; pendências de hardening (usuário Postgres separado, HTTPS/proxy) registradas no runbook |
+| D-026 | Ecossistema | **ACOS-ERP** (ERP modular de retaguarda) e **ACOSped** (operação food enxuta + cupom fiscal ao consumidor) são produtos separados, com bancos separados e identidade ACOS comum | Integração futura por API versionada/eventos; sem banco compartilhado; detalhes em `ACOS_Ecossistema_Visao_e_Arquitetura.md` |
+| D-027 | Design compartilhado | Portar o visual do ACOSped para o **tema Filament 5 do ACOS-ERP** agora; a migração do ACOSped para Filament 5 + tema ACOS fica documentada para o futuro (`ACOSped_Padronizacao_Futura.md`) | Opção A confirmada pelo dono; o Alpine permanece como comportamento local dentro do Filament |
+| D-028 | Fronteira fiscal | **ACOSped** emite cupom fiscal ao consumidor; **ACOS-ERP** cuidará de retaguarda fiscal/relatórios e receberá documentos emitidos | Detalhes (NFC-e/CF-e/SAT, NF-e de venda, quem é mestre da configuração) ficam para fase futura; módulo `Fiscal` do ERP congelado até decisão |
+| D-029 | Prioridade ativa | ACOS-ERP: tema visual ACOS → cadastros (clientes, fornecedores, produtos) → financeiro; ACOSped e integração entram depois | CRUD de empresas/usuários/papéis permanece no backlog de fundação |
+| D-030 | Fiscal (estudo futuro) | Referência para estudo/implementação futura no ERP: `nfephp-org/sped-nfe` (https://github.com/nfephp-org/sped-nfe); o repositório antigo `nfephp-org/nfephp` está descontinuado pelo próprio projeto | Não implementar fiscal agora; módulo `Fiscal` congelado até definição de escopo (NFC-e/CF-e/NF-e) |
 
 ---
 
@@ -1200,6 +1221,10 @@ Forma de trabalhar em cada fase:
 - Documentação oficial do Laravel: https://laravel.com/docs
 - Documentação oficial do PostgreSQL: https://www.postgresql.org/docs/
 - Documentação oficial do Livewire: https://livewire.laravel.com/docs
+- Fiscal (estudo futuro no ERP):
+  - NFePHP (`nfephp-org/nfephp`) — https://github.com/nfephp-org/nfephp — **repositório legado/descontinuado** pelo próprio projeto; usar apenas como referência histórica/estudo;
+  - SPED-NFe (`nfephp-org/sped-nfe`) — https://github.com/nfephp-org/sped-nfe — biblioteca PHP indicada para estudo/implementação futura de NF-e/NFC-e no ACOS-ERP;
+  - o ACOSped terá escopo fiscal próprio para cupom fiscal ao consumidor (ver `ACOS_Ecossistema_Visao_e_Arquitetura.md`).
 
 Conferir versões e requisitos vigentes na retomada.
 
@@ -1430,5 +1455,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 1.7 | 26/12/2026 | Core refatorado (`6a20789`): pivot `company_user` com papel por empresa (`CompanyRole`), empresa ativa, Policies do Estoque, auditoria inicial (`audit_logs`/`Auditable`/eventos de auth) e testes de isolamento/permissões; decisões D-022 e D-023 registradas |
 | 1.8 | 26/12/2026 | Autenticação/fundação validada (`37ceaa9`): testes de login, logout, rate limit (5 tentativas/min), rotas protegidas, bloqueio de registro público e empresa inativa; primeiro admin via seeder com credenciais de ambiente ou senha aleatória (`config/admin.php`); decisão D-024 registrada |
 | 1.9 | 26/12/2026 | Release 0 preparada (`c96b53b`): runbook de produção, `.env.production.example`, health check `/up`, backup/restauração testados em banco separado, seeder de produção com dados de ambiente, README/AGENTS/CLAUDE atualizados; decisão D-025 registrada; Fase 1 concluída no repositório |
+| 2.0 | 26/12/2026 | Replanejamento do ecossistema ACOS: ACOS-ERP (retaguarda) x ACOSped (operação food + cupom fiscal); foco atual do ERP em tema visual ACOS + cadastros (clientes, fornecedores, produtos) + financeiro; padronização futura do ACOSped documentada; decisões D-026 a D-029 |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
