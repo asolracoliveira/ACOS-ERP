@@ -1,58 +1,85 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ACOS-ERP
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ERP modular da ACOtech, preparado para multiempresa e multifilial, em construção sobre Laravel 13 + Filament 5.
 
-## About Laravel
+**Status:** Fase 0 concluída; Fase 1 em andamento — fundação, Core multiempresa, autenticação e preparação da Release 0. O módulo **Estoque** já está implementado e testado; Financeiro, Ordem de Serviço e Fiscal ainda são esqueletos.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Documentação
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- [Documento Mestre do Projeto](docs/ACOS-ERP_Documento_Mestre.md) — fonte da verdade para escopo, decisões (ADRs/Qs), segurança, roadmap e Fase 0.
+- [Release 0 — runbook de produção](docs/RELEASE_0.md) — checklist, deploy, backup, restauração, rollback e health check.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Stack
 
-## Learning Laravel
+- PHP 8.4 (container Docker `php:8.4-fpm-alpine`)
+- Laravel 13 + Filament 5 + Livewire 4 + Tailwind CSS 4 + Vite
+- PostgreSQL 15 + Redis 7
+- Nginx 1.27 (Docker Compose)
+- Testes: PHPUnit 12
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Ambiente local
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+O ambiente oficial é o Docker Compose do projeto (o host não precisa ter PHP, Composer, Node ou PostgreSQL instalados).
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+docker compose up -d
+docker compose ps
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Os comandos Artisan devem rodar como `www-data` para manter corretamente a posse dos arquivos de cache:
 
-## Contributing
+```bash
+docker compose exec -u www-data app php artisan about
+docker compose exec -u www-data app php artisan test
+docker compose exec -u www-data app php artisan migrate --force
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- Aplicação: `http://localhost` (ou IP do servidor)
+- Painel: `/admin`
+- Health check: `/up`
 
-## Code of Conduct
+> O container `app` de runtime não inclui Composer nem Node. O Composer foi usado de forma temporária no container durante a atualização de dependências; em produção, instale/compile no build/CI.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Configuração
 
-## Security Vulnerabilities
+- Copie `.env.example` para `.env` apenas em desenvolvimento e ajuste os valores localmente.
+- Nunca versione `.env`, `.env.production` ou credenciais.
+- Para produção, use `.env.production.example` como modelo e siga `docs/RELEASE_0.md`.
+- O primeiro administrador é criado pelo `DatabaseSeeder` com `ACOS_ADMIN_EMAIL`/`ACOS_ADMIN_PASSWORD` (e, em produção, `ACOS_COMPANY_CORPORATE_NAME`/`ACOS_COMPANY_CNPJ`). Se a senha não for definida em desenvolvimento, uma senha aleatória é gerada e mostrada uma vez no console.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Estrutura principal
 
-## License
+```text
+app/
+├── Models/                    # User (auth, membros de empresas)
+├── Modules/
+│   ├── Core/                  # empresas, pivot company_user, papéis, auditoria
+│   ├── Estoque/               # armazéns, produtos, lotes, séries, movimentações, balança Toledo
+│   ├── Financeiro/            # esqueleto
+│   ├── OrdemServico/          # esqueleto
+│   └── Fiscal/                # esqueleto
+├── Providers/Filament/        # painel admin (tenant Company)
+database/                      # migrations, factories, seeders
+docs/                          # Documento Mestre e runbook da Release 0
+scripts/                       # backup.sh, restore-db.sh
+tests/                         # Feature e Unit
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Papéis e isolamento
+
+- O vínculo usuário-empresa fica em `company_user` com papel por empresa (`admin`, `gestor`, `financeiro`, `tecnico`, `leitura`).
+- O painel Filament lista apenas empresas ativas em que o usuário é membro; acesso a tenant de outra empresa é bloqueado.
+- Policies por módulo restringem operações por papel; a autorização é sempre validada no backend.
+- O módulo Estoque registra auditoria em `audit_logs` (criação, alteração, exclusão) e eventos de login/logout/falha de login.
+
+## Backup e restauração
+
+```bash
+# backup do banco + storage/app
+BACKUP_DIR=/var/backups/acos-erp scripts/backup.sh
+
+# restauração (exige confirmação explícita)
+scripts/restore-db.sh /caminho/backup.dump --yes
+```
+
+Detalhes, cron, teste de restauração e rollback estão em [docs/RELEASE_0.md](docs/RELEASE_0.md).
