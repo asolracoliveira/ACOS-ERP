@@ -1,0 +1,1434 @@
+# ACOS-ERP — Documento Mestre do Projeto
+
+| Campo | Conteúdo |
+|---|---|
+| Nome | **ACOS-ERP** (definitivo) |
+| Organização | ACOtech |
+| Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
+| Status | **Fase 1 concluída no repositório** — Release 0 preparada (runbook, backup/restore testados, health check, template de produção); implantação pendente de domínio/hospedagem |
+| Versão | 1.9 |
+| Data | 26/12/2026 |
+| Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0 e pesquisa de interface (seção 14.12) |
+| Próxima etapa | **Definir domínio/hospedagem (Q-12 a Q-14) para implantar a Release 0 ou iniciar a Fase 2 — Empresas, usuários e segurança** |
+
+> Este é o documento único de referência do projeto. Ele consolida, padroniza e substitui operacionalmente os dois documentos de origem, que permanecem apenas como histórico. Nenhuma implementação deve começar antes da conclusão da Fase 0 e da aprovação explícita das decisões pendentes.
+
+---
+
+## 1. Sumário executivo
+
+O **ACOS-ERP** será um ERP modular, multiempresa, preparado para multifilial e para evolução de longo prazo, começando como sistema interno da ACOtech e podendo atender pequenas e médias empresas no futuro.
+
+A primeira entrega terá foco em:
+
+1. fundação Laravel segura e publicável;
+2. autenticação, usuários, empresas e permissões;
+3. cadastros essenciais;
+4. financeiro centralizado;
+5. chamados técnicos;
+6. ordens de serviço;
+7. relatórios simples, dashboard e auditoria.
+
+A produção fará parte do trabalho desde a primeira entrega segura: primeiro uma **Release 0** com infraestrutura, autenticação e health check; depois os módulos serão liberados de forma incremental, testável e reversível.
+
+A direção técnica consolidada é:
+
+- **Backend:** Laravel 13;
+- **Banco:** PostgreSQL;
+- **Interface:** Filament 5 + Livewire 4 + Alpine.js + Tailwind CSS + Vite (painel administrativo; atualizar do Filament 3.3 existente);
+- **Build:** Vite;
+- **Testes:** Pest ou PHPUnit, conforme padrão do instalador;
+- **Arquitetura:** monólito modular, sem microsserviços prematuros;
+- **Autenticação web inicial:** sessão nativa do Laravel, sem JWT artesanal;
+- **Idioma:** português do Brasil; moeda BRL; timezone `America/Sao_Paulo`; locale `pt_BR`;
+- **Versionamento:** Git desde o primeiro commit, em repositório privado.
+
+---
+
+## 2. Decisões consolidadas
+
+| ID | Tema | Direção consolidada | Observação |
+|---|---|---|---|
+| D-001 | Nome | **ACOS-ERP** (definitivo) | Não propagar o nome antigo para código, banco, UI ou repositório |
+| D-002 | Produto | ERP próprio da ACOtech, com evolução para pequenas e médias empresas | Produto de longo prazo, não apenas script interno |
+| D-003 | Banco | PostgreSQL | Substitui definitivamente a ideia anterior de MariaDB |
+| D-004 | Framework | Laravel 13 | Preservar regras de negócio e segurança, usando recursos nativos |
+| D-005 | Arquitetura | Monólito modular com fronteiras claras | Avaliar extração futura somente quando houver necessidade real |
+| D-006 | Multiempresa | Obrigatória desde o início; pivot `company_user` com papel por empresa (Q-25) | Todas as tabelas de domínio devem ter `company_id` |
+| D-007 | Multifilial | Requisito de arquitetura de longo prazo | Entrada da entidade `branches` na v1 ainda depende da decisão Q-03 |
+| D-008 | Autenticação web | Sessão Laravel + CSRF + cookies seguros | Sem JWT artesanal; Sanctum apenas para API futura |
+| D-009 | Interface | **Filament 5 + Livewire 4 + Tailwind + Vite** (Q-24 resolvida em 24/12/2026) | Interface em pt-BR; atualizar do Filament 3.3.57 existente |
+| D-010 | Produção | Produção desde a primeira entrega segura | Release 0 antes dos módulos de negócio |
+| D-011 | Prioridade funcional | Ordem de serviço e financeiro | Chamados e cadastros sustentam esse núcleo |
+| D-012 | Estoque | Módulo já implementado mantido como base (Q-30); expansão completa (estoque/inventário/compras) fora do foco inicial | Produto será catálogo na primeira versão do Financeiro/OS; Estoque existente permanece funcional e testado |
+| D-013 | PDV híbrido | Planejado para fase futura | Preparar arquitetura, não implementar agora |
+| D-014 | IDs e dinheiro | **UUID como chave primária em todas as tabelas** (Q-27); **valores monetários em centavos** (`bigInteger`, sufixo `_cents`, nunca float — Q-26) | UUID também em `grupo_uuid` de parcelamentos/recorrências e identificadores de sincronização/externos |
+| D-015 | Segurança | Security by Design e Security by Default | Segurança é propriedade de todos os módulos, não um módulo isolado |
+| D-016 | Documentação | Evoluir junto ao código e registrar decisões em ADR | Este documento é a base; decisões novas devem ser registradas e versionadas |
+| D-017 | Ambiente | Host Linux (Fedora Aurora); desenvolvimento e execução via **Docker Compose do projeto** com PHP 8.4 (Q-29) | Premissa anterior de Distrobox `dev-box` descartada; `psql`, PHP e Node do host não são usados no projeto |
+| D-018 | Hospedagem | Preferência por VPS Linux com Nginx, PHP-FPM, PostgreSQL e Redis | Hospedagem compartilhada só se atender todos os requisitos |
+| D-019 | Produção | Deploy, backup, restauração, health check e rollback documentados e testados | Não publicar funcionalidade incompleta sem proteção |
+| D-020 | Dados e tempo | PostgreSQL 15 mantido na Fase 1 (Q-31); timestamps em UTC (`timestamptz`), exibição em `America/Sao_Paulo`; `date` para vencimentos/competências | Planejar upgrade do PostgreSQL para 17/18 antes da produção |
+| D-021 | Git | Repositório privado `https://github.com/asolracoliveira/ACOS-ERP`, branch `main`; deploy key SSH no servidor `192.168.0.164`; baseline commit `9515a9a` | `.env`, `vendor/` e `node_modules/` fora do versionamento |
+| D-022 | Papéis e autorização | Papel por empresa via enum `CompanyRole` em `company_user` (`admin`, `gestor`, `financeiro`, `tecnico`, `leitura`), Policies por módulo e autorização sempre no backend | `spatie/laravel-permission` + Filament Shield **não adotados nesta fase** (5 papéis fixos; reavaliar quando houver permissões granulares por usuário) |
+| D-023 | Auditoria inicial | Tabela `audit_logs` append-only (UUID, empresa, usuário, ação, entidade, `changes` jsonb, IP, user agent); trait `Auditable` nos models do Estoque; eventos de login/login_failed/logout | Dados sensíveis (senhas, tokens, segredos) filtrados; sem coluna de updated_at |
+| D-024 | Autenticação | Login/logout nativos do Filament 5 (sessão Laravel, `session()->regenerate()` no login, invalidação no logout), rate limit de 5 tentativas/min por IP no login, registro público desativado, sem JWT | Primeiro admin via `DatabaseSeeder` usando `ACOS_ADMIN_EMAIL`/`ACOS_ADMIN_PASSWORD` (`config/admin.php`); se a senha não existir, gera aleatória e exibe uma vez no console |
+| D-025 | Release 0 (preparação) | Runbook em `docs/RELEASE_0.md`; `.env.production.example`; health check `/up` testado; scripts `scripts/backup.sh` e `scripts/restore-db.sh`; seeder de produção exige `ACOS_COMPANY_*` e `ACOS_ADMIN_*`; implantação real bloqueada até definir domínio/hospedagem | Backup local não substitui cópia externa; teste de restauração em banco separado validado em desenvolvimento; pendências de hardening (usuário Postgres separado, HTTPS/proxy) registradas no runbook |
+
+---
+
+## 3. Visão, público e princípios
+
+### 3.1 Visão
+
+Construir um ERP próprio para a ACOtech, inicialmente para uso interno e posteriormente para pequenas e médias empresas. Tratar o produto como solução de longo prazo, modular, multiempresa, multifilial e preparada para expansão.
+
+### 3.2 Fluxo de trabalho
+
+```text
+pesquisa → arquitetura → documentação → planejamento → modelagem
+→ protótipos → desenvolvimento → testes → implantação
+```
+
+### 3.3 Princípios
+
+- Segurança e privacidade são requisitos transversais.
+- Toda decisão arquitetural relevante deve ser registrada em ADR com contexto, alternativas, decisão, justificativa, consequências e status.
+- A documentação deve evoluir junto ao código, com histórico de versões.
+- Antes de executar comandos, explicar finalidade, resultado esperado e alterações.
+- Depois de cada etapa, atualizar a documentação.
+- Não iniciar módulos avançados antes de validar a fundação.
+- Nenhuma fase é concluída apenas por ter sido discutida.
+
+---
+
+## 4. Escopo funcional
+
+### 4.1 Versão inicial — foco e prioridades
+
+Prioridades da primeira versão:
+
+1. ordens de serviço;
+2. chamados técnicos;
+3. financeiro;
+4. cadastros essenciais;
+5. relatórios simples;
+6. segurança desde a primeira migration;
+7. publicação controlada desde a fundação;
+8. backup, restauração, logs, health check e rollback desde a primeira entrega.
+
+### 4.2 Fundação, autenticação e usuários
+
+- login;
+- logout;
+- alteração de senha;
+- recuperação de senha preparada, dependente de e-mail configurado;
+- cadastro de usuários apenas por administrador;
+- desativação de usuário;
+- sem cadastro público;
+- seleção de empresa ativa;
+- primeiro administrador criado por seeder, usando variáveis de ambiente ou valores locais destinados apenas ao desenvolvimento, sem senha fixa versionada;
+- perfis iniciais por empresa:
+  - `admin`;
+  - `gestor`;
+  - `financeiro`;
+  - `tecnico`;
+  - `leitura`.
+
+### 4.3 Empresas e vínculos
+
+Mesmo que inicialmente exista apenas a ACOtech, o banco deve nascer preparado para poucas empresas.
+
+Campos de `companies`:
+
+- razão social;
+- nome fantasia;
+- CPF/CNPJ;
+- inscrição estadual;
+- telefone;
+- e-mail;
+- endereço;
+- logo;
+- status;
+- usuários vinculados;
+- papel do usuário em cada empresa.
+
+Tabelas-base:
+
+- `companies`;
+- `company_user` (pivot com papel/perfil por empresa — Q-25);
+- `company_id` em `users` deixa de ser a única forma de vínculo; o acesso é resolvido pelo pivot.
+
+Todas as tabelas de negócio devem possuir `company_id`.
+
+**Filial:** a visão original exige multifilial. A decisão sobre incluir `branches` já na fundação (Q-03) ainda está pendente; nenhum módulo pode impedir a inclusão futura de filial.
+
+### 4.4 Cadastros essenciais
+
+- `customers` (clientes);
+- `suppliers` (fornecedores);
+- `products` (produtos);
+- `services` (serviços);
+- `equipment` (equipamentos dos clientes);
+- `payment_methods` (meios de pagamento);
+- `financial_accounts` (contas bancárias/caixas);
+- `chart_of_accounts` (plano de contas);
+- `users` (usuários).
+
+**Produtos na primeira versão:** catálogo para utilização nas ordens de serviço. Controle completo de estoque, inventário, compras e movimentações fica fora da primeira entrega, salvo decisão posterior.
+
+### 4.5 Plano de contas
+
+Estrutura hierárquica com autorrelacionamento:
+
+- `id` (UUID);
+- `company_id` (FK);
+- `parent_id` (self FK, opcional);
+- `code`;
+- `name`;
+- `type`: `income` (receita) ou `expense` (despesa);
+- `allows_posting`;
+- `is_active`.
+
+Exemplo:
+
+```text
+DESPESAS
+└── OPERACIONAIS
+    ├── COMBUSTIVEL
+    ├── HOSPEDAGEM
+    └── TELEFONIA
+```
+
+### 4.6 Financeiro
+
+Usar um motor financeiro central para contas a pagar e a receber.
+
+#### 4.6.1 Tabela `financial_entries`
+
+Campos principais (nomes em inglês; valores monetários em centavos com sufixo `_cents`):
+
+- `id` (UUID);
+- `company_id` (FK);
+- `type`: `payable` (pagar) ou `receivable` (receber);
+- `chart_of_account_id` (FK);
+- `customer_id`, quando for recebimento;
+- `supplier_id`, quando for pagamento;
+- `service_order_id`, opcional;
+- `description`;
+- `document_number`;
+- `issue_date`;
+- `competence_date`;
+- `due_date`;
+- `original_amount_cents`;
+- `discount_cents`;
+- `interest_cents`;
+- `penalty_cents`;
+- `settled_amount_cents`;
+- `status`;
+- `entry_type`: `one_time` (eventual), `recurring` (recorrente) ou `installment` (parcelado);
+- `group_uuid`;
+- `installment_number`;
+- `total_installments`;
+- `notes`;
+- `created_by`;
+- `updated_by`;
+- timestamps;
+- soft delete, quando aplicável.
+
+#### 4.6.2 Tabela `financial_settlements`
+
+Permite pagamento ou recebimento parcial:
+
+- `id` (UUID);
+- `company_id` (FK);
+- `financial_entry_id` (FK);
+- `settlement_date`;
+- `amount_cents`;
+- `payment_method_id` (FK);
+- `financial_account_id` (FK);
+- `interest_cents`;
+- `penalty_cents`;
+- `discount_cents`;
+- `notes`;
+- `created_by`.
+
+#### 4.6.3 Regras do financeiro
+
+- lançamento eventual gera um registro;
+- recorrência gera registros mensais com `grupo_uuid`;
+- parcelamento gera parcelas dentro de uma transação;
+- cálculo de vencimento deve tratar corretamente meses com menos dias;
+- permitir baixa parcial;
+- impedir baixa acima do saldo sem confirmação/regra explícita;
+- lançamentos baixados não podem ser apagados;
+- cancelamentos devem preservar histórico;
+- uma ordem de serviço concluída poderá gerar conta a receber mediante ação e confirmação do usuário;
+- operações financeiras críticas devem usar `DB::transaction()`;
+- relatórios por período, status, cliente, fornecedor, plano de contas e empresa;
+- valores monetários sempre em centavos (`bigInteger` com sufixo `_cents`), nunca `float` (Q-26);
+- timestamps em UTC (`timestamptz`), exibição em `America/Sao_Paulo`; `date` para vencimentos e competências;
+- status possíveis do lançamento ainda serão definidos na modelagem.
+
+### 4.7 Chamados
+
+O chamado deve ser separado da ordem de serviço e poder ser convertido em OS.
+
+Campos:
+
+- número sequencial por empresa;
+- cliente;
+- contato;
+- equipamento opcional;
+- título;
+- descrição;
+- prioridade;
+- origem;
+- técnico responsável;
+- status;
+- data de abertura;
+- prazo;
+- anexos;
+- histórico;
+- conversão do chamado em ordem de serviço.
+
+Status sugeridos:
+
+- `aberto`;
+- `triagem`;
+- `aguardando_cliente`;
+- `agendado`;
+- `convertido_em_os`;
+- `concluido`;
+- `cancelado`.
+
+### 4.8 Ordens de serviço
+
+Campos essenciais:
+
+- número sequencial por empresa;
+- cliente;
+- chamado de origem opcional;
+- equipamento;
+- técnico responsável;
+- prioridade;
+- defeito relatado;
+- diagnóstico;
+- solução aplicada;
+- observações internas;
+- observações para o cliente;
+- data de abertura;
+- data de início;
+- previsão;
+- data de conclusão;
+- status;
+- valor de produtos;
+- valor de serviços;
+- desconto;
+- total;
+- situação financeira;
+- anexos;
+- histórico de alterações.
+
+Itens da ordem:
+
+- tipo: produto ou serviço;
+- item relacionado opcional;
+- descrição copiada no momento do lançamento;
+- quantidade;
+- valor unitário;
+- custo opcional;
+- subtotal.
+
+Status sugeridos:
+
+- `rascunho`;
+- `aberta`;
+- `em_andamento`;
+- `aguardando_cliente`;
+- `aguardando_peca`;
+- `concluida`;
+- `entregue`;
+- `cancelada`.
+
+Regras:
+
+- numeração sequencial por empresa, com definição pendente sobre reinício por ano ou sequência contínua;
+- geração de conta a receber ao concluir deve ocorrer somente após confirmação do usuário;
+- anexos e histórico devem ser preservados;
+- alterações de status e geração financeira devem ser auditadas;
+- impressão/PDF fica para momento posterior, salvo decisão contrária.
+
+### 4.9 Relatórios e dashboard
+
+- contas a pagar por período;
+- contas a receber por período;
+- vencidas;
+- fluxo previsto;
+- receitas e despesas por plano de contas;
+- ordens de serviço por status;
+- ordens de serviço por técnico;
+- faturamento originado por ordens de serviço;
+- clientes com mais ordens;
+- painel inicial com indicadores essenciais;
+- filtros por empresa e período;
+- exportações e paginação/limites para evitar consultas excessivas.
+
+### 4.10 Fora do escopo da primeira versão — evolução futura
+
+> **Nota (Q-30):** o módulo `Estoque` já existe no servidor e será **mantido** como base oficial (armazéns, produtos, lotes, séries, movimentações, exportação Toledo e testes). A lista abaixo refere-se à expansão completa de estoque e aos verticais que ainda não existem.
+
+- expansão de estoque e operações comerciais completas (inventário, compras, transferências etc.);
+- lote, validade, número de série, conversão de unidades, produtos pesáveis e carga para balanças (o que já está implementado no módulo Estoque permanece);
+- açougues e casas de carnes: desossa por carcaça, caixaria, rendimento e rastreabilidade;
+- minimercados e padarias;
+- restaurantes: mesas, comandas, pedidos mobile, cardápio digital, impressão por setor, delivery;
+- PDV web e local;
+- sincronização offline do PDV;
+- integração fiscal NF-e/NFC-e conforme requisitos aplicáveis;
+- pagamentos integrados;
+- dashboards de vendas em tempo real;
+- eventos: controle de fichas;
+- integrações externas e aplicativos futuros;
+- aplicativo móvel;
+- expansão SaaS e operação comercial multi-cliente.
+
+---
+
+## 5. Arquitetura e stack
+
+### 5.1 Stack oficial
+
+| Componente | Definição |
+|---|---|
+| Framework | Laravel 13 |
+| PHP | Manter a versão instalada e validada; não atualizar, rebaixar ou reinstalar sem autorização |
+| Banco oficial | PostgreSQL |
+| Extensão PHP | `pdo_pgsql` obrigatória |
+| Interface | **Filament 5 + Livewire 4 + Alpine.js + Tailwind CSS** (painel administrativo) |
+| Build | Vite |
+| Autenticação | Sessão nativa do Laravel, login pelo painel Filament; sem cadastro público |
+| Testes | Pest ou PHPUnit, conforme padrão do instalador |
+| Versionamento | Git desde o primeiro commit, repositório privado |
+| Idioma | Português do Brasil |
+| Moeda | BRL |
+| Fuso horário | `America/Sao_Paulo` |
+| Locale | `pt_BR` |
+| Ambiente de desenvolvimento | Fedora Aurora + **Docker Compose do projeto** (PHP 8.4) — Q-29 resolvida |
+| Produção | VPS Linux com Nginx, PHP-FPM, PostgreSQL, Redis, workers e backup |
+
+**Versões registradas nos documentos de origem, sujeitas a confirmação:** PHP 8.5.8, Composer 2.10.2, Node.js 26.5.1 e npm 11.17.0 dentro do `dev-box`.
+
+> Todo comando `php`, `composer`, `artisan`, `node` e `npm` deve ser executado dentro do `dev-box`, após confirmação do ambiente real.
+
+> **Aviso de revisão (24/12/2026):** o diagnóstico da Fase 0 (seção 14) e a pesquisa de interface (seção 14.12) identificaram divergências entre esta tabela e o ambiente real. Nome (Q-01), nomenclatura (Q-28), interface (Q-24), multiempresa (Q-25), valores em centavos (Q-26), UUID (Q-27), Docker Compose (Q-29), manutenção do Estoque (Q-30) e PostgreSQL 15 na Fase 1 (Q-31) já foram resolvidos. Permanecem pendentes apenas Q-32 (URL do Git remoto) e as decisões de negócio da seção 11.4.
+
+### 5.2 Regras de ambiente
+
+Não atualizar, rebaixar, substituir ou reinstalar sem autorização explícita:
+
+- PHP;
+- Composer;
+- Node.js;
+- npm;
+- Fedora Aurora;
+- Distrobox;
+- PostgreSQL.
+
+Não usar `sudo` e não instalar pacotes no sistema sem autorização expressa. Antes de instalar qualquer dependência, verificar compatibilidade com as versões atuais.
+
+### 5.3 Estilo arquitetural
+
+Aplicação monolítica modular, apropriada para desenvolvimento local e implantação imediata em produção:
+
+```text
+projeto/
+├── app/
+│   ├── Actions/
+│   │   ├── Financeiro/
+│   │   └── OrdemServico/
+│   ├── Enums/
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   ├── Middleware/
+│   │   └── Requests/
+│   ├── Filament/
+│   │   └── Resources/
+│   ├── Livewire/
+│   │   └── (telas sob medida)
+│   ├── Models/
+│   ├── Policies/
+│   ├── Services/
+│   └── Support/
+├── database/
+│   ├── factories/
+│   ├── migrations/
+│   └── seeders/
+├── docs/
+├── resources/
+│   ├── css/
+│   ├── js/
+│   └── views/
+├── routes/
+│   ├── web.php
+│   └── console.php
+├── storage/
+├── tests/
+│   ├── Feature/
+│   └── Unit/
+├── .env.example
+├── composer.json
+└── package.json
+```
+
+### 5.4 Princípios de implementação
+
+- controllers, recursos Filament e componentes Livewire pequenos;
+- regras de negócio em Actions ou Services;
+- validação em Form Requests ou validação de formulários do Filament/Livewire;
+- autorização em Policies e Gates;
+- consultas sempre respeitam a empresa ativa;
+- operações financeiras importantes usam transação;
+- valores monetários em centavos (`bigInteger`, sufixo `_cents`), nunca `float`;
+- não apagar movimentações financeiras definitivamente;
+- migrations pequenas, reversíveis e organizadas;
+- não criar abstrações sem necessidade real;
+- preferir recursos nativos do Laravel;
+- evitar pacote para algo que o Laravel já resolve bem;
+- não duplicar regra entre criar e editar;
+- não usar valores mágicos; usar Enums quando adequado;
+- não usar SQL concatenado;
+- não usar `dd()` ou `dump()` no código final;
+- não deixar `TODO` sem registrar no roadmap.
+
+### 5.5 Autenticação e API
+
+Como a primeira versão será uma aplicação web de mesma origem, não será criado JWT artesanal. Será usada autenticação por sessão do Laravel, proteção CSRF e cookies seguros.
+
+Se o projeto tiver aplicativo móvel, integração externa ou frontend separado no futuro, será criada uma API versionada com Laravel Sanctum, com tokens de escopo, expiração, revogação, idempotência e rate limiting.
+
+### 5.6 Multiempresa e isolamento
+
+- banco único com isolamento lógico bem testado;
+- `company_id` obrigatório em todas as tabelas de domínio;
+- pivot `company_user` com papel/perfil do usuário por empresa (Q-25);
+- empresa ativa na sessão;
+- isolamento entre clientes é obrigatório;
+- não confiar no `company_id` informado pelo navegador;
+- validar vínculo do usuário, empresa, filial e autorização no servidor;
+- route model binding somente com escopo seguro por empresa;
+- esconder botões na interface não substitui autorização no backend;
+- testar explicitamente acesso indevido entre empresas;
+- avaliar Row Level Security (RLS) como defesa adicional, sem substituir autorização da aplicação e testes.
+
+### 5.7 Arquitetura evolutiva — PDV híbrido e sincronização
+
+Preparar a arquitetura agora; implementar em fase posterior.
+
+- PDV web acessará o ERP por navegador/PWA.
+- PDV local deverá vender sem internet.
+- Banco local proposto: SQLite.
+- Sincronização automática quando a conexão retornar.
+- Dashboards atualizados quando conectado.
+- Sincronização por eventos de negócio, não replicação direta do PostgreSQL.
+- Prever `event_id`, `terminal_id`, `device_id`, idempotência, retentativas, sincronização bidirecional, resolução de conflitos, monitoramento de filas e status online/offline.
+- Agente local para impressoras, balanças e gavetas.
+- Credencial exclusiva por terminal, vinculada a empresa/filial.
+- Dados locais mínimos e proteção do banco local.
+- Revogação de dispositivos perdidos ou roubados, efetiva na próxima comunicação com o servidor.
+- Definir limites de autorização offline, regras fiscais de contingência, pagamentos e limites antes da implantação comercial.
+- Atualizações assinadas e verificadas.
+
+```text
+ERP Laravel + PostgreSQL
+          ↕ API de sincronização
+PDV local + banco local + outbox
+```
+
+### 5.8 Integrações e serviços de apoio
+
+- Redis e Laravel Queues conforme necessidade, sem complexidade prematura.
+- Workers de fila e scheduler configurados quando existirem.
+- API própria versionada quando houver integração externa.
+- Integrações externas, aplicativos futuros e serviços de terceiros devem ter contrato, limites, tratamento de erro e credenciais fora do Git.
+- Não adotar microsserviços prematuramente.
+
+---
+
+## 6. Modelo de dados e convenções
+
+### 6.1 Convenções de nomes
+
+- **Q-28 resolvida:** tabelas em inglês, `snake_case`, plural — convenção Laravel/mercado, ex.: `companies`, `customers`, `suppliers`, `products`, `service_orders`, `stock_movements` (as tabelas existentes já seguem esse padrão);
+- tabelas internas do Laravel permanecem no padrão do framework, como `users`, `sessions` e `jobs`;
+- chave primária `id` (UUID em todas as tabelas — Q-27);
+- chave estrangeira `<singular>_id`, ex.: `company_id`, `product_id`, `service_order_id`;
+- tabela pivot em ordem alfabética no singular, ex.: `company_user`;
+- booleanos com prefixo `is_` ou `has_` quando fizer sentido, ex.: `is_active`, `manages_batches` (avaliar padronização);
+- timestamps `created_at`, `updated_at`, `deleted_at`; valores em centavos com sufixo `_cents` (Q-26);
+- classes PHP em PascalCase;
+- colunas em `snake_case`;
+- textos da interface e mensagens de validação em português do Brasil.
+- Os exemplos de nomes em português nas seções 4 e 6.3 deste documento são conceituais e devem ser traduzidos para o padrão inglês ao criar cada migration.
+
+### 6.2 Diretrizes PostgreSQL
+
+- verificar a versão instalada em vez de pressupor;
+- usar somente versão oficialmente suportada em produção;
+- preferir PostgreSQL 18 ou 17 para instalação nova, se disponíveis e suportados;
+- evitar PostgreSQL 14 em produção nova por proximidade do fim do suporte;
+- não usar o superusuário `postgres` na aplicação;
+- criar bancos separados por ambiente, provisoriamente `acos_local` e `acos_production`;
+- criar usuários separados por ambiente;
+- confirmar `pdo_pgsql`;
+- usar `bigInteger` em centavos (sufixo `_cents`) para valores monetários, nunca `float` (Q-26);
+- usar `date` para vencimentos e competências;
+- armazenar timestamps de auditoria em UTC (`timestamptz`), exibindo em `America/Sao_Paulo`;
+- usar UUID como chave primária em todas as tabelas (Q-27) e também em grupos de parcelamento (`grupo_uuid`) e identificadores externos/PDV;
+- usar `jsonb` somente para dados flexíveis, nunca para substituir relações centrais;
+- criar foreign keys, uniques e índices compostos considerando `company_id`;
+- normalizar e-mail e documentos no backend;
+- usar conexão SSL quando o banco de produção for remoto;
+- criar backup com `pg_dump` antes de migrations de risco;
+- validar periodicamente a restauração;
+- proteção contra mass assignment com `$fillable` ou `$guarded` definido conscientemente;
+- não concatenar SQL manual com entrada do usuário;
+- migrations e seeders; não criar um `banco.sql` monolítico.
+
+### 6.3 Tabelas iniciais previstas
+
+| Tabela | Papel |
+|---|---|
+| `companies` | Empresas atendidas |
+| `company_user` | Vínculo usuário-empresa e papel por empresa (pivot) |
+| `users`, `sessions`, `jobs` | Tabelas nativas do Laravel |
+| `customers` | Cadastro de clientes |
+| `suppliers` | Cadastro de fornecedores |
+| `products` | Catálogo de produtos na v1 |
+| `services` | Catálogo de serviços |
+| `equipment` | Equipamentos dos clientes (nome incontável em inglês) |
+| `payment_methods` | Meios de pagamento |
+| `financial_accounts` | Contas bancárias/caixas |
+| `chart_of_accounts` | Plano de contas hierárquico |
+| `financial_entries` | Contas a pagar e receber |
+| `financial_settlements` | Baixas parciais e totais |
+| `tickets` | Chamados técnicos |
+| `service_orders` | Ordens de serviço |
+| `service_order_items` | Itens de produto/serviço da OS |
+| `branches` | **A confirmar na Fase 0** se entra na fundação (Q-03) |
+| Tabelas de auditoria, anexos e histórico | A definir na modelagem, conforme necessidade |
+
+### 6.4 Regras gerais de dados
+
+- todas as tabelas de domínio devem ter `company_id`;
+- criar índices para filtros por empresa, status, vencimento, cliente, fornecedor e número;
+- operações de parcelamento, recorrência, baixa e geração financeira pela OS devem ocorrer em transação;
+- não apagar movimentações financeiras definitivamente;
+- soft delete/cancelamento somente quando fizer sentido, preservando histórico;
+- anexos devem ter metadados e armazenamento privado quando necessário;
+- histórico de alterações e auditoria devem registrar valores relevantes.
+
+---
+
+## 7. Segurança, privacidade e continuidade
+
+### 7.1 Referências e princípios
+
+**Security by Design e Security by Default.** Segurança não é um módulo: é propriedade de todos os módulos.
+
+Referências:
+
+- OWASP ASVS;
+- NIST SSDF;
+- LGPD;
+- documentação oficial do Laravel.
+
+Nível-alvo ASVS, RPO e RTO ainda precisam ser definidos na Fase 0.
+
+### 7.2 Autenticação e autorização
+
+- usar o login nativo do Filament/Laravel;
+- desabilitar registro público;
+- regenerar sessão após login;
+- invalidar sessão no logout;
+- aplicar rate limit no login;
+- senha armazenada pelo `Hash` do Laravel;
+- não criar autenticação manual nem JWT artesanal;
+- toda rota interna usa middleware `auth`;
+- acesso por perfil usando Policies/Gates;
+- validar empresa ativa;
+- impedir acesso a registros de outra empresa mesmo conhecendo o ID;
+- esconder botões na interface e bloquear também no backend;
+- negar por padrão e aplicar menor privilégio;
+- MFA para perfis sensíveis;
+- passkeys como evolução futura;
+- exemplos de permissões granulares: `products.change_price`, `sales.cancel`, `financial.approve`, `reports.export`.
+
+### 7.3 Operações críticas e auditoria
+
+- operações críticas exigem motivo obrigatório, reautenticação e segunda aprovação conforme risco;
+- estornos e ajustes devem ser rastreáveis, em vez de exclusão de históricos;
+- auditoria protegida contra alteração;
+- registrar usuário, empresa, filial, ação, entidade, data, dispositivo, correlação e mudanças relevantes;
+- não registrar senhas, tokens, chaves, cartões ou dados pessoais desnecessários;
+- registrar no mínimo:
+  - login com sucesso e falhas relevantes;
+  - criação, edição, cancelamento e baixa financeira;
+  - mudanças de status da ordem de serviço;
+  - geração de conta a receber por uma OS;
+  - alteração de permissões;
+  - empresa, usuário, data, IP e valores anteriores/novos quando necessário.
+
+### 7.4 Entrada, saída e arquivos
+
+- Form Requests ou validação Livewire;
+- tamanho máximo em todos os textos;
+- CPF/CNPJ normalizado no backend;
+- e-mail em minúsculas;
+- nomes padronizados no backend;
+- validar entradas e usar consultas parametrizadas;
+- proteção CSRF/XSS;
+- Blade escapa saída por padrão;
+- HTML livre somente com sanitização explícita;
+- mensagens amigáveis sem revelar stack trace;
+- uploads com allowlist de extensões e MIME, limite de tamanho, nome aleatório e armazenamento privado;
+- download autorizado por controller;
+- nunca executar arquivo enviado;
+- não confiar no nome original.
+
+### 7.5 API, PDV e dispositivos
+
+- tokens com escopo, expiração e revogação;
+- identificação de dispositivo;
+- rate limiting por rota;
+- versionamento, idempotência e proteção contra repetição;
+- credencial exclusiva por terminal, vinculada a empresa/filial;
+- dados locais mínimos e proteção do banco local;
+- revogação de dispositivos perdidos ou roubados;
+- limites de autorização offline a definir;
+- atualizações assinadas e verificadas;
+- monitoramento de sincronização e falhas.
+
+### 7.6 Infraestrutura e desenvolvimento seguro
+
+- Linux atualizado, firewall, SSH por chave;
+- bloquear login direto de root quando houver acesso alternativo validado;
+- PostgreSQL e Redis em rede privada;
+- permissões mínimas;
+- TLS;
+- monitoramento;
+- revisão de código, testes automatizados, análise estática, verificação de dependências, detecção de segredos, branches protegidas e pipeline de implantação;
+- IA: não enviar arquivos `.env`, credenciais, certificados, dumps reais ou dados pessoais de clientes;
+- revisar e testar código gerado por IA;
+- antes de releases, verificar vulnerabilidades, configuração, autorização, backup e restauração; testes independentes periódicos conforme risco.
+
+### 7.7 LGPD, backups e continuidade
+
+- mapear dados, finalidade, base legal, retenção, compartilhamento, acesso, correção, exportação e eliminação quando permitida;
+- definir responsabilidades de controlador e operador nos contratos;
+- backups automatizados, criptografados, externos;
+- retenção diária/semanal/mensal proposta, a definir;
+- alertas de falha;
+- testes reais de restauração;
+- definir RPO e RTO;
+- resposta a incidentes: detectar, confirmar, conter, preservar evidências, corrigir, recuperar, comunicar quando aplicável e revisar;
+- regras específicas:
+  - financeiro: aprovações e histórico;
+  - estoque: ajustes rastreáveis;
+  - restaurante: cancelamentos e descontos auditados;
+  - séries: unicidade conforme regra de negócio;
+  - desossa: rastreabilidade;
+  - Help Desk: anexos protegidos e nenhuma senha em texto livre.
+
+### 7.8 Requisitos de produção
+
+- ambientes separados: desenvolvimento, homologação recomendada e produção;
+- banco, usuário, senha, `APP_KEY` e demais segredos diferentes em cada ambiente;
+- `APP_ENV=production`;
+- `APP_DEBUG=false`;
+- `APP_URL` com domínio HTTPS definitivo;
+- HTTPS obrigatório e redirecionamento de HTTP para HTTPS;
+- cookies `Secure`, `HttpOnly` e `SameSite` adequado;
+- `SESSION_SECURE_COOKIE=true` em produção;
+- document root apontando exclusivamente para `public/`;
+- nunca mover `index.php` para a raiz pública como improviso;
+- permissões mínimas em `storage/` e `bootstrap/cache/`;
+- impedir leitura pública de `.env`, logs, backups, código-fonte e anexos privados;
+- usuário PostgreSQL exclusivo da aplicação, sem superusuário;
+- conexão SSL com PostgreSQL quando o banco estiver fora do servidor da aplicação;
+- backup antes de qualquer migration em produção;
+- backup automático de PostgreSQL com `pg_dump` e backup separado dos anexos;
+- testar restauração, não apenas a criação do backup;
+- `composer install --no-dev --prefer-dist --optimize-autoloader`;
+- build de frontend no CI/build ou localmente; produção não deve depender do servidor Vite;
+- `php artisan migrate --force` somente após backup e validação;
+- `php artisan storage:link` apenas quando houver arquivos públicos;
+- `php artisan optimize` depois de configurar o `.env`;
+- reiniciar workers de fila após cada release, quando existirem;
+- configurar scheduler quando houver tarefas agendadas;
+- usar `/up` ou endpoint equivalente para health check;
+- manter logs, monitoramento de indisponibilidade e alertas de erro;
+- documentar deploy, rollback e restauração;
+- não publicar funcionalidades incompletas; usar autenticação, permissões e feature flags quando necessário.
+
+---
+
+## 8. Ambientes, hospedagem e operação
+
+### 8.1 Ambientes
+
+Manter pelo menos:
+
+```text
+desenvolvimento local
+produção
+```
+
+Homologação é recomendada quando houver infraestrutura; se adotada, ter banco, credenciais e configuração próprios.
+
+Cada ambiente terá:
+
+- banco separado;
+- usuário PostgreSQL separado;
+- senhas diferentes;
+- `APP_KEY` própria;
+- `APP_URL` própria;
+- armazenamento próprio;
+- configuração de e-mail própria;
+- logs próprios.
+
+Nunca copiar `.env` de produção para repositório, documentação, conversa ou issue. Não copiar dados reais indiscriminadamente para desenvolvimento.
+
+### 8.2 Hospedagem
+
+PostgreSQL não exige VPS por si só. Hospedagem compartilhada com cPanel pode atender um MVP básico somente se oferecer versões e extensões compatíveis, PostgreSQL, acesso de implantação, agendamento, document root em `public/`, backup e requisitos de segurança.
+
+Para clientes e sincronização do PDV, a direção recomendada é VPS Linux com Nginx, PHP-FPM, PostgreSQL, Redis e supervisão de workers. Evoluir para separação de aplicação, banco, cache e armazenamento quando necessário.
+
+Antes de instalar dependências, descobrir a versão do PHP em produção. Se for menor que a local, mas ainda compatível com o Laravel, configurar `config.platform.php` no `composer.json` com a versão de produção.
+
+### 8.3 Checklist da primeira publicação — Release 0
+
+- domínio ou subdomínio definido;
+- DNS apontado;
+- certificado HTTPS ativo;
+- document root em `public/`;
+- PHP e extensões confirmados;
+- PostgreSQL confirmado;
+- usuário e banco exclusivos;
+- acesso SSH ou processo de deploy documentado;
+- Git remoto privado definido;
+- `.env` de produção criado no servidor;
+- `APP_KEY` criada uma única vez;
+- `APP_DEBUG=false`;
+- e-mail técnico para alertas definido;
+- backup inicial executado;
+- teste de restauração documentado;
+- logs graváveis;
+- `storage/` e `bootstrap/cache/` graváveis;
+- scheduler configurado quando necessário;
+- fila configurada quando necessária;
+- health check testado.
+
+A Release 0 deve conter infraestrutura, autenticação, autorização básica, página de saúde e processo de deploy. Os módulos serão liberados progressivamente, somente após testes e aprovação.
+
+### 8.4 Fluxo de deploy de referência
+
+```bash
+git pull --ff-only
+composer install --no-dev --prefer-dist --optimize-autoloader
+npm ci
+npm run build
+php artisan down
+pg_dump antes de migrations que alterem dados
+php artisan migrate --force
+php artisan storage:link
+php artisan optimize
+php artisan queue:restart
+php artisan up
+```
+
+O fluxo deve ser adaptado ao ambiente. Não executar comandos inexistentes, desnecessários ou incompatíveis. Se o build for feito fora do servidor, não executar `npm ci` em produção.
+
+### 8.5 Rollback
+
+Toda release deve registrar:
+
+- commit ou tag;
+- migrations aplicadas;
+- backup anterior;
+- instruções de retorno do código;
+- avaliação de reversibilidade das migrations;
+- restauração do banco quando uma migration destrutiva não puder ser revertida com segurança.
+
+Não usar `migrate:rollback` cegamente em produção. Primeiro verificar se a reversão preserva os dados.
+
+### 8.6 Backup
+
+Plano mínimo:
+
+- backup diário do PostgreSQL;
+- retenção definida;
+- cópia fora do servidor principal;
+- backup de anexos;
+- criptografia quando o destino exigir;
+- teste periódico de restauração;
+- backup manual antes de migrations de risco.
+
+A automação poderá usar `pg_dump`, snapshots da plataforma ou serviço gerenciado. A ferramenta concreta será definida após conhecer a infraestrutura.
+
+---
+
+## 9. Qualidade, documentação e forma de trabalho
+
+### 9.1 Critérios de conclusão de cada bloco
+
+Um bloco só termina quando:
+
+- migrations sobem e descem sem erro;
+- testes relacionados passam;
+- `php artisan test` passa;
+- `npm run build` passa;
+- `php artisan optimize` é validado no ambiente de release;
+- migrations de produção possuem plano de backup e rollback;
+- o deploy foi validado em modo de manutenção ou release controlada;
+- health check responde corretamente;
+- backup e restauração foram testados quando o bloco altera dados críticos;
+- não há segredo versionado;
+- rotas possuem autenticação e autorização adequadas;
+- consultas respeitam `company_id`;
+- interface possui estados de carregamento, vazio e erro;
+- validações estão no backend;
+- documentação foi atualizada;
+- resumo dos arquivos alterados é apresentado;
+- o agente/desenvolvedor para e aguarda validação antes do próximo bloco.
+
+### 9.2 Forma de trabalho por fase
+
+1. analisar o estado atual;
+2. explicar o plano curto;
+3. listar comandos e arquivos;
+4. executar alterações pequenas;
+5. rodar formatador, testes e build;
+6. corrigir falhas;
+7. mostrar resumo;
+8. preparar a release e o plano de rollback;
+9. somente após aprovação explícita, implantar em produção;
+10. validar health check, logs e funções essenciais após o deploy;
+11. parar e aguardar aprovação para o próximo bloco.
+
+Ao encontrar dúvida de negócio, não inventar. Perguntar antes de criar migration ou regra difícil de desfazer.
+
+### 9.3 Regras para uso de IA
+
+- não gerar o sistema inteiro de uma só vez;
+- não iniciar uma nova fase sem validação da fase anterior;
+- não enviar `.env`, credenciais, certificados, dumps reais ou dados pessoais de clientes para ferramentas de IA;
+- revisar e testar código gerado por IA;
+- não instalar pacotes de terceiros sem explicar finalidade, compatibilidade, manutenção, licença e alternativa nativa, e aguardar aprovação, exceto dependências oficiais escolhidas no scaffold;
+- registrar decisões arquiteturais relevantes em ADR;
+- atualizar a documentação a cada bloco.
+
+### 9.4 Proibições absolutas
+
+1. Não atualizar, rebaixar, substituir ou reinstalar PHP, Composer, Node, npm, PostgreSQL, Fedora Aurora ou Distrobox sem autorização explícita.
+2. Não usar `sudo`.
+3. Não executar comandos no shell hospedeiro quando devem ser executados dentro do `dev-box`.
+4. Não apagar arquivos, banco, volumes, migrations ou histórico Git sem confirmação explícita.
+5. Não usar `migrate:fresh`, `db:wipe`, `reset --hard`, `clean -fd`, `DROP DATABASE` ou equivalentes sem autorização explícita.
+6. Não armazenar senha, segredo, chave ou credencial no código.
+7. Não criar JWT artesanal.
+8. Não sobrescrever projeto existente no servidor remoto antes de inventário, backup e aprovação.
+
+---
+
+## 10. Roadmap
+
+### 10.1 Fases de implementação
+
+| Fase | Nome | Conteúdo principal |
+|---|---|---|
+| 0 | Diagnóstico local, remoto e compatibilidade | Confirmar ambiente, versões, PostgreSQL, SSH, infraestrutura, código existente e decisões pendentes |
+| 1 | Fundação Laravel + Release 0 | Laravel 13, atualização Filament 3.3 → Filament 5 + Livewire 4, PostgreSQL, locale/timezone, remover cadastro público, primeiro admin sem senha fixa, layout com sidebar, testes de login/logout/rate limit, health check, backup e rollback |
+| 2 | Empresas, usuários e segurança | Empresas, vínculo empresa/usuário, empresa ativa, perfis, Policies, middleware de escopo, auditoria inicial, testes de isolamento |
+| 3 | Cadastros essenciais | Clientes, fornecedores, produtos, serviços, equipamentos, meios de pagamento, contas/caixas, plano de contas |
+| 4 | Financeiro | Lançamentos a pagar/receber, eventual/recorrente/parcelado, baixas parciais/totais, filtros, dashboard financeiro, relatórios, testes de transação/concorrência/arredondamento |
+| 5 | Chamados e ordens de serviço | Chamados, conversão em OS, fluxo de status, itens de produto/serviço, anexos, histórico, cálculo de total, geração de conta a receber |
+| 6 | Dashboard e relatórios | Indicadores, gráficos, filtros por empresa/período, exportações, UX responsiva, paginação/limites |
+| 7 | Operação contínua e hardening | Revisão de autorização, testes de acesso indevido, backup automático, restauração testada, logs, monitoramento, rotação de credenciais, documentação e plano de incidentes |
+
+Cada fase só avança após validação e aprovação explícita.
+
+### 10.2 Evolução pós-MVP
+
+1. estoque e operações comerciais: lote, série, peso, conversão de unidades, balanças;
+2. verticais: restaurante, carnes/desossa, minimercado/padaria, eventos, conforme prioridades;
+3. PDV web/local, sincronização, integrações fiscais e pagamentos;
+4. dashboards de vendas em tempo real e aplicativos;
+5. expansão SaaS, monitoramento, escalabilidade e operação comercial.
+
+A ordem posterior ao MVP é proposta e deve ser revisada.
+
+---
+
+## 11. Fase 0 — diagnóstico local, remoto (SSH) e compatibilidade
+
+### 11.1 Objetivo
+
+Antes de criar código funcional, deploy ou alterar banco:
+
+1. confirmar o ambiente local e o `dev-box`;
+2. conectar ao servidor remoto e inventariar o que já existe;
+3. verificar compatibilidade entre o que já está lá e a stack/arquitetura definida neste documento;
+4. registrar riscos, bloqueios e decisões pendentes;
+5. produzir relatório e plano exato da Fase 1;
+6. aguardar aprovação explícita.
+
+Durante a Fase 0, não executar `composer create-project`, `laravel new`, migrations, `npm install`, criação de banco, alteração de DNS, deploy ou exclusão/sobrescrita de arquivos sem autorização explícita posterior.
+
+### 11.2 Verificações locais
+
+Executar apenas comandos de leitura, dentro do ambiente correto:
+
+```bash
+whoami
+pwd
+cat /etc/os-release
+php -v
+composer --version
+node -v
+npm -v
+git --version
+psql --version
+pg_isready --version || true
+php -m
+```
+
+Confirmar a presença de:
+
+- `ctype`;
+- `curl`;
+- `dom`;
+- `fileinfo`;
+- `filter`;
+- `hash`;
+- `mbstring`;
+- `openssl`;
+- `pcre`;
+- `PDO`;
+- `pdo_pgsql`;
+- `session`;
+- `tokenizer`;
+- `xml`.
+
+Se faltar alguma extensão, parar e informar exatamente qual está ausente. Não alterar o PHP.
+
+Confirmar PostgreSQL local:
+
+- onde está executando: host Aurora, dentro do `dev-box`, container separado ou servidor remoto;
+- versão do servidor;
+- host e porta;
+- método de autenticação;
+- se a conexão exige SSL;
+- nome desejado do banco local;
+- usuário exclusivo do projeto;
+- se o `dev-box` consegue conectar.
+
+Não solicitar que senhas sejam publicadas no chat. Oriente o usuário a colocá-las somente no `.env` local, gerenciador de segredos ou `.env` do servidor.
+
+### 11.3 Verificações no servidor remoto via SSH
+
+Fazer primeiro um inventário somente leitura. Registrando o host e o caminho sem expor segredos:
+
+- sistema operacional, arquitetura e usuário;
+- espaço em disco e permissões nos diretórios do projeto;
+- diretórios existentes e repositórios Git;
+- linguagem, framework e versões já presentes;
+- estado do Git: branch, commits, alterações pendentes, remoto configurado;
+- estrutura de pastas e código existente;
+- banco de dados existente: PostgreSQL/outro, versão, bancos e usuários, sem exibir senhas;
+- schema e migrations existentes, se houver;
+- documentação existente;
+- testes existentes;
+- configuração de PHP, Nginx/Apache, PHP-FPM, PostgreSQL, Redis e serviços;
+- extensões PHP disponíveis, especialmente `pdo_pgsql`;
+- portas e serviços em execução;
+- cron, workers, filas, logs e monitoramento;
+- scripts de deploy, backup e restauração existentes;
+- compatibilidade do PHP do servidor com Laravel 13 e Livewire 4;
+- o que pode ser reaproveitado, adaptado ou precisa ser reescrito.
+
+Não ler nem copiar `.env`, chaves, certificados ou dumps reais para o chat, documentação ou repositório.
+
+### 11.4 Decisões pendentes da Fase 0
+
+| ID | Pergunta | Observação |
+|---|---|---|
+| Q-01 | Qual será o nome definitivo do produto? | ✅ **Resolvido:** ACOS-ERP |
+| Q-02 | O banco deve nascer multiempresa mesmo usando só a ACOtech agora? | Direção consolidada: sim; confirmar |
+| Q-03 | `branches` entra na fundação da v1 ou fica preparada para evolução? | Multifilial é requisito de longo prazo |
+| Q-04 | Chamado será separado e convertido em OS? | Direção consolidada: sim; confirmar |
+| Q-05 | Ao concluir a OS, a conta a receber será criada automaticamente ou após confirmação? | Documento vigente: mediante confirmação |
+| Q-06 | Produto será somente catálogo na primeira versão ou haverá estoque? | Documento vigente: catálogo; confirmar |
+| Q-07 | A numeração da OS reinicia por empresa e por ano ou é sequencial contínua? | Impacta schema e regra |
+| Q-08 | Quais dados devem aparecer na impressão da OS? | Pode ficar para depois |
+| Q-09 | Haverá assinatura do cliente na primeira versão? | Pode ficar para depois |
+| Q-10 | Qual caminho será usado para armazenar anexos localmente? | Definir política de armazenamento privado |
+| Q-11 | Quais dados do primeiro administrador serão usados no ambiente local? | Sem senha fixa versionada |
+| Q-12 | Qual domínio ou subdomínio será usado em produção? | Bloqueia HTTPS e deploy |
+| Q-13 | Onde será hospedada a aplicação? | VPS, gerenciado, cPanel etc. |
+| Q-14 | Onde será hospedado o PostgreSQL? | Local, mesmo servidor ou gerenciado |
+| Q-15 | O Git remoto já existe e será privado? | Confirmar provedor e acesso |
+| Q-16 | Qual e-mail técnico receberá alertas e recuperação de senha? | Depende de SMTP |
+| Q-17 | Qual será o destino externo dos backups? | Fora do servidor principal |
+| Q-18 | O primeiro deploy pode publicar somente a fundação segura com login? | Release 0 antes dos módulos |
+| Q-19 | Qual será o nível-alvo do OWASP ASVS? | A definir |
+| Q-20 | Quais serão o RPO e o RTO? | A definir |
+| Q-21 | O ambiente oficial é Fedora Aurora com Distrobox `dev-box`? | Confirmar versões reais |
+| Q-22 | O que fazer com o código existente no servidor remoto? | ✅ **Resolvido (Q-30):** manter a base (Estoque) e atualizar/reescrever conforme o Documento Mestre |
+| Q-23 | Qual será a estratégia para `branch_id` nas tabelas de negócio, se `branches` entrar na v1? | Decidir antes da modelagem (depende de Q-03) |
+
+### 11.5 Relatório esperado da Fase 0
+
+O relatório final deve conter:
+
+- diagnóstico do ambiente local e do `dev-box`;
+- versões encontradas;
+- extensões presentes e ausentes;
+- confirmação de que nenhuma versão foi alterada;
+- situação do PostgreSQL local;
+- inventário do servidor remoto via SSH;
+- situação do código existente e compatibilidade com a stack definida;
+- decisão recomendada para o código existente;
+- situação e requisitos do PostgreSQL de produção;
+- caminho definitivo do projeto;
+- infraestrutura, domínio e processo de deploy;
+- compatibilidade entre PHP local e PHP de produção;
+- decisões pendentes;
+- riscos e bloqueios;
+- estratégia de backup e rollback;
+- plano exato da Fase 1;
+- comandos locais e de produção que pretende executar na Fase 1.
+
+Ao final, parar e aguardar aprovação explícita.
+
+---
+
+## 12. Apêndice A — Prompt operacional para agentes de IA
+
+```text
+Você será o agente de desenvolvimento responsável pelo ACOS-ERP,
+sistema de gestão da ACOtech. Antes de qualquer ação, leia o Documento Mestre do
+Projeto e siga suas decisões, escopo e regras.
+
+Contexto:
+- ERP modular, multiempresa, multifilial, de longo prazo.
+- Backend Laravel 13; banco PostgreSQL; interface Filament 5 + Livewire 4 + Tailwind + Vite.
+- Autenticação web por sessão do Laravel, sem JWT artesanal.
+- Produção desde a primeira entrega segura (Release 0), depois módulos incrementais.
+- Foco inicial: ordens de serviço, chamados, financeiro, cadastros essenciais,
+  relatórios simples, dashboard e auditoria.
+- Ambiente local identificado como Fedora Aurora com Distrobox dev-box; confirmar
+  versões e compatibilidade na Fase 0.
+- A versão real do PHP, Composer, Node, npm, PostgreSQL, banco e infraestrutura
+  remota deve ser verificada, nunca presumida.
+
+Proibições absolutas:
+1. Não atualizar, rebaixar, substituir ou reinstalar PHP, Composer, Node, npm,
+   PostgreSQL, Fedora Aurora ou Distrobox sem autorização explícita.
+2. Não usar sudo.
+3. Não executar comandos no shell hospedeiro quando devem rodar no dev-box.
+4. Não apagar arquivos, banco, volumes, migrations ou histórico Git sem confirmação.
+5. Não usar migrate:fresh, db:wipe, reset --hard, clean -fd, DROP DATABASE ou
+   equivalentes sem autorização explícita.
+6. Não armazenar senha, segredo, chave ou credencial no código.
+7. Não criar JWT artesanal.
+8. Não instalar pacotes de terceiros sem explicar finalidade, compatibilidade,
+   manutenção, licença e alternativa nativa, e aguardar aprovação, exceto
+   dependências oficiais escolhidas no scaffold.
+9. Não gerar o sistema inteiro de uma só vez.
+10. Não iniciar uma nova fase sem validação da fase anterior.
+11. Não sobrescrever projeto existente no servidor remoto antes de inventário,
+    backup e aprovação.
+
+Regras técnicas:
+- Todas as tabelas de domínio devem ter company_id.
+- Nenhum usuário pode consultar ou alterar dados de outra empresa.
+- Autorização no backend com Policies/Gates; esconder botão não basta.
+- Regras de negócio em Actions/Services; controllers e Livewire pequenos.
+- Validação com Form Requests ou validação Livewire.
+- Operações financeiras críticas em DB::transaction().
+- Dinheiro em centavos (`bigInteger`, sufixo `_cents`), nunca float.
+- Não apagar movimentações financeiras definitivamente.
+- Migrations pequenas, reversíveis e organizadas; sem banco.sql monolítico.
+- Testes desde o início; Feature para fluxos e Unit para cálculos/regras isoladas.
+- Document root de produção em public/.
+- Backup antes de migrations; backup automático do banco e anexos; testar restauração.
+- Health check, logs, monitoramento, deploy e rollback documentados.
+- Interface em pt-BR, timezone America/Sao_Paulo, locale pt_BR, moeda BRL.
+- Atualizar documentação a cada bloco.
+
+Tarefa atual:
+Executar somente a Fase 0 — diagnóstico local, remoto (SSH) e compatibilidade.
+Não criar módulos de negócio, não instalar dependências, não criar banco, não fazer
+deploy e não alterar arquivos do projeto remoto sem autorização explícita.
+Primeiro inventariar o ambiente local e o servidor remoto em modo somente leitura,
+sem expor segredos. Depois apresentar o relatório da Fase 0, as decisões pendentes,
+os riscos e o plano exato da Fase 1. Parar e aguardar aprovação.
+
+Forma de trabalhar em cada fase:
+1. analisar o estado atual;
+2. explicar o plano curto;
+3. listar comandos e arquivos;
+4. executar alterações pequenas;
+5. rodar formatador, testes e build;
+6. corrigir falhas;
+7. mostrar resumo;
+8. preparar release e plano de rollback;
+9. somente após aprovação explícita, implantar em produção;
+10. validar health check, logs e funções essenciais;
+11. parar e aguardar aprovação para o próximo bloco.
+```
+
+---
+
+## 13. Referências
+
+- OWASP Application Security Verification Standard (ASVS): https://owasp.org/www-project-application-security-verification-standard/
+- NIST Secure Software Development Framework (SSDF): https://csrc.nist.gov/projects/ssdf
+- Lei Geral de Proteção de Dados (LGPD): https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
+- Documentação oficial do Laravel: https://laravel.com/docs
+- Documentação oficial do PostgreSQL: https://www.postgresql.org/docs/
+- Documentação oficial do Livewire: https://livewire.laravel.com/docs
+
+Conferir versões e requisitos vigentes na retomada.
+
+---
+
+## 14. Relatório da Fase 0 — diagnóstico executado (24/12/2026)
+
+Diagnóstico somente leitura. Nenhuma versão foi alterada, nenhum pacote foi instalado, nenhum arquivo do servidor remoto foi modificado, nenhum banco foi alterado e nenhum segredo foi lido ou exibido.
+
+### 14.1 Ambiente local
+
+| Item | Encontrado |
+|---|---|
+| Sistema | Fedora Aurora 45.20261215.1 (Kinoite) |
+| Usuário | `solrac` |
+| Distrobox `dev-box` | **Não existe** |
+| Containers Distrobox existentes | `barbearia`, `erpgo`, `cardapio`, `acosped` — todos parados |
+| PHP no host | 8.6.1 (Homebrew) |
+| Composer | 2.11.4 |
+| Node / npm | 26.15.1 / 11.21.3 |
+| Git | 2.56.1 |
+| Docker | 29.10.2 |
+| `psql` local | ausente |
+
+**Divergência:** o Documento Mestre anterior pressupunha desenvolvimento dentro do Distrobox `dev-box` com PHP 8.5.8, Composer 2.10.2, Node 26.5.1 e npm 11.17.0. Esse ambiente não existe. O `spec.md` remoto define PHP 8.4, que é a versão do container da aplicação.
+
+### 14.2 Servidor remoto (`erp@192.168.0.164`)
+
+| Item | Encontrado |
+|---|---|
+| Sistema | Ubuntu 24.04.5 LTS, x86_64 |
+| Usuário | `erp` (uid 1000, grupos `adm`, `sudo`, `docker`) |
+| Disco | 77 GB, 11 GB usados, 66 GB livres |
+| Docker | 29.9.3, ativo |
+| Git | 2.43.0 (sem `user.name`/`user.email` configurados) |
+| PHP / Composer / Node / npm / psql no host | **ausentes** |
+| Nginx / Apache / PostgreSQL / Redis no host | serviços inativos; tudo roda em Docker |
+| Portas escutando | 22 (SSH), 80 (Docker/Nginx), 49374 (opencode), VS Code Server e túneis locais |
+| Firewall | UFW ativo liberando apenas 22/tcp; porém a porta 80 publicada pelo Docker está acessível pela rede (`http://192.168.0.164/` responde 200) |
+| Projeto encontrado | `/opt/erp` (dono `erp:erp`) |
+| Outros projetos em `/home/erp` | nenhum |
+
+### 14.3 Stack em execução no `/opt/erp`
+
+| Componente | Versão / estado |
+|---|---|
+| Docker Compose | `app` (Dockerfile próprio), `nginx:1.27-alpine`, `postgres:15-alpine`, `redis:7-alpine` — todos no ar |
+| PHP na aplicação | 8.4.29 (FPM Alpine) |
+| Extensões PHP | `pdo_pgsql`, `pgsql`, `redis`, `bcmath`, `gd`, `intl`, `zip`, `mbstring`, `xml`, `sodium`, `pcntl`, `opcache`, `curl`, `openssl`, entre outras |
+| Laravel | 13.40.0 |
+| Filament | 3.3.57 |
+| Livewire | 3.8.11 (dependência do Filament) |
+| nwidart/laravel-modules | 13.3.0 |
+| PHPUnit | 12.5.43 |
+| Frontend | Tailwind CSS 4, Vite 8, `laravel-vite-plugin` |
+| Composer e Node dentro do container | **ausentes** |
+| Pacotes do `spec.md` ainda não instalados | `spatie/laravel-permission`, `maatwebsite/excel`, `nfephp-org/sped-nfe`, `alexcane/php-mettlertoledo` |
+
+### 14.4 Banco de dados
+
+| Item | Encontrado |
+|---|---|
+| PostgreSQL | 15.19 (container `postgres:15-alpine`) |
+| Banco / usuário | banco `erp`, usuário `erp` (dono do banco) |
+| Extensões | apenas `plpgsql` (sem RLS habilitada ainda) |
+| Tabelas | 15: `companies`, `users`, `warehouses`, `products`, `product_batches`, `product_serials`, `stock_movements`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`, `migrations` |
+| Dados | apenas teste: 1 empresa, 1 usuário (`test@example.com`), 1 armazém, 3 produtos, 1 lote, 1 série, 5 movimentações |
+| Senha do Postgres | **hardcoded** como `secret` no `docker-compose.yml` (ambiente local de desenvolvimento) |
+| Porta do banco/Redis | não publicadas para fora da rede Docker |
+
+### 14.5 Código, módulos e funcionalidades existentes
+
+| Módulo | Estado |
+|---|---|
+| **Core** | Parcial: `companies` com campos fiscais/endereço, `company_id` em `users` (1 usuário → 1 empresa), Filament tenant `Company`, trait `BelongsToCompany`, UUID como PK |
+| **Estoque** | Implementado: armazéns, produtos, lotes, séries, movimentações, saldo calculado, serviço de movimentação com validações, exportação Toledo `TXTITENS.TXT`, recursos Filament e testes |
+| **Financeiro** | Apenas esqueleto vazio (controller/seeder) |
+| **OrdemServico** | Apenas esqueleto vazio |
+| **Fiscal** | Apenas esqueleto vazio |
+| Autenticação | Login do Filament, sem registro público; sem Fortify/starter kit, sem perfis/permissões implementados |
+| Testes | **12 passando, 41 asserções** (`php artisan test`, SQLite em memória, sem tocar o banco de desenvolvimento) |
+
+### 14.6 Git e documentação
+
+- Repositório em `/opt/erp` **sem nenhum commit** na branch `master`, sem remote configurado, sem identidade Git configurada.
+- 62 arquivos staged e 14 caminhos não rastreados (módulos, `spec.md`, `DECISIONS.md`, `OPEN_QUESTIONS.md`, assets do Filament); `.env` está ignorado e **não** rastreado.
+- `vendor/` e `node_modules/` não rastreados.
+- Documentação existente:
+  - `spec.md` — contrato técnico v1.0 (stack, layout de balança, estoque);
+  - `DECISIONS.md` — ADR-0001, ADR-0008 a ADR-0015;
+  - `OPEN_QUESTIONS.md` — OQ-1 a OQ-15;
+  - `AGENTS.md` e `CLAUDE.md` — idênticos, ainda são o texto padrão do Laravel Boost (não refletem o projeto);
+  - `README.md` — README padrão do Laravel;
+  - não existe pasta `docs/`.
+
+### 14.7 Segurança e operação — lacunas encontradas
+
+- `.env` local com `APP_ENV=local`, `APP_DEBUG=true`, `APP_LOCALE=en`; timezone da aplicação em `UTC`.
+- Sem HTTPS; aplicação exposta em HTTP na porta 80 pela rede local (Docker contorna o UFW).
+- `storage/`, `storage/logs/`, `storage/app/` e `bootstrap/cache/` com permissão `777`.
+- `laravel.log` com ~286 KB e stack traces (efeito de `APP_DEBUG=true`).
+- Credencial do PostgreSQL de desenvolvimento fixa no `docker-compose.yml`.
+- Sem backup automatizado, sem health check monitorado, sem pipeline de deploy/rollback, sem repositório remoto privado, sem commits.
+- Sem RLS, sem perfis/permissões, sem auditoria, sem testes de isolamento entre empresas além do teste de escopo do Estoque.
+
+### 14.8 Matriz de compatibilidade com o Documento Mestre
+
+| Tema | Documento Mestre | Existente no `/opt/erp` | Situação |
+|---|---|---|---|
+| Framework | Laravel 13 | Laravel 13.40.0 | ✅ Compatível |
+| Banco | PostgreSQL | PostgreSQL 15.19 | ✅ Compatível — manter 15 na Fase 1 (Q-31); planejar upgrade 17/18 antes da produção |
+| Cache/filas | Redis + Queues | Redis 7 configurado | ✅ Compatível |
+| Interface | Filament 5 + Livewire 4 + Tailwind + Vite | Filament 3.3.57 + Livewire 3.8 + Tailwind 4 + Vite | ✅ **Resolvido (Q-24):** manter Filament e atualizar para Filament 5 + Livewire 4 |
+| Autenticação | Sessão Laravel + login pelo painel Filament | Sessão via Filament, sem perfis/permissões | ⚠️ Parcial — manter login via Filament; implementar perfis/permissões |
+| Multiempresa | Pivot `company_user`, perfil por empresa, empresa ativa | `users.company_id` (1 usuário → 1 empresa) | ✅ **Resolvido (Q-25):** adotar pivot `company_user`; refatorar Core/User na implementação |
+| Multifilial | Requisito de longo prazo | Inexistente | ⚠️ Preparar (Q-03 pendente: entrar na fundação?) |
+| Chaves primárias | UUID em todas as tabelas (Q-27 resolvida) | UUID em todas as tabelas | ✅ Compatível |
+| Valores monetários | Centavos `bigInteger` (`*_cents`) (Q-26 resolvida) | `bigInteger` em centavos (`*_cents`) + `MoneyCast` | ✅ Compatível |
+| Datas/horas | UTC (`timestamptz`) no banco, exibição `America/Sao_Paulo`; `date` para vencimentos | `timestampTz` em UTC | ✅ Alinhado |
+| Nomes de tabelas de domínio | Inglês `snake_case` plural (Q-28 resolvida) | Inglês (`companies`, `products`, `stock_movements`) | ✅ Compatível |
+| Módulos | Monólito modular | nwidart em `app/Modules` (Core, Estoque, Financeiro, OS, Fiscal) | ✅ Compatível |
+| Escopo v1 | Foco em Financeiro e OS; Estoque mantido conforme Q-30 | Estoque já implementado e testado; Financeiro/OS só esqueletos | ✅ **Resolvido (Q-30):** manter Estoque; Financeiro e OS continuam prioridade |
+| Perfis e permissões | `admin`, `gestor`, `financeiro`, `tecnico`, `leitura` + Policies | Não implementado; `spatie/laravel-permission` não instalado | ⚠️ Implementar na Fase 1 |
+| Ambiente | Docker Compose (`/opt/erp`, PHP 8.4) (Q-29 resolvida) | Docker (`php:8.4-fpm-alpine`), host sem dev-box | ✅ Compatível — ambiente oficial |
+| Produção | HTTPS, backups, deploy/rollback, monitoramento | Nada disso configurado; sem domínio | ⚠️ Fora da Fase 1 inicial |
+| Documentação | Documento Mestre + ADRs + docs vivos | `spec.md`, ADRs parciais, README padrão, AGENTS padrão | ⚠️ Atualizar na Fase 1 |
+
+### 14.9 Riscos e bloqueios
+
+1. ~~**Sem commit inicial e sem repositório remoto**:~~ ✅ **Resolvido (Q-32):** identidade Git configurada, baseline commit `9515a9a` na branch `main` enviado ao repositório privado `asolracoliveira/ACOS-ERP` via deploy key SSH.
+2. **Decisões de negócio remanescentes** (seção 11.4): ex. Q-03 `branches` na fundação, Q-05 geração automática da conta a receber, Q-07 numeração da OS, Q-10 armazenamento de anexos, Q-12/Q-13/Q-14 domínio e hospedagem. Devem ser decididas antes de cada módulo correspondente, mas não bloqueiam o início da fundação.
+3. **Exposição em HTTP** na rede local e `APP_DEBUG=true` não podem ir para produção.
+4. **Credencial fixa no compose** e usuário de banco com privilégios de dono precisam ser substituídos por segredos fora do Git e usuário de aplicação separado em produção.
+5. **PostgreSQL 15**: suportado; manter na Fase 1 e planejar upgrade para 17/18 antes da produção.
+6. **Atualização Filament 3.3 → 5**: mudança relevante (v3 → v4) coberta pelos testes do Estoque; fazer antes de novos módulos.
+
+### 14.10 Decisões adicionais propostas para aprovação
+
+| ID | Decisão | Recomendação |
+|---|---|---|
+| Q-24 | Interface administrativa: manter **Filament 3.3** ou migrar para Blade + Livewire 4 starter kit? | ✅ **Resolvido (24/12/2026):** manter Filament e atualizar para **Filament 5 + Livewire 4**; Registrar ADR e ajustar o Documento Mestre |
+| Q-25 | Multiempresa: pivot `company_user` + perfil por empresa (Documento Mestre) ou `company_id` 1:1 (existente)? | ✅ **Resolvido (24/12/2026):** adotar pivot `company_user` com papel por empresa e empresa ativa; refatorar Core/User |
+| Q-26 | Valores monetários: centavos `bigInteger` (existente) ou `DECIMAL(15,2)` (Documento Mestre)? | ✅ **Resolvido (24/12/2026):** manter centavos (`*_cents`, nunca float); Documento Mestre ajustado |
+| Q-27 | Chave primária: UUID em todas as tabelas (existente) ou ID padrão com UUID pontual (Documento Mestre)? | ✅ **Resolvido (24/12/2026):** manter UUID em todas as tabelas |
+| Q-28 | Nomes de tabelas/colunas de domínio: inglês (existente) ou português sem acentos (Documento Mestre)? | ✅ **Resolvido:** inglês `snake_case` plural, convenção Laravel/mercado (ver seção 14.12) |
+| Q-29 | Ambiente oficial de desenvolvimento: Docker Compose do `/opt/erp` (PHP 8.4) ou criar Distrobox `dev-box`? | ✅ **Resolvido (24/12/2026):** Docker Compose (`/opt/erp`, PHP 8.4.29) como ambiente oficial; descartar a premissa do `dev-box` |
+| Q-30 | Estoque já implementado: manter como base oficial mesmo estando fora do MVP original? | ✅ **Resolvido (24/12/2026):** manter e aproveitar; Financeiro e OS continuam prioridade |
+| Q-31 | PostgreSQL 15: manter até produção ou planejar upgrade para 17/18? | ✅ **Resolvido (24/12/2026):** manter 15 na Fase 1; planejar upgrade para 17/18 antes da produção |
+| Q-32 | Onde ficará o repositório Git privado? | ✅ **Resolvido (24/12/2026):** repositório privado `https://github.com/asolracoliveira/ACOS-ERP`, branch `main`, deploy key configurada no servidor; baseline commit `9515a9a` enviado |
+
+### 14.11 Plano proposto para a Fase 1 (aguardando Q-32 e aprovação de início)
+
+Todas as decisões da Fase 0 já aprovadas (Q-01, Q-24 a Q-32). Sequência proposta:
+
+1. ~~Definir **Q-32** e configurar o repositório Git privado.~~ ✅ Concluído em 24/12/2026: baseline `9515a9a` na branch `main` em `asolracoliveira/ACOS-ERP`.
+2. ~~Configurar identidade Git, criar o **primeiro commit** do estado atual (baseline sem alterar código) e configurar o remote privado.~~ ✅ Concluído.
+3. ~~Subir o ambiente oficial via Docker Compose do `/opt/erp` e corrigir a linha de base: locale `pt_BR`, timezone `America/Sao_Paulo`, permissões de `storage`/`bootstrap/cache`, remover senha hardcoded do `docker-compose.yml` (usar `.env` não versionado), `APP_DEBUG=false` fora de desenvolvimento.~~ ✅ Concluído em 26/12/2026 — commit `785ba65`.
+4. ~~Atualizar **Filament 3.3 → Filament 5 + Livewire 4**, adaptar resources do Estoque e rodar a suíte de testes (12 testes existentes + novos).~~ ✅ Concluído em 26/12/2026 — commit `f919653` (Filament v5.12.7, Livewire v4.4.13; 12 testes / 43 asserções passando).
+5. ~~Refatorar o **Core** conforme Q-25: pivot `company_user` com papel por empresa, empresa ativa na sessão, perfis (`admin`, `gestor`, `financeiro`, `tecnico`, `leitura`) e Policies, auditoria inicial e testes de isolamento entre empresas.~~ ✅ Concluído em 26/12/2026 — commit `6a20789` (migração com backfill do usuário existente; `CompanyRole` enum; `CompanyUser` pivot UUID; Spatie/Shield adiados; `audit_logs` + trait `Auditable` + eventos de auth; 18 testes / 89 asserções).
+6. ~~Estruturar autenticação/fundação no padrão Filament 5 + Laravel 13, com testes de login, logout, rate limit e rota protegida.~~ ✅ Concluído em 26/12/2026 — commit `37ceaa9` (login/logout/rate limit do Filament validados; rotas protegidas redirecionam para login; registro público ausente; usuário sem empresa ativa bloqueado; primeiro admin com senha via ambiente/aleatória; 25 testes / 141 asserções).
+7. ~~Preparar configuração de produção (Release 0): health check `/up`, plano de backup/restauração e rollback, sem publicar módulos incompletos.~~ ✅ Preparação concluída em 26/12/2026 — commit `c96b53b` (runbook `docs/RELEASE_0.md`, `.env.production.example`, health check testado, `scripts/backup.sh`, `scripts/restore-db.sh`, README/AGENTS atualizados; backup e restauração validados em banco separado). Implantação real permanece pendente de domínio/hospedagem/credenciais.
+
+**Status de execução (26/12/2026):** Fase 0 concluída; Fase 1 concluída no repositório (itens 1–7), com 26 testes / 142 asserções passando e Release 0 pronta para implantação quando o ambiente for definido. Próximo passo: definir Q-12/Q-13/Q-14 para deploy ou iniciar a Fase 2 (Empresas, usuários e segurança).
+
+Nenhuma etapa acima será executada sem aprovação explícita.
+
+### 14.12 Pesquisa — Adianti Framework x interface PHP/Laravel (24/12/2026)
+
+**Pergunta:** o Adianti Framework serve para o ACOS-ERP? Faz sentido usá-lo junto com Laravel? Existe opção melhor de interface que funcione bem com PHP?
+
+#### Adianti Framework — o que é e o que daria para aproveitar
+
+- Framework PHP **full-stack brasileiro** da Adianti Solutions, criado em 2006/2008, voltado a sistemas de gestão. Versão atual **8.4** (dez/2025), compatível com PHP 8.5; versões 8.1+ exigem PHP 8.2.
+- Traz componentes próprios: `TForm`, `TDatagrid`, `TCalendar`, Kanban, Gantt, relatórios, etiquetas, gráficos, notificações; ORM ActiveRecord próprio (`TRecord`), controle de acesso, logs, templates prontos, REST/SOAP e as ferramentas pagas de apoio (cursos, Studio/Creator).
+- **Licença própria** ("Adianti Framework License 2.0"): open-source e gratuita, mas **não é MIT/LGPL**. Exige preservar avisos de copyright, declarar alterações, não usar o nome "Adianti" em produtos derivados e seguir condições para forks. Template e Tutor têm licenças separadas.
+- **Não é uma biblioteca para Laravel**: é um framework concorrente, com autoloader, front controller, sessão, templates, ORM e UI próprios. No Packagist existem apenas pacotes auxiliares (`adianti/plugins`, `adianti/table-writers` etc.), não uma integração Laravel.
+- **Uso junto com Laravel:** só faria sentido como duas aplicações separadas (ex.: Laravel como API/site e Adianti como painel admin), ou teria que ser escolhido um dos dois. Dentro do mesmo app significaria dois roteadores, duas camadas de autenticação/sessão, dois ORMs e dois ecossistemas de testes/UI.
+- **O que daria para aproveitar:** apenas conceitos/recursos (formulários, datagrids, calendário, Kanban, permissões, relatórios), que o Filament já oferece ou cobre com plugins. Nenhum código do Adianti deve ser misturado ao ACOS-ERP.
+- **Veredito:** **não adotar Adianti**. Trocar Laravel + Filament por Adianti significaria descartar o Laravel 13, o módulo Estoque já implementado e testado, migrations, testes e o ecossistema Laravel. Se um dia houver interesse em Adianti, seria um projeto novo, não uma integração.
+
+#### Opções de interface PHP/Laravel (situação em dezembro/2026)
+
+| Opção | Licença | Stack | Prós | Contras | Recomendação para o ACOS-ERP |
+|---|---|---|---|---|---|
+| **Filament 5** | MIT (grátis) | Livewire 4 + Alpine + Tailwind | Forms/tables/actions/widgets em PHP, multi-tenancy nativa, maior ecossistema de plugins (Shield 4.x para Spatie Permission), documentação, integração com Laravel Boost | Atualização v3 → v5 exige ajustes; round-trips Livewire não são ideais para UI offline/em tempo real | ✅ **Recomendado** — já usado no Estoque; subir para v5 enquanto há poucos resources |
+| **Laravel Livewire Starter Kit + Flux UI** | MIT (kit); Flux: grátis limitado, Pro pago (não permitido em projeto open-source) | Livewire 4 + Tailwind + Flux | Oficial, controle total da UI, ideal para telas sob medida | Não traz admin/CRUD pronto; construir tabelas, permissões e telas do zero | Alternativa caso queiram UI totalmente sob medida |
+| **Laravel Nova 5** | Comercial (US$ 99/projeto + renovações) | Inertia + Vue 3 | Acabamento, suporte first-party | Pago, customização em Vue, sem multi-tenancy nativa | Não recomendado agora |
+| **Backpack 7** | Núcleo grátis; recursos PRO pagos | Blade + controllers | Simples e previsível, Blade/controller | Recursos avançados pagos; sem multi-tenancy nativa | Não recomendado agora |
+| **Orchid 14** | Open-source | Blade + layouts/telas | Bom para telas muito customizadas | Comunidade menor | Não recomendado agora |
+| **MoonShine 4** | MIT | Blade + Alpine + Tailwind | Leve e moderno | Comunidade menor | Não recomendado agora |
+
+**Observação de versões:** o projeto remoto está em Filament **3.3.57** + Livewire **3.8.11**. A linha Filament 3 recebeu suporte ao Laravel 13 a partir da 3.3.54, mas está em fase de correções de segurança (correções de bugs encerradas em 1/8/2026). Filament 4 é mantido em paralelo (Livewire 3); Filament 5 (jan/2026, atual 5.12.7) usa Livewire 4 e é a linha indicada para projeto novo de longo prazo. O ACOS-ERP não foi para produção e tem apenas resources do Estoque, então o melhor momento para atualizar é agora.
+
+**Recomendação:** manter **Filament** como interface administrativa e planejar o upgrade para **Filament 5 + Livewire 4**, com ADR própria e cobertura de testes do Estoque. Manter Laravel 13, PostgreSQL, Redis, Tailwind 4 e Vite. Não usar Adianti.
+
+#### Decisões desta rodada
+
+- **Q-01 resolvida:** nome definitivo **ACOS-ERP**.
+- **Q-28 resolvida:** nomenclatura de banco segue as melhores práticas de mercado / convenção Laravel: tabelas em **inglês, `snake_case`, plural** (`companies`, `products`, `stock_movements`); chaves primárias `id`; chaves estrangeiras `<singular>_id` (`company_id`, `product_id`); pivot em ordem alfabética no singular (`company_user`); booleanos com prefixo `is_`/`has_` quando fizer sentido; timestamps `created_at`, `updated_at`, `deleted_at`; valores monetários em centavos com sufixo `_cents`; UUID como PK. As tabelas existentes já seguem esse padrão.
+- **Q-24 resolvida (confirmada em 24/12/2026):** interface oficial **Filament 5 + Livewire 4**, com atualização a partir do Filament 3.3.57 existente. Manter Laravel 13, PostgreSQL, Redis, Tailwind 4 e Vite. Registrar ADR na Fase 1.
+
+#### Fontes consultadas
+
+- Adianti Framework — site oficial: https://adiantiframework.com.br/
+- Adianti Framework — licença: https://adiantiframework.com.br/license
+- Adianti Framework — changelog: https://adiantiframework.com.br/changelog
+- Adianti Framework — notícias/releases: https://adianti.com.br/news
+- Filament 5 — instalação: https://filamentphp.com/docs/5.x/introduction/installation
+- Filament — compatibilidade de versões (matriz pública): https://filafly.com/guides/filament-version-compatibility
+- Filament Shield: https://filamentphp.com/plugins/bezhansalleh-shield
+- Laravel 13 — starter kits: https://laravel.com/docs/13.x/starter-kits
+- Laravel Livewire Starter Kit: https://github.com/laravel/livewire-starter-kit
+- Flux UI — licenciamento: https://fluxui.dev/terms
+
+---
+
+## 15. Histórico do documento
+
+| Versão | Data | Alteração |
+|---|---|---|
+| 1.0 | 24/12/2026 | Consolidação dos dois documentos de origem, padronização do nome provisório ACOS-ERP, separação entre escopo v1 e evolução futura, unificação de stack/segurança/deploy/roadmap e inclusão da Fase 0 com diagnóstico via SSH |
+| 1.1 | 24/12/2026 | Inclusão do Relatório da Fase 0 executado (ambiente local, servidor remoto, stack, banco, código existente, lacunas, matriz de compatibilidade, riscos, decisões Q-24 a Q-32 e plano proposto da Fase 1) |
+| 1.2 | 24/12/2026 | Nome definitivo ACOS-ERP; Q-01 resolvida; Q-28 resolvida (nomenclatura em inglês snake_case plural); pesquisa Adianti Framework x opções de interface PHP/Laravel (seção 14.12) com recomendação Filament 5 + Livewire 4 |
+| 1.3 | 24/12/2026 | Q-24 confirmada: stack oficial de interface Filament 5 + Livewire 4; atualização das seções de stack, autenticação, matriz de compatibilidade, decisões e histórico |
+| 1.4 | 24/12/2026 | Q-25 a Q-31 confirmadas: pivot `company_user`, centavos `*_cents`, UUID como PK, Docker Compose como ambiente oficial, Estoque mantido, PostgreSQL 15 na Fase 1; nomes de tabelas e campos de domínio padronizados em inglês; Q-32 (URL do Git remoto) pendente |
+| 1.5 | 24/12/2026 | Q-32 resolvida: repositório privado GitHub `asolracoliveira/ACOS-ERP`, deploy key SSH no servidor, baseline commit `9515a9a` enviado à branch `main`; Fase 0 totalmente concluída |
+| 1.6 | 26/12/2026 | Fase 1 iniciada: linha de base de ambiente/segurança (`785ba65`) e atualização Filament 3.3 → 5.12 + Livewire 4 com resources do Estoque adaptados e testes passando (`f919653`); status de execução registrado na seção 14.11 |
+| 1.7 | 26/12/2026 | Core refatorado (`6a20789`): pivot `company_user` com papel por empresa (`CompanyRole`), empresa ativa, Policies do Estoque, auditoria inicial (`audit_logs`/`Auditable`/eventos de auth) e testes de isolamento/permissões; decisões D-022 e D-023 registradas |
+| 1.8 | 26/12/2026 | Autenticação/fundação validada (`37ceaa9`): testes de login, logout, rate limit (5 tentativas/min), rotas protegidas, bloqueio de registro público e empresa inativa; primeiro admin via seeder com credenciais de ambiente ou senha aleatória (`config/admin.php`); decisão D-024 registrada |
+| 1.9 | 26/12/2026 | Release 0 preparada (`c96b53b`): runbook de produção, `.env.production.example`, health check `/up`, backup/restauração testados em banco separado, seeder de produção com dados de ambiente, README/AGENTS/CLAUDE atualizados; decisão D-025 registrada; Fase 1 concluída no repositório |
+
+Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.

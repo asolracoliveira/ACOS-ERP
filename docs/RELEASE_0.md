@@ -48,7 +48,7 @@ Nada é publicado antes de resolver estes pontos (ver seção 11.4 do Documento 
 - [ ] `main` atualizada e sem alterações pendentes;
 - [ ] `composer install --no-dev --prefer-dist --optimize-autoloader` executado no build/release;
 - [ ] assets de frontend compilados (`npm ci && npm run build`) no build/CI quando aplicável;
-- [ ] `php artisan test` passando (**25 testes / 141 asserções** na preparação);
+- [ ] `php artisan test` passando (**26 testes / 142 asserções** na preparação);
 - [ ] `php artisan about` confirmando `Environment: production`, `Debug Mode: OFF`, timezone `America/Sao_Paulo`, locale `pt_BR`.
 
 ### Servidor e banco
