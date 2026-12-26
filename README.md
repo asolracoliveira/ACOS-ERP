@@ -8,6 +8,8 @@ ERP modular da ACOtech, preparado para multiempresa e multifilial, em construç�
 
 - [Documento Mestre do Projeto](docs/ACOS-ERP_Documento_Mestre.md) — fonte da verdade para escopo, decisões (ADRs/Qs), segurança, roadmap e Fase 0.
 - [Release 0 — runbook de produção](docs/RELEASE_0.md) — checklist, deploy, backup, restauração, rollback e health check.
+- [Ecossistema ACOS](docs/ACOS_Ecossistema_Visao_e_Arquitetura.md) — fronteiras entre ACOS-ERP e ACOSped, fiscal e integração futura.
+- [Padronização futura do ACOSped](docs/ACOSped_Padronizacao_Futura.md) — plano para migrar o ACOSped a Filament 5 + tema ACOS.
 
 ## Stack
 
@@ -25,6 +27,8 @@ O ambiente oficial é o Docker Compose do projeto (o host não precisa ter PHP, 
 docker compose up -d
 docker compose ps
 ```
+
+O tema visual do painel (`resources/css/filament/admin/theme.css`) é compilado pelo Vite. Sempre que alterar CSS/JS ou em uma instalação nova, gere os assets com `npm install && npm run build` (no servidor sem Node, usar um container Node com o projeto montado, ex.: `docker run --rm -u 1000:82 -e HOME=/tmp -v /opt/erp:/app -w /app node:24-alpine sh -lc "npm install && npm run build"`).
 
 Os comandos Artisan devem rodar como `www-data` para manter corretamente a posse dos arquivos de cache:
 

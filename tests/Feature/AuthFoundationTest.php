@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Auth\Login;
 use App\Models\User;
 use App\Modules\Core\Models\AuditLog;
 use App\Modules\Core\Models\Company;
-use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -140,6 +140,14 @@ class AuthFoundationTest extends TestCase
         ]);
 
         $this->get("/admin/{$company->id}/products")->assertRedirect('/admin/login');
+    }
+
+    public function test_login_page_uses_acos_brand(): void
+    {
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSeeText('Entrar no ACOS-ERP')
+            ->assertSeeText('Sua empresa inteira');
     }
 
     public function test_public_registration_is_disabled(): void

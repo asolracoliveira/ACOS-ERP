@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\Login;
 use App\Modules\Core\Models\Company;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -27,10 +28,23 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(Login::class)
+            ->brandName('ACOS-ERP')
+            ->brandLogo(fn () => view('filament.brand-logo'))
+            ->brandLogoHeight('2.25rem')
+            ->font('Instrument Sans')
+            ->darkMode(false)
+            ->topbar(false)
+            ->sidebarWidth('16rem')
+            ->viteTheme('resources/css/filament/admin/theme.css')
             ->tenant(Company::class, ownershipRelationship: 'company')
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Zinc,
+                'gray' => Color::Zinc,
+                'info' => Color::Sky,
+                'success' => Color::Emerald,
+                'warning' => Color::Amber,
+                'danger' => Color::Rose,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverResources(in: app_path('Modules/Estoque/Filament/Resources'), for: 'App\\Modules\\Estoque\\Filament\\Resources')

@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Filament\Auth;
+
+use Filament\Actions\Action;
+use Filament\Auth\Pages\Login as BaseLogin;
+
+class Login extends BaseLogin
+{
+    protected static string $layout = 'filament-panels::components.layout.base';
+
+    protected string $view = 'filament.auth.login';
+
+    protected function getAuthenticateFormAction(): Action
+    {
+        return parent::getAuthenticateFormAction()->label('Entrar');
+    }
+}
