@@ -22,7 +22,7 @@ class ListStockMovements extends ListRecords
             Actions\Action::make('balance')
                 ->label('Consultar saldo')
                 ->icon('heroicon-o-calculator')
-                ->form([
+                ->schema([
                     Forms\Components\Select::make('warehouse_id')
                         ->label('Armazém')
                         ->options(fn (): array => Warehouse::query()

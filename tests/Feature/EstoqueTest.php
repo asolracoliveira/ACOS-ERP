@@ -44,7 +44,15 @@ class EstoqueTest extends TestCase
             ->assertOk();
 
         $this->actingAs($user)
+            ->get("/admin/{$company->id}/products/create")
+            ->assertOk();
+
+        $this->actingAs($user)
             ->get("/admin/{$company->id}/warehouses")
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->get("/admin/{$company->id}/warehouses/create")
             ->assertOk();
 
         $this->actingAs($user)

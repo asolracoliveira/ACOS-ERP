@@ -4,9 +4,18 @@ namespace App\Modules\Estoque\Filament\Resources;
 
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 use App\Modules\Estoque\Models\Product;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,9 +25,9 @@ class ProductResource extends Resource
 {
     protected static ?string $model = Product::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-cube';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cube';
 
-    protected static ?string $navigationGroup = 'Estoque';
+    protected static string|\UnitEnum|null $navigationGroup = 'Estoque';
 
     protected static ?int $navigationSort = 2;
 
@@ -26,11 +35,11 @@ class ProductResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Produtos';
 
-    public static function form(Form $form): Form
+    public static function form(Schema $schema): Schema
     {
-        return $form
-            ->schema([
-                Forms\Components\Section::make('Identificação')
+        return $schema
+            ->components([
+                Section::make('Identificação')
                     ->schema([
                         Forms\Components\TextInput::make('sku')
                             ->label('SKU')
@@ -53,7 +62,7 @@ class ProductResource extends Resource
                             ->columnSpanFull(),
                     ])
                     ->columns(2),
-                Forms\Components\Section::make('Fiscal')
+                Section::make('Fiscal')
                     ->schema([
                         Forms\Components\TextInput::make('ncm')
                             ->label('NCM')
@@ -63,7 +72,7 @@ class ProductResource extends Resource
                             ->maxLength(7),
                     ])
                     ->columns(2),
-                Forms\Components\Section::make('Preços e estoque')
+                Section::make('Preços e estoque')
                     ->schema([
                         Forms\Components\TextInput::make('cost_cents')
                             ->label('Custo')
@@ -135,17 +144,17 @@ class ProductResource extends Resource
                     ->label('Ativo'),
                 Tables\Filters\TrashedFilter::make(),
             ])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
-                Tables\Actions\RestoreAction::make(),
-                Tables\Actions\ForceDeleteAction::make(),
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+                RestoreAction::make(),
+                ForceDeleteAction::make(),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                    Tables\Actions\RestoreBulkAction::make(),
-                    Tables\Actions\ForceDeleteBulkAction::make(),
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
                 ]),
             ]);
     }

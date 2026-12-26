@@ -8,6 +8,7 @@ use App\Modules\Estoque\Models\ProductBatch;
 use App\Modules\Estoque\Models\ProductSerial;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -31,7 +32,7 @@ class StockMovementService
      *     quantity: int|float|string,
      *     unit_cost_cents?: int|null,
      *     notes?: string|null,
-     *     occurred_at?: string|\DateTimeInterface|null,
+     *     occurred_at?: string|DateTimeInterface|null,
      * }  $data
      *
      * @throws ValidationException
