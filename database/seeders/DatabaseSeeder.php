@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -23,10 +24,13 @@ class DatabaseSeeder extends Seeder
             'trade_name' => 'Empresa Demo',
         ]);
 
-        User::factory()->create([
-            'company_id' => $company->id,
+        $user = User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
+        ]);
+
+        $user->companies()->attach($company, [
+            'role' => CompanyRole::Admin->value,
         ]);
     }
 }

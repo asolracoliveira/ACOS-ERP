@@ -37,7 +37,7 @@ class EstoqueTest extends TestCase
     public function test_filament_estoque_resources_are_available_for_the_tenant(): void
     {
         $company = Company::factory()->create();
-        $user = User::factory()->create(['company_id' => $company->id]);
+        $user = User::factory()->withCompany($company)->create();
 
         $this->actingAs($user)
             ->get("/admin/{$company->id}/products")

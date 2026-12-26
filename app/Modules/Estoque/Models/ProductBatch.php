@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Models;
 
+use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 ])]
 class ProductBatch extends Model
 {
-    use BelongsToCompany, HasUuids, SoftDeletes;
+    use Auditable, BelongsToCompany, HasUuids, SoftDeletes;
 
     /**
      * Get the attributes that should be cast.

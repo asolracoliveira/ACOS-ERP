@@ -9,7 +9,12 @@ use App\Modules\Estoque\Models\ProductBatch;
 use App\Modules\Estoque\Models\ProductSerial;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
+use App\Modules\Estoque\Policies\ProductPolicy;
+use App\Modules\Estoque\Policies\ProductSerialPolicy;
+use App\Modules\Estoque\Policies\StockMovementPolicy;
+use App\Modules\Estoque\Policies\WarehousePolicy;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Gate;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class EstoqueServiceProvider extends ModuleServiceProvider
@@ -49,6 +54,11 @@ class EstoqueServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(ProductSerial::class, ProductSerialPolicy::class);
+        Gate::policy(StockMovement::class, StockMovementPolicy::class);
+        Gate::policy(Warehouse::class, WarehousePolicy::class);
 
         Company::resolveRelationUsing('warehouses', fn (Company $company) => $company->hasMany(Warehouse::class));
         Company::resolveRelationUsing('products', fn (Company $company) => $company->hasMany(Product::class));

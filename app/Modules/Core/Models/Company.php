@@ -4,13 +4,14 @@ namespace App\Modules\Core\Models;
 
 use App\Models\User;
 use App\Modules\Core\Database\Factories\CompanyFactory;
+use App\Modules\Core\Enums\CompanyRole;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'corporate_name',
@@ -59,10 +60,27 @@ class Company extends Model
     }
 
     /**
-     * Users that belong to this company.
+     * Users that belong to this company with their role per company.
      */
-    public function users(): HasMany
+    public function users(): BelongsToMany
     {
-        return $this->hasMany(User::class);
+        return $this->belongsToMany(User::class, 'company_user')
+            ->using(CompanyUser::class)
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /**
+     * Role of the user in this company.
+     */
+    public function roleFor(User $user): ?CompanyRole
+    {
+        $role = $this->users()
+            ->where('users.id', $user->getKey())
+            ->first()
+            ?->pivot
+            ?->role;
+
+        return $role instanceof CompanyRole ? $role : null;
     }
 }
