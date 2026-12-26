@@ -23,9 +23,9 @@ services:
   postgres:
     image: postgres:15-alpine
     environment:
-      POSTGRES_DB: erp
-      POSTGRES_USER: erp
-      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: ${DB_DATABASE:-erp}
+      POSTGRES_USER: ${DB_USERNAME:-erp}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
