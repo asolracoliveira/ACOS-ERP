@@ -51,8 +51,6 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Lista de Clientes')
-            ->description('Clique em “Editar” para abrir os dados completos.')
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
