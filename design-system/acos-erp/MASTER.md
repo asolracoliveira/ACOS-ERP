@@ -106,8 +106,8 @@ Nunca use cor como único indicador: badges e mensagens sempre trazem texto (“
 ## 3. Shell e navegação
 
 - **Sidebar escura** (`zinc-950`, largura `17rem` = 272px) fixa à esquerda; sem topbar.
-- Cabeçalho: logo ACOS-ERP (marca “A” amber) + seletor de empresa (tenant) com borda translúcida; rodapé fixo com menu do usuário e fundo sólido zinc-950.
-- Grupos de navegação (ordem fixa): **Atendimento → Cadastros → Estoque → Financeiro**; rótulos em 10px maiúsculos/espacados, colapsáveis.
+- Cabeçalho: logo ACOS-ERP (marca “A” amber) + seletor de empresa (tenant) exibido **somente quando o usuário tem mais de uma empresa ativa** — com uma única empresa o cabeçalho mostra apenas a marca; rodapé fixo com menu do usuário e fundo sólido zinc-950.
+- Grupos de navegação (ordem fixa): **Atendimento → Cadastros → Estoque → Financeiro**; rótulos em 10px maiúsculos/espacados, colapsáveis. Em **Cadastros**: Clientes, Fornecedores, Vendedores e Transportadoras.
 - Itens: 14px, peso 500, `min-height: 38px` (44px em toque); hover `white/6%`; ativo `white/9%` + barra lateral amber de 3px + ícone amber + texto branco peso 600.
 - Rótulos em **caixa de frase** (`UsesSentenceCaseLabels` nos Resources evita “Ordens De Serviço”).
 - Em telas < 1024px: sidebar vira overlay com fundo escurecido + blur leve; botão hambúrguer no topo.
@@ -118,7 +118,7 @@ Nunca use cor como único indicador: badges e mensagens sempre trazem texto (“
 - Área principal: `padding-top 1.25rem`, `padding-bottom 2.5rem`; largura máxima do Filament (`7xl`).
 - Breadcrumb 12px zinc-500; título 26–28px; subtítulo 14px zinc-600 (máx. 52rem).
 - Ações de cabeçalho alinhadas à direita; botão primário escuro (`zinc-950`).
-- Página inicial (`/admin/{empresa}`): título **Visão geral**, subtítulo dinâmico (“Bom dia, Nome · Empresa · dd/mm/aaaa”), ação rápida em grade e widgets de Operação/Resumo financeiro (renderizados no servidor, sem lazy loading).
+- Página inicial (`/admin/{empresa}`): título **Visão geral**, subtítulo dinâmico (“Bom dia, Nome · dd/mm/aaaa”, sem exibir o nome da empresa), ação rápida em grade e widgets de Operação/Resumo financeiro (renderizados no servidor, sem lazy loading).
 
 ## 5. Componentes
 
