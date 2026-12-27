@@ -213,6 +213,11 @@ Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equ
 - Formulário em cartão único “Identificação do meio de pagamento” (12 colunas densas: Nome, Tipo, Ativo); criação com breadcrumb “Financeiro › Meio de pagamento novo”, título “Novo Meio de Pagamento” e botões Cancelar / Salvar e inserir novo / Salvar.
 - Tipos (`PaymentMethodType`): Dinheiro, PIX, Cartão de Crédito, Cartão de Débito, Transferência Bancária, Boleto e **Crediário** (antigo “Outro”); nomes únicos apenas entre registros ativos (excluídos podem ser reutilizados).
 
+### 5.16 Barra de ações em massa (padrão de todas as listas)
+- Ao selecionar uma ou mais linhas em qualquer lista com header próprio (Clientes, Fornecedores, Vendedores, Funcionários, Transportadoras, Pedidos de venda e Meios de pagamento), a barra `.fi-ta-header-toolbar` aparece com o menu **Abrir ações** sempre **alinhado à esquerda** (mesma posição do início da tabela), com o mesmo visual em todas as telas: padding 12px 20px, borda inferior e `justify-content: flex-start`.
+- Sem seleção, a barra fica oculta. No Meios de pagamento, o botão nativo de reordenar é ocultado individualmente para não duplicar o botão **Reordenar** do header.
+- Regra global: `.fi-page:has(.acos-list-header) .fi-ta-header-toolbar { justify-content: flex-start; }` — não alinhar ações em massa à direita.
+
 ## 6. Acessibilidade (checklist WCAG 2.2 AA)
 
 - [x] Contraste de texto ≥ 4,5:1 (pares validados na seção 2).
