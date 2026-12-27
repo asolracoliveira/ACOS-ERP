@@ -4,6 +4,7 @@ namespace App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\Pages
 
 use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource;
 use App\Modules\OrdemServico\Services\ServiceOrderService;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,11 @@ class EditServiceOrder extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('print')
+                ->label('Imprimir / PDF')
+                ->icon('heroicon-o-printer')
+                ->url(fn (): string => route('service-orders.print', $this->getRecord()))
+                ->openUrlInNewTab(),
             DeleteAction::make(),
         ];
     }

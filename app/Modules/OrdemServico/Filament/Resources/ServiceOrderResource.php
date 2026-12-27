@@ -10,6 +10,7 @@ use App\Modules\OrdemServico\Enums\Priority;
 use App\Modules\OrdemServico\Enums\ServiceOrderFinancialStatus;
 use App\Modules\OrdemServico\Enums\ServiceOrderStatus;
 use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\Pages;
+use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\RelationManagers\AttachmentsRelationManager;
 use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\RelationManagers\ItemsRelationManager;
 use App\Modules\OrdemServico\Models\ServiceOrder;
 use App\Modules\OrdemServico\Models\Ticket;
@@ -200,6 +201,12 @@ class ServiceOrderResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
+                Action::make('print')
+                    ->label('Imprimir / PDF')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (ServiceOrder $record): string => route('service-orders.print', $record))
+                    ->openUrlInNewTab()
+                    ->visible(fn (ServiceOrder $record): bool => (bool) auth()->user()?->can('view', $record)),
                 self::statusAction('open', 'Abrir OS', 'heroicon-o-lock-open', [ServiceOrderStatus::Draft], ServiceOrderStatus::Open, 'info'),
                 self::statusAction('start', 'Iniciar', 'heroicon-o-play', [ServiceOrderStatus::Open], ServiceOrderStatus::InProgress, 'warning'),
                 self::statusAction('complete', 'Concluir', 'heroicon-o-check-circle', [ServiceOrderStatus::InProgress, ServiceOrderStatus::WaitingCustomer, ServiceOrderStatus::WaitingPart], ServiceOrderStatus::Completed, 'success'),
@@ -287,6 +294,7 @@ class ServiceOrderResource extends Resource
     {
         return [
             ItemsRelationManager::class,
+            AttachmentsRelationManager::class,
         ];
     }
 

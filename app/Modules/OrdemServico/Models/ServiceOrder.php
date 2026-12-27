@@ -5,6 +5,7 @@ namespace App\Modules\OrdemServico\Models;
 use App\Models\User;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
+use App\Modules\Core\Models\Attachment;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\OrdemServico\Enums\Priority;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
@@ -83,6 +85,11 @@ class ServiceOrder extends Model
     public function items(): HasMany
     {
         return $this->hasMany(ServiceOrderItem::class, 'service_order_id');
+    }
+
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 
     public function financialEntries(): HasMany

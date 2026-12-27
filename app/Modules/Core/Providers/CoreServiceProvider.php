@@ -3,9 +3,11 @@
 namespace App\Modules\Core\Providers;
 
 use App\Models\User;
+use App\Modules\Core\Models\Attachment;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Supplier;
+use App\Modules\Core\Policies\AttachmentPolicy;
 use App\Modules\Core\Policies\CustomerPolicy;
 use App\Modules\Core\Policies\SupplierPolicy;
 use App\Modules\Core\Services\AuditService;
@@ -53,6 +55,7 @@ class CoreServiceProvider extends ModuleServiceProvider
     {
         parent::boot();
 
+        Gate::policy(Attachment::class, AttachmentPolicy::class);
         Gate::policy(Customer::class, CustomerPolicy::class);
         Gate::policy(Supplier::class, SupplierPolicy::class);
 
