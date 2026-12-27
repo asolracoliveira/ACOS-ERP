@@ -182,8 +182,9 @@ Tela dividida: painel esquerdo escuro (zinc-950) com marca, proposta de valor e 
 
 ### 5.12 Lista de Clientes — resumo, busca e ações em massa
 - Cabeçalho próprio da listagem com eyebrow “Cadastro”, título “Clientes”, descrição e **cards de resumo** à direita: **Total** (neutro), **Ativos** (verde suave) e **Inativos** (cinza suave), com contadores em tempo real da empresa ativa.
-- **Busca ampliada** em card próprio ocupando a largura: ícone de lupa, input de 46px com placeholder “Buscar cliente por Nome, Nome fantasia, Razão social, Telefone, CPF ou CNPJ”, botão de limpar quando preenchido e botão **Novo cliente** à direita.
-- Tabela abaixo em card “Lista de Clientes”, com filtros e gerenciador de colunas no topo e colunas Código, Tipo (PF/PJ), Cliente, CPF/CNPJ, Telefone, Município-UF e Ações.
+- **Busca ampliada** em card próprio: ícone de lupa, input de 46px com placeholder “Buscar cliente por Nome, Nome fantasia, Razão social, Telefone, CPF ou CNPJ”, botão de limpar quando preenchido, **botão Filtrar** e botão **Novo cliente** à direita — a busca ocupa o espaço restante e recua para acomodar o filtro antes de “Novo cliente”.
+- **Filtro** (botão branco “Filtrar” com ícone de funil, contador quando ativo e seta) abre painel com **Tipo** (Todos/PF/PJ), **Status** (Todos/Ativos/Inativos) e **Registros** (Não excluídos/Incluir excluídos/Somente excluídos), além de “Limpar filtros”; aplica-se à consulta da tabela e reinicia a paginação.
+- Tabela abaixo em card “Lista de Clientes”, com gerenciador de colunas no topo e colunas Código, Tipo (PF/PJ), Cliente, CPF/CNPJ, Telefone, Município-UF e Ações.
 - Ações em massa no menu **Abrir ações**: **Ativar**, **Inativar**, Excluir selecionados, Restaurar e Excluir definitivamente. Ativar/Inativar visíveis apenas para `admin`/`gestor`, com autorização individual por registro e notificação de confirmação; os cards de resumo atualizam após a ação.
 
 ### 5.11 Impressão da OS
