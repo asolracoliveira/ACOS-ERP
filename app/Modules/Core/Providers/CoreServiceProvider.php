@@ -3,12 +3,18 @@
 namespace App\Modules\Core\Providers;
 
 use App\Models\User;
+use App\Modules\Core\Models\Company;
+use App\Modules\Core\Models\Customer;
+use App\Modules\Core\Models\Supplier;
+use App\Modules\Core\Policies\CustomerPolicy;
+use App\Modules\Core\Policies\SupplierPolicy;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class CoreServiceProvider extends ModuleServiceProvider
@@ -46,6 +52,12 @@ class CoreServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+
+        Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(Supplier::class, SupplierPolicy::class);
+
+        Company::resolveRelationUsing('customers', fn (Company $company) => $company->hasMany(Customer::class));
+        Company::resolveRelationUsing('suppliers', fn (Company $company) => $company->hasMany(Supplier::class));
 
         Event::listen(Login::class, function (Login $event): void {
             if ($event->user instanceof User) {
