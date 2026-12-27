@@ -11,6 +11,7 @@ use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\PaymentMethodType;
+use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\ListPaymentMethods;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
@@ -128,6 +129,45 @@ class FinanceiroTest extends TestCase
             ->assertHasNoTableBulkActionErrors();
 
         $this->assertTrue($pix->fresh()->is_active);
+    }
+
+    public function test_payment_methods_can_be_reordered_by_drag(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $first = $company->paymentMethods()->create(['name' => 'Dinheiro', 'type' => PaymentMethodType::Cash->value]);
+        $second = $company->paymentMethods()->create(['name' => 'PIX', 'type' => PaymentMethodType::Pix->value]);
+        $third = $company->paymentMethods()->create(['name' => 'Boleto', 'type' => PaymentMethodType::Boleto->value]);
+
+        $this->assertSame([1, 2, 3], [$first->position, $second->position, $third->position]);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/payment-methods")
+            ->assertOk()
+            ->assertSeeText('Reordenar');
+
+        Livewire::test(ListPaymentMethods::class)
+            ->call('reorderTable', [$third->id, $first->id, $second->id]);
+
+        $this->assertSame(
+            [$third->id, $first->id, $second->id],
+            PaymentMethod::query()->where('company_id', $company->id)->orderBy('position')->pluck('id')->all(),
+        );
+        $this->assertSame(
+            [1, 2, 3],
+            PaymentMethod::query()->where('company_id', $company->id)->orderBy('position')->pluck('position')->all(),
+        );
+
+        $fourth = $company->paymentMethods()->create(['name' => 'Crediário', 'type' => PaymentMethodType::Other->value]);
+        $this->assertSame(4, $fourth->fresh()->position);
+
+        $reader = User::factory()->withCompany($company, CompanyRole::Leitura)->create();
+        $this->actingAs($reader);
+        $this->assertFalse(PaymentMethodResource::canReorderPaymentMethods());
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

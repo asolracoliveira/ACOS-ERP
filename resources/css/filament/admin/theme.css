@@ -2231,3 +2231,19 @@
     background-color: var(--acos-amber-50);
     opacity: 0.65;
 }
+
+
+/* Meios de pagamento: ordenação por arraste */
+.fi-page:has(.acos-list-header--payment-methods) .fi-ta-header-toolbar {
+    display: none;
+}
+
+.acos-reorder-button--active {
+    border-color: var(--acos-zinc-950);
+    background-color: var(--acos-zinc-950);
+    color: #fff;
+}
+
+.acos-reorder-button--active .acos-filter-button-icon {
+    color: #fff;
+}

@@ -3,10 +3,13 @@
 namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Filament\Support\CadastroBulkActions;
+use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 use App\Modules\Financeiro\Models\PaymentMethod;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -85,7 +88,13 @@ class PaymentMethodResource extends Resource
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
-            ->defaultSort('name')
+            ->defaultSort('position')
+            ->reorderable(
+                'position',
+                condition: fn (): bool => self::canReorderPaymentMethods(),
+            )
+            ->authorizeReorder(fn (): bool => self::canReorderPaymentMethods())
+            ->reorderRecordsTriggerAction(fn (Action $action): Action => $action->hidden())
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
@@ -129,6 +138,16 @@ class PaymentMethodResource extends Resource
             ->emptyStateIcon('heroicon-o-credit-card')
             ->emptyStateHeading('Nenhum meio de pagamento cadastrado')
             ->emptyStateDescription('Cadastre dinheiro, PIX, cartão e outras formas de recebimento.');
+    }
+
+    public static function canReorderPaymentMethods(): bool
+    {
+        $user = auth()->user();
+        $tenant = Filament::getTenant();
+
+        return $user !== null
+            && $tenant instanceof Company
+            && in_array($user->companyRole($tenant), [CompanyRole::Admin, CompanyRole::Gestor, CompanyRole::Financeiro], true);
     }
 
     public static function getPages(): array

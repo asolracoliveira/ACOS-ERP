@@ -1,4 +1,4 @@
-<div class="acos-list-header">
+<div class="acos-list-header acos-list-header--{{ $slug }}">
     <div class="acos-list-top">
         <div class="acos-list-heading">
             <nav class="fi-breadcrumbs acos-list-breadcrumbs" aria-label="Navegação estrutural">
@@ -107,6 +107,21 @@
                     </button>
                 </div>
             </div>
+
+            @if (! empty($reorderable))
+                <button
+                    type="button"
+                    class="acos-filter-button acos-reorder-button{{ $isReordering ? ' acos-reorder-button--active' : '' }}"
+                    wire:click="toggleTableReordering"
+                    title="{{ $isReordering ? 'Concluir ordenação por arraste' : 'Reordenar linhas arrastando' }}"
+                    aria-pressed="{{ $isReordering ? 'true' : 'false' }}"
+                >
+                    <svg class="acos-filter-button-icon" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15 12 18.75 15.75 15M8.25 9 12 5.25 15.75 9"/>
+                    </svg>
+                    <span>{{ $isReordering ? 'Concluir ordem' : 'Reordenar' }}</span>
+                </button>
+            @endif
 
             <div
                 class="acos-columns"

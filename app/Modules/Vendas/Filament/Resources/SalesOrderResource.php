@@ -95,6 +95,7 @@ class SalesOrderResource extends Resource
                             ->options(fn (): array => PaymentMethod::query()
                                 ->where('company_id', Filament::getTenant()?->getKey())
                                 ->where('is_active', true)
+                                ->orderBy('position')
                                 ->orderBy('name')
                                 ->pluck('name', 'id')
                                 ->all())

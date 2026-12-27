@@ -185,7 +185,7 @@ class ListPaymentMethods extends ListRecords
             'title' => 'Meios de pagamento',
             'slug' => 'payment-methods',
             'summaryAria' => 'Resumo de meios de pagamento',
-            'searchPlaceholder' => 'Buscar meio de pagamento por Nome ou Tipo',
+            'searchPlaceholder' => 'Buscar por Nome ou Tipo',
             'searchAria' => 'Buscar meios de pagamento',
             'total' => (clone $summaryQuery)->count(),
             'active' => (clone $summaryQuery)->where('is_active', true)->count(),
@@ -196,6 +196,8 @@ class ListPaymentMethods extends ListRecords
             'filters' => $filters,
             'activeFilterCount' => $activeFilterCount,
             'columnConfig' => $columnConfig,
+            'reorderable' => PaymentMethodResource::canReorderPaymentMethods(),
+            'isReordering' => $this->isTableReordering(),
         ]);
     }
 

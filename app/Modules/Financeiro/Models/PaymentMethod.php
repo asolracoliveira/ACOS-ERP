@@ -15,10 +15,24 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'name',
     'type',
     'is_active',
+    'position',
 ])]
 class PaymentMethod extends Model
 {
     use Auditable, BelongsToCompany, HasUuids, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::creating(function (PaymentMethod $method): void {
+            if ((int) $method->position > 0) {
+                return;
+            }
+
+            $method->position = ((int) static::withTrashed()
+                ->where('company_id', $method->company_id)
+                ->max('position')) + 1;
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -30,6 +44,7 @@ class PaymentMethod extends Model
         return [
             'type' => PaymentMethodType::class,
             'is_active' => 'boolean',
+            'position' => 'integer',
         ];
     }
 }
