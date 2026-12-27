@@ -7,6 +7,7 @@ use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Estoque\Models\Product;
+use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
@@ -438,6 +439,12 @@ class SaleService
         if (! $paymentMethod) {
             throw ValidationException::withMessages([
                 'payment_method_id' => 'Selecione uma forma de pagamento válida desta empresa.',
+            ]);
+        }
+
+        if (! $paymentMethod->isAvailableFor(FinancialEntryDirection::Receivable)) {
+            throw ValidationException::withMessages([
+                'payment_method_id' => 'Selecione uma forma de pagamento disponível para recebimentos.',
             ]);
         }
 

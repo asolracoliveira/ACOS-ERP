@@ -6,6 +6,7 @@ use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Filament\Support\CadastroBulkActions;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use Filament\Actions\Action;
@@ -62,7 +63,7 @@ class PaymentMethodResource extends Resource
                                         : $rule->whereNull('deleted_at');
                                 },
                             )
-                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 4]),
                         Forms\Components\TextInput::make('type')
                             ->label('Tipo')
                             ->placeholder('Selecione ou digite um tipo')
@@ -70,13 +71,20 @@ class PaymentMethodResource extends Resource
                                 ? array_values(PaymentMethod::typeOptions(Filament::getTenant()))
                                 : [])
                             ->required()
-                            ->maxLength(50)
+                            ->maxLength(30)
                             ->dehydrateStateUsing(fn (?string $state): string => trim((string) $state))
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('purpose')
+                            ->label('Finalidade')
+                            ->options(PaymentMethodPurpose::options())
+                            ->default(PaymentMethodPurpose::Both->value)
+                            ->required()
+                            ->native(false)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
                             ->default(true)
-                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
                     ])
                     ->columns(12)
                     ->dense()
@@ -103,6 +111,13 @@ class PaymentMethodResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
+                    ->placeholder('—')
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('purpose')
+                    ->label('Finalidade')
+                    ->formatStateUsing(fn (mixed $state): string => $state instanceof PaymentMethodPurpose
+                        ? $state->label()
+                        : (PaymentMethodPurpose::tryFrom((string) $state)?->label() ?? '—'))
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
@@ -138,7 +153,7 @@ class PaymentMethodResource extends Resource
             ])
             ->emptyStateIcon('heroicon-o-credit-card')
             ->emptyStateHeading('Nenhum meio de pagamento cadastrado')
-            ->emptyStateDescription('Cadastre dinheiro, PIX, cartão e outras formas de recebimento.');
+            ->emptyStateDescription('Cadastre dinheiro, PIX, cartão e outras formas de pagamento e recebimento.');
     }
 
     public static function canReorderPaymentMethods(): bool

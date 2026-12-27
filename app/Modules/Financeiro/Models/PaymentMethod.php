@@ -5,6 +5,8 @@ namespace App\Modules\Financeiro\Models;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\FinancialEntryDirection;
+use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +18,7 @@ use Illuminate\Support\Str;
     'company_id',
     'name',
     'type',
+    'purpose',
     'is_active',
     'is_system',
     'position',
@@ -25,18 +28,25 @@ class PaymentMethod extends Model
     use Auditable, BelongsToCompany, HasUuids, SoftDeletes;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'purpose' => 'both',
+    ];
+
+    /**
      * Meios de pagamento padrão criados automaticamente para cada empresa.
      *
-     * @var list<array{name: string, type: string, position: int}>
+     * @var list<array{name: string, type: string, purpose: string, position: int}>
      */
     public const SYSTEM_DEFAULTS = [
-        ['name' => 'Dinheiro', 'type' => 'Dinheiro', 'position' => 1],
-        ['name' => 'Cartão de Crédito', 'type' => 'Cartão de Crédito', 'position' => 2],
-        ['name' => 'Cartão de Débito', 'type' => 'Cartão de Débito', 'position' => 3],
-        ['name' => 'PIX', 'type' => 'PIX', 'position' => 4],
-        ['name' => 'Crediário', 'type' => 'Crediário', 'position' => 5],
-        ['name' => 'Boleto', 'type' => 'Boleto', 'position' => 6],
-        ['name' => 'Transferência Bancária', 'type' => 'Transferência Bancária', 'position' => 7],
+        ['name' => 'Dinheiro', 'type' => 'Dinheiro', 'purpose' => 'both', 'position' => 1],
+        ['name' => 'Cartão de Crédito', 'type' => 'Cartão de Crédito', 'purpose' => 'both', 'position' => 2],
+        ['name' => 'Cartão de Débito', 'type' => 'Cartão de Débito', 'purpose' => 'both', 'position' => 3],
+        ['name' => 'PIX', 'type' => 'PIX', 'purpose' => 'both', 'position' => 4],
+        ['name' => 'Crediário', 'type' => 'Crediário', 'purpose' => 'receivable', 'position' => 5],
+        ['name' => 'Boleto', 'type' => 'Boleto', 'purpose' => 'both', 'position' => 6],
+        ['name' => 'Transferência Bancária', 'type' => 'Transferência Bancária', 'purpose' => 'both', 'position' => 7],
     ];
 
     /**
@@ -102,6 +112,7 @@ class PaymentMethod extends Model
                 'company_id' => $company->getKey(),
                 'name' => $default['name'],
                 'type' => $default['type'],
+                'purpose' => $default['purpose'],
                 'is_active' => true,
                 'is_system' => true,
                 'position' => $default['position'],
@@ -144,12 +155,19 @@ class PaymentMethod extends Model
      *
      * @return array<string, string>
      */
-    public static function orderedOptions(Company $company, bool $onlyActive = true): array
-    {
+    public static function orderedOptions(
+        Company $company,
+        bool $onlyActive = true,
+        ?FinancialEntryDirection $direction = null,
+    ): array {
         $query = static::query()->where('company_id', $company->getKey());
 
         if ($onlyActive) {
             $query->where('is_active', true);
+        }
+
+        if ($direction !== null) {
+            $query->whereIn('purpose', PaymentMethodPurpose::valuesFor($direction));
         }
 
         return $query
@@ -160,6 +178,18 @@ class PaymentMethod extends Model
     }
 
     /**
+     * Indica se o meio de pagamento pode ser usado na direção informada.
+     */
+    public function isAvailableFor(FinancialEntryDirection $direction): bool
+    {
+        $purpose = $this->purpose instanceof PaymentMethodPurpose
+            ? $this->purpose
+            : PaymentMethodPurpose::Both;
+
+        return $purpose->allows($direction);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -167,6 +197,7 @@ class PaymentMethod extends Model
     protected function casts(): array
     {
         return [
+            'purpose' => PaymentMethodPurpose::class,
             'is_active' => 'boolean',
             'is_system' => 'boolean',
             'position' => 'integer',

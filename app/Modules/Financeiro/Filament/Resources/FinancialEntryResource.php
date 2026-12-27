@@ -268,8 +268,8 @@ class FinancialEntryResource extends Resource
                             ->required(),
                         Forms\Components\Select::make('payment_method_id')
                             ->label('Meio de pagamento')
-                            ->options(fn (): array => Filament::getTenant() instanceof Company
-                                ? PaymentMethod::orderedOptions(Filament::getTenant())
+                            ->options(fn (FinancialEntry $record): array => Filament::getTenant() instanceof Company
+                                ? PaymentMethod::orderedOptions(Filament::getTenant(), direction: $record->type)
                                 : [])
                             ->searchable()
                             ->required()

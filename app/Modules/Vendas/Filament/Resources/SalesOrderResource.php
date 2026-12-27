@@ -7,6 +7,7 @@ use App\Filament\Support\MoneyInput;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
+use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages;
@@ -94,7 +95,7 @@ class SalesOrderResource extends Resource
                         Forms\Components\Select::make('payment_method_id')
                             ->label('Forma de pagamento')
                             ->options(fn (): array => Filament::getTenant() instanceof Company
-                                ? PaymentMethod::orderedOptions(Filament::getTenant())
+                                ? PaymentMethod::orderedOptions(Filament::getTenant(), direction: FinancialEntryDirection::Receivable)
                                 : [])
                             ->searchable()
                             ->nullable()

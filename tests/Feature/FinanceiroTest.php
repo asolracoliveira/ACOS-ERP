@@ -10,6 +10,7 @@ use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
+use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\ListPaymentMethods;
 use App\Modules\Financeiro\Models\ChartOfAccount;
@@ -90,6 +91,7 @@ class FinanceiroTest extends TestCase
             ->assertSeeText('Meio de pagamento novo')
             ->assertSeeText('Novo Meio de Pagamento')
             ->assertSeeText('Identificação do meio de pagamento')
+            ->assertSeeText('Finalidade')
             ->assertSeeText('Salvar e inserir novo')
             ->assertDontSeeText('Criar Meio de pagamento')
             ->getContent();
@@ -300,6 +302,123 @@ class FinanceiroTest extends TestCase
             ->assertOk()
             ->assertSeeText('PIX Maquininha')
             ->assertSeeText('PIX Máquina');
+    }
+
+    public function test_payment_method_purpose_limits_receivable_and_payable_usage(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $defaults = PaymentMethod::query()->where('company_id', $company->id)->get()->keyBy('name');
+
+        $this->assertSame(PaymentMethodPurpose::Both, $defaults['Cartão de Crédito']->purpose);
+        $this->assertSame(PaymentMethodPurpose::Both, $defaults['Dinheiro']->purpose);
+        $this->assertSame(PaymentMethodPurpose::Receivable, $defaults['Crediário']->purpose);
+
+        $credit = $defaults['Cartão de Crédito'];
+        $voucher = $company->paymentMethods()->create([
+            'name' => 'VR Loja',
+            'type' => 'VR',
+            'purpose' => PaymentMethodPurpose::Receivable->value,
+        ]);
+        $payroll = $company->paymentMethods()->create([
+            'name' => 'Folha de Pagamento',
+            'type' => 'Débito Automático',
+            'purpose' => PaymentMethodPurpose::Payable->value,
+        ]);
+
+        $this->assertTrue($credit->isAvailableFor(FinancialEntryDirection::Payable));
+        $this->assertTrue($credit->isAvailableFor(FinancialEntryDirection::Receivable));
+        $this->assertFalse($voucher->isAvailableFor(FinancialEntryDirection::Payable));
+        $this->assertFalse($payroll->isAvailableFor(FinancialEntryDirection::Receivable));
+
+        $payableOptions = PaymentMethod::orderedOptions($company, direction: FinancialEntryDirection::Payable);
+        $this->assertArrayHasKey($credit->id, $payableOptions);
+        $this->assertArrayHasKey($payroll->id, $payableOptions);
+        $this->assertArrayNotHasKey($voucher->id, $payableOptions);
+
+        $receivableOptions = PaymentMethod::orderedOptions($company, direction: FinancialEntryDirection::Receivable);
+        $this->assertArrayHasKey($credit->id, $receivableOptions);
+        $this->assertArrayHasKey($voucher->id, $receivableOptions);
+        $this->assertArrayNotHasKey($payroll->id, $receivableOptions);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        Livewire::test(ListPaymentMethods::class)
+            ->assertSeeText('Finalidade')
+            ->set('purposeFilter', PaymentMethodPurpose::Payable->value)
+            ->assertSeeText('Folha de Pagamento')
+            ->assertDontSeeText('VR Loja');
+
+        Livewire::test(ListPaymentMethods::class)
+            ->set('purposeFilter', PaymentMethodPurpose::Receivable->value)
+            ->assertSeeText('VR Loja')
+            ->assertDontSeeText('Folha de Pagamento');
+
+        $supplier = $company->suppliers()->create(['name' => 'Fornecedor']);
+        $customer = $company->customers()->create(['name' => 'Cliente']);
+        $expense = $this->chartOfAccount($company, AccountType::Expense);
+        $income = $this->chartOfAccount($company, AccountType::Income);
+        $account = $company->financialAccounts()->create([
+            'name' => 'Caixa',
+            'type' => FinancialAccountType::Cash->value,
+        ]);
+
+        $payableEntry = app(FinancialEntryService::class)->create($company, [
+            'type' => FinancialEntryDirection::Payable->value,
+            'chart_of_account_id' => $expense->id,
+            'supplier_id' => $supplier->id,
+            'description' => 'Compra de fornecedor',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 2000,
+        ], $admin)->first();
+
+        $this->assertValidationError(
+            fn () => app(FinancialSettlementService::class)->settle($payableEntry, [
+                'amount_cents' => 2000,
+                'payment_method_id' => $voucher->id,
+                'financial_account_id' => $account->id,
+            ], $admin),
+            'payment_method_id',
+        );
+
+        $paidWithCredit = app(FinancialSettlementService::class)->settle($payableEntry, [
+            'amount_cents' => 2000,
+            'payment_method_id' => $credit->id,
+            'financial_account_id' => $account->id,
+        ], $admin);
+
+        $this->assertSame($credit->id, $paidWithCredit->payment_method_id);
+
+        $receivableEntry = app(FinancialEntryService::class)->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $income->id,
+            'customer_id' => $customer->id,
+            'description' => 'Venda ao cliente',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 1500,
+        ], $admin)->first();
+
+        $this->assertValidationError(
+            fn () => app(FinancialSettlementService::class)->settle($receivableEntry, [
+                'amount_cents' => 1500,
+                'payment_method_id' => $payroll->id,
+                'financial_account_id' => $account->id,
+            ], $admin),
+            'payment_method_id',
+        );
+
+        $receivedWithVoucher = app(FinancialSettlementService::class)->settle($receivableEntry, [
+            'amount_cents' => 1500,
+            'payment_method_id' => $voucher->id,
+            'financial_account_id' => $account->id,
+        ], $admin);
+
+        $this->assertSame($voucher->id, $receivedWithVoucher->payment_method_id);
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

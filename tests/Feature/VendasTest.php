@@ -332,6 +332,36 @@ class VendasTest extends TestCase
         );
     }
 
+    public function test_sales_order_rejects_payment_method_restricted_to_payments(): void
+    {
+        $company = Company::factory()->create();
+        $customer = $company->customers()->create(['name' => 'Cliente Venda']);
+        $payrollOnly = $company->paymentMethods()->create([
+            'name' => 'Folha de Pagamento',
+            'type' => 'Débito Automático',
+            'purpose' => 'payable',
+        ]);
+
+        $this->assertValidationError(
+            fn () => app(SaleService::class)->createOrder($company, [
+                'customer_id' => $customer->id,
+                'issue_date' => '2026-12-27',
+                'payment_method_id' => $payrollOnly->id,
+            ]),
+            'payment_method_id',
+        );
+
+        $creditCard = $company->paymentMethods()->where('name', 'Cartão de Crédito')->firstOrFail();
+
+        $order = app(SaleService::class)->createOrder($company, [
+            'customer_id' => $customer->id,
+            'issue_date' => '2026-12-27',
+            'payment_method_id' => $creditCard->id,
+        ]);
+
+        $this->assertSame($creditCard->id, $order->payment_method_id);
+    }
+
     private function assertValidationError(callable $callback, string $key): void
     {
         try {

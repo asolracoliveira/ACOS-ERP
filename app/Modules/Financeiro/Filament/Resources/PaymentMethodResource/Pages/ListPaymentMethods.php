@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use Filament\Facades\Filament;
@@ -17,11 +18,19 @@ class ListPaymentMethods extends ListRecords
 
     public string $typeFilter = '';
 
+    public string $purposeFilter = '';
+
     public string $statusFilter = '';
 
     public string $trashedFilter = '';
 
     public function updatedTypeFilter(): void
+    {
+        $this->resetPage();
+        $this->deselectAllTableRecords();
+    }
+
+    public function updatedPurposeFilter(): void
     {
         $this->resetPage();
         $this->deselectAllTableRecords();
@@ -42,6 +51,7 @@ class ListPaymentMethods extends ListRecords
     public function resetCadastroFilters(): void
     {
         $this->typeFilter = '';
+        $this->purposeFilter = '';
         $this->statusFilter = '';
         $this->trashedFilter = '';
         $this->resetPage();
@@ -73,6 +83,12 @@ class ListPaymentMethods extends ListRecords
                 'options' => ['' => 'Todos'] + PaymentMethod::typeOptions($company),
             ],
             [
+                'id' => 'acos-filter-purpose',
+                'label' => 'Finalidade',
+                'prop' => 'purposeFilter',
+                'options' => ['' => 'Todos'] + PaymentMethodPurpose::options(),
+            ],
+            [
                 'id' => 'acos-filter-status',
                 'label' => 'Status',
                 'prop' => 'statusFilter',
@@ -94,7 +110,7 @@ class ListPaymentMethods extends ListRecords
             ],
         ];
 
-        $activeFilterCount = collect([$this->typeFilter, $this->statusFilter, $this->trashedFilter])
+        $activeFilterCount = collect([$this->typeFilter, $this->purposeFilter, $this->statusFilter, $this->trashedFilter])
             ->filter(fn (string $value): bool => filled($value))
             ->count();
 
@@ -142,6 +158,10 @@ class ListPaymentMethods extends ListRecords
     {
         if ($this->typeFilter !== '') {
             $query->where('type', $this->typeFilter);
+        }
+
+        if ($this->purposeFilter !== '') {
+            $query->where('purpose', $this->purposeFilter);
         }
 
         if ($includeStatus) {

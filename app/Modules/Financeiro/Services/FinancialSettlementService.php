@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Services;
 
 use App\Models\User;
+use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Models\FinancialAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
@@ -62,6 +63,14 @@ class FinancialSettlementService
             if (! $paymentMethod) {
                 throw ValidationException::withMessages([
                     'payment_method_id' => 'Selecione um meio de pagamento ativo desta empresa.',
+                ]);
+            }
+
+            if (! $paymentMethod->isAvailableFor($locked->type)) {
+                throw ValidationException::withMessages([
+                    'payment_method_id' => $locked->type === FinancialEntryDirection::Payable
+                        ? 'Selecione um meio de pagamento disponível para pagamentos.'
+                        : 'Selecione um meio de pagamento disponível para recebimentos.',
                 ]);
             }
 
