@@ -18,8 +18,16 @@ use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Services\FinancialEntryService;
 use App\Modules\Financeiro\Services\FinancialSettlementService;
+use App\Support\Money;
 use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -43,15 +51,19 @@ class FinancialEntryResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
-    protected static ?string $modelLabel = 'Lançamento financeiro';
+    protected static ?string $modelLabel = 'Conta a pagar ou a receber';
 
-    protected static ?string $pluralModelLabel = 'Lançamentos financeiros';
+    protected static ?string $pluralModelLabel = 'Contas a pagar e receber';
+
+    protected static ?string $navigationLabel = 'Contas a pagar e receber';
 
     public static function form(Schema $schema): Schema
     {
+        $isEdit = fn (?FinancialEntry $record): bool => (bool) $record?->exists;
+
         return $schema
             ->components([
-                Section::make('Lançamento')
+                Section::make('Dados da conta')
                     ->schema([
                         Forms\Components\Select::make('type')
                             ->label('Tipo')
@@ -60,29 +72,69 @@ class FinancialEntryResource extends Resource
                             ->required()
                             ->live()
                             ->native(false)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('description')
                             ->label('Descrição')
                             ->required()
                             ->maxLength(255)
-                            ->columnSpanFull(),
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                         Forms\Components\TextInput::make('document_number')
                             ->label('Número do documento')
-                            ->maxLength(60),
+                            ->maxLength(60)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('issue_date')
                             ->label('Data de emissão')
                             ->default(fn (): string => today()->toDateString())
-                            ->required(),
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('competence_date')
                             ->label('Competência')
-                            ->nullable(),
+                            ->nullable()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('due_date')
                             ->label('Vencimento')
-                            ->required(),
-                    ])
-                    ->columns(2),
-                Section::make('Classificação e partes')
-                    ->schema([
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('entry_type')
+                            ->label('Condição')
+                            ->options(FinancialEntryType::options())
+                            ->default(FinancialEntryType::OneTime->value)
+                            ->required()
+                            ->live()
+                            ->native(false)
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Cliente')
+                            ->options(fn (): array => Customer::query()
+                                ->where('company_id', Filament::getTenant()?->getKey())
+                                ->where('is_active', true)
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->native(false)
+                            ->nullable()
+                            ->visible(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Receivable->value)
+                            ->required(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Receivable->value)
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
+                        Forms\Components\Select::make('supplier_id')
+                            ->label('Fornecedor')
+                            ->options(fn (): array => Supplier::query()
+                                ->where('company_id', Filament::getTenant()?->getKey())
+                                ->where('is_active', true)
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->native(false)
+                            ->nullable()
+                            ->visible(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Payable->value)
+                            ->required(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Payable->value)
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\Select::make('chart_of_account_id')
                             ->label('Conta do plano de contas')
                             ->options(function (Get $get): array {
@@ -106,51 +158,12 @@ class FinancialEntryResource extends Resource
                             ->searchable()
                             ->required()
                             ->native(false)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
-                        Forms\Components\Select::make('customer_id')
-                            ->label('Cliente')
-                            ->options(fn (): array => Customer::query()
-                                ->where('company_id', Filament::getTenant()?->getKey())
-                                ->where('is_active', true)
-                                ->orderBy('position')
-                                ->orderBy('name')
-                                ->pluck('name', 'id')
-                                ->all())
-                            ->searchable()
-                            ->native(false)
-                            ->nullable()
-                            ->visible(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Receivable->value)
-                            ->required(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Receivable->value)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
-                        Forms\Components\Select::make('supplier_id')
-                            ->label('Fornecedor')
-                            ->options(fn (): array => Supplier::query()
-                                ->where('company_id', Filament::getTenant()?->getKey())
-                                ->where('is_active', true)
-                                ->orderBy('name')
-                                ->pluck('name', 'id')
-                                ->all())
-                            ->searchable()
-                            ->native(false)
-                            ->nullable()
-                            ->visible(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Payable->value)
-                            ->required(fn (Get $get): bool => $get('type') === FinancialEntryDirection::Payable->value)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
-                    ])
-                    ->columns(2),
-                Section::make('Valores e condições')
-                    ->schema([
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         MoneyInput::make('original_amount_cents', 'Valor original')
                             ->required()
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
-                        Forms\Components\Select::make('entry_type')
-                            ->label('Condição')
-                            ->options(FinancialEntryType::options())
-                            ->default(FinancialEntryType::OneTime->value)
-                            ->required()
-                            ->live()
-                            ->native(false)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('total_installments')
                             ->label('Parcelas / repetições')
                             ->numeric()
@@ -160,74 +173,84 @@ class FinancialEntryResource extends Resource
                             ->default(2)
                             ->required(fn (Get $get): bool => $get('entry_type') !== FinancialEntryType::OneTime->value)
                             ->visible(fn (Get $get): bool => $get('entry_type') !== FinancialEntryType::OneTime->value)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists)
-                            ->helperText('Para parcelado, o valor original é dividido entre as parcelas. Para recorrente, o valor se repete em cada mês.'),
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         MoneyInput::make('discount_cents', 'Desconto')
                             ->default(0)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         MoneyInput::make('interest_cents', 'Juros')
                             ->default(0)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         MoneyInput::make('penalty_cents', 'Multa')
                             ->default(0)
-                            ->disabled(fn (?FinancialEntry $record): bool => (bool) $record?->exists),
+                            ->disabled($isEdit)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Textarea::make('notes')
                             ->label('Observações')
-                            ->rows(3)
-                            ->columnSpanFull(),
+                            ->rows(2)
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 9]),
                     ])
-                    ->columns(3),
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->defaultSort('due_date', 'asc')
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
+            ->defaultSort('due_date')
             ->columns([
                 Tables\Columns\TextColumn::make('description')
                     ->label('Descrição')
-                    ->searchable()
                     ->wrap()
                     ->grow()
-                    ->limit(55),
+                    ->limit(55)
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
                     ->badge()
                     ->formatStateUsing(fn (?FinancialEntryDirection $state): string => $state?->label() ?? '—')
-                    ->color(fn (?FinancialEntryDirection $state): string => $state === FinancialEntryDirection::Receivable ? 'success' : 'danger'),
-                Tables\Columns\TextColumn::make('chartAccount.name')
-                    ->label('Plano de contas')
-                    ->formatStateUsing(fn (?string $state, FinancialEntry $record): string => $record->chartAccount
-                        ? "{$record->chartAccount->code} — {$state}"
-                        : '—')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->color(fn (?FinancialEntryDirection $state): string => $state === FinancialEntryDirection::Receivable ? 'success' : 'danger')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('party')
                     ->label('Cliente / Fornecedor')
                     ->state(fn (FinancialEntry $record): string => $record->customer?->name ?? $record->supplier?->name ?? '—')
                     ->placeholder('—')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->where(function (Builder $query) use ($search): void {
-                            $query->whereHas('customer', fn (Builder $query): Builder => $query->where('name', 'like', "%{$search}%"))
-                                ->orWhereHas('supplier', fn (Builder $query): Builder => $query->where('name', 'like', "%{$search}%"));
-                        });
-                    }),
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('due_date')
                     ->label('Vencimento')
                     ->date('d/m/Y')
-                    ->sortable(),
+                    ->sortable()
+                    ->color(fn (FinancialEntry $record): ?string => $record->isOverdue() ? 'danger' : null)
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('original_amount_cents')
                     ->label('Valor')
-                    ->money('BRL', divideBy: 100)
-                    ->sortable(),
+                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('settled_amount_cents')
                     ->label('Baixado')
-                    ->money('BRL', divideBy: 100),
+                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('remaining_cents')
+                    ->label('Saldo')
+                    ->state(fn (FinancialEntry $record): string => 'R$ '.Money::formatCents($record->remainingAmountCents()))
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderByRaw(
+                        '(original_amount_cents - settled_amount_cents) '.($direction === 'asc' ? 'asc' : 'desc'),
+                    ))
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
                     ->formatStateUsing(fn (?FinancialEntryStatus $state): string => $state?->label() ?? '—')
-                    ->color(fn (?FinancialEntryStatus $state): string => $state?->color() ?? 'gray'),
+                    ->color(fn (?FinancialEntryStatus $state): string => $state?->color() ?? 'gray')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('installment_number')
                     ->label('Parcela')
                     ->formatStateUsing(fn (mixed $state, FinancialEntry $record): string => "{$record->installment_number}/{$record->total_installments}")
@@ -236,31 +259,39 @@ class FinancialEntryResource extends Resource
                     ->label('Condição')
                     ->formatStateUsing(fn (?FinancialEntryType $state): string => $state?->label() ?? '—')
                     ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('chartAccount.name')
+                    ->label('Plano de contas')
+                    ->formatStateUsing(fn (?string $state, FinancialEntry $record): string => $record->chartAccount
+                        ? "{$record->chartAccount->code} — {$state}"
+                        : '—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('document_number')
+                    ->label('Documento')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Criado em')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('type')
-                    ->label('Tipo')
-                    ->options(FinancialEntryDirection::options()),
-                Tables\Filters\SelectFilter::make('status')
-                    ->label('Status')
-                    ->options(FinancialEntryStatus::options()),
-                Tables\Filters\Filter::make('overdue')
-                    ->label('Vencidas')
-                    ->query(fn (Builder $query): Builder => $query
-                        ->whereDate('due_date', '<', today())
-                        ->whereIn('status', [
-                            FinancialEntryStatus::Open->value,
-                            FinancialEntryStatus::PartiallySettled->value,
-                        ])),
-            ])
+            ->filters([])
             ->recordActions([
                 Action::make('settle')
                     ->label('Baixar')
+                    ->tooltip('Baixar')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
+                    ->iconButton()
                     ->visible(fn (FinancialEntry $record): bool => (bool) auth()->user()?->can('settle', $record))
+                    ->modalHeading(fn (FinancialEntry $record): string => $record->type === FinancialEntryDirection::Receivable
+                        ? 'Baixar conta a receber'
+                        : 'Baixar conta a pagar')
+                    ->modalDescription(fn (FinancialEntry $record): string => $record->description.' — saldo em aberto de R$ '.Money::formatCents($record->remainingAmountCents()).'.')
+                    ->modalSubmitActionLabel('Registrar baixa')
                     ->schema([
                         MoneyInput::make('amount_cents', 'Valor da baixa')
+                            ->default(fn (FinancialEntry $record): int => $record->remainingAmountCents())
                             ->required(),
                         Forms\Components\DatePicker::make('settlement_date')
                             ->label('Data da baixa')
@@ -306,16 +337,18 @@ class FinancialEntryResource extends Resource
                             ->send();
                     }),
                 EditAction::make()
-                    ->iconButton(),
+                    ->iconButton()
+                    ->color('warning')
+                    ->visible(fn (FinancialEntry $record): bool => (bool) auth()->user()?->can('update', $record)),
                 Action::make('cancel')
                     ->label('Cancelar')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
                     ->iconButton()
-                    ->tooltip('Cancelar lançamento')
-                    ->modalHeading('Cancelar lançamento')
-                    ->modalDescription('O lançamento será mantido no histórico com status cancelado.')
+                    ->tooltip('Cancelar conta')
+                    ->modalHeading('Cancelar conta')
+                    ->modalDescription('A conta será mantida no histórico com status cancelado.')
                     ->visible(fn (FinancialEntry $record): bool => $record->status !== FinancialEntryStatus::Cancelled
                         && ! $record->settlements()->exists()
                         && (bool) auth()->user()?->can('update', $record))
@@ -325,14 +358,31 @@ class FinancialEntryResource extends Resource
                         app(FinancialEntryService::class)->cancel($record, auth()->user());
 
                         Notification::make()
-                            ->title('Lançamento cancelado')
+                            ->title('Conta cancelada')
                             ->warning()
                             ->send();
                     }),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton()
+                    ->color('success'),
+                ForceDeleteAction::make()
+                    ->iconButton(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete'),
+                    RestoreBulkAction::make()
+                        ->authorizeIndividualRecords('restore'),
+                    ForceDeleteBulkAction::make()
+                        ->authorizeIndividualRecords('forceDelete'),
+                ]),
             ])
             ->emptyStateIcon('heroicon-o-arrows-right-left')
-            ->emptyStateHeading('Nenhum lançamento financeiro encontrado')
-            ->emptyStateDescription('Ajuste os filtros ou crie um novo lançamento a receber ou a pagar.');
+            ->emptyStateHeading('Nenhuma conta a pagar ou a receber cadastrada')
+            ->emptyStateDescription('Cadastre contas a pagar e a receber para controlar vencimentos e baixas.');
     }
 
     public static function getPages(): array

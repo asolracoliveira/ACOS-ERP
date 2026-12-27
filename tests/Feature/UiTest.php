@@ -37,7 +37,7 @@ class UiTest extends TestCase
             ->assertSeeText('Abrir chamado')
             ->assertSeeText('Nova ordem de serviço')
             ->assertSeeText('Novo cliente')
-            ->assertSeeText('Novo lançamento')
+            ->assertSeeText('Nova conta')
             ->assertSeeText('Relatórios financeiros')
             ->assertSeeText('Catálogo de produtos')
             ->assertSeeText('Operação')
@@ -71,7 +71,7 @@ class UiTest extends TestCase
             ->assertSeeText('Catálogo de produtos')
             ->assertDontSeeText('Consultar chamados')
             ->assertDontSeeText('Novo cliente')
-            ->assertDontSeeText('Novo lançamento')
+            ->assertDontSeeText('Nova conta')
             ->assertDontSeeText('Relatórios financeiros');
 
         $this->actingAs($financeiro)
@@ -79,7 +79,7 @@ class UiTest extends TestCase
             ->assertOk()
             ->assertSeeText('Consultar chamados')
             ->assertSeeText('Consultar ordens de serviço')
-            ->assertSeeText('Novo lançamento')
+            ->assertSeeText('Nova conta')
             ->assertSeeText('Relatórios financeiros')
             ->assertDontSeeText('Abrir chamado')
             ->assertDontSeeText('Nova ordem de serviço')
@@ -93,7 +93,7 @@ class UiTest extends TestCase
             ->assertSeeText('Relatórios financeiros')
             ->assertSeeText('Catálogo de produtos')
             ->assertDontSeeText('Abrir chamado')
-            ->assertDontSeeText('Novo lançamento');
+            ->assertDontSeeText('Nova conta');
     }
 
     public function test_operations_and_financial_cards_update_with_records(): void
@@ -143,9 +143,9 @@ class UiTest extends TestCase
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/financial-entries")
             ->assertOk()
-            ->assertSeeText('Lançamentos financeiros')
-            ->assertSeeText('Nenhum lançamento financeiro encontrado')
-            ->assertDontSeeText('Lançamentos Financeiros');
+            ->assertSeeText('Contas a pagar e receber')
+            ->assertSeeText('Nenhuma conta a pagar ou a receber cadastrada')
+            ->assertDontSeeText('Lançamentos financeiros');
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/tickets")

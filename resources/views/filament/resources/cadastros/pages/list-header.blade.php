@@ -17,19 +17,20 @@
             <h1 class="acos-page-title">{{ $title }}</h1>
         </div>
 
+        @php
+            $summaryCards = $summaryCards ?? [
+                ['key' => 'total', 'label' => 'Total', 'value' => $total ?? 0, 'variant' => ''],
+                ['key' => 'active', 'label' => 'Ativos', 'value' => $active ?? 0, 'variant' => 'active'],
+                ['key' => 'inactive', 'label' => 'Inativos', 'value' => $inactive ?? 0, 'variant' => 'inactive'],
+            ];
+        @endphp
         <div class="acos-summary-cards" aria-label="{{ $summaryAria }}">
-            <div class="acos-summary-card">
-                <span class="acos-summary-label">Total</span>
-                <span class="acos-summary-value" data-summary="total">{{ $total }}</span>
-            </div>
-            <div class="acos-summary-card acos-summary-card--active">
-                <span class="acos-summary-label">Ativos</span>
-                <span class="acos-summary-value" data-summary="active">{{ $active }}</span>
-            </div>
-            <div class="acos-summary-card acos-summary-card--inactive">
-                <span class="acos-summary-label">Inativos</span>
-                <span class="acos-summary-value" data-summary="inactive">{{ $inactive }}</span>
-            </div>
+            @foreach ($summaryCards as $card)
+                <div class="acos-summary-card{{ filled($card['variant'] ?? null) ? ' acos-summary-card--'.$card['variant'] : '' }}">
+                    <span class="acos-summary-label">{{ $card['label'] }}</span>
+                    <span class="acos-summary-value" data-summary="{{ $card['key'] }}">{{ $card['value'] }}</span>
+                </div>
+            @endforeach
         </div>
     </div>
 

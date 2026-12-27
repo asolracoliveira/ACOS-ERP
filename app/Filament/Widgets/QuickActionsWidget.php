@@ -92,7 +92,7 @@ class QuickActionsWidget extends Widget
 
         if ($user->can('create', FinancialEntry::class)) {
             $tiles[] = $this->tile(
-                'Novo lançamento',
+                'Nova conta',
                 'Registre uma conta a receber ou a pagar.',
                 'heroicon-o-banknotes',
                 'emerald',

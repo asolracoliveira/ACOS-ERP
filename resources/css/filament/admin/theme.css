@@ -1770,6 +1770,19 @@
     color: var(--acos-zinc-700);
 }
 
+.acos-summary-card--danger {
+    border-color: var(--acos-danger-border);
+    background-color: var(--acos-danger-bg);
+}
+
+.acos-summary-card--danger .acos-summary-label {
+    color: var(--acos-danger-text);
+}
+
+.acos-summary-card--danger .acos-summary-value {
+    color: var(--acos-zinc-950);
+}
+
 .acos-list-search-card {
     padding: 0.75rem;
     border: 1px solid var(--acos-border);

@@ -11,6 +11,9 @@ use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
+use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource;
+use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource\Pages\CreateFinancialEntry;
+use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource\Pages\ListFinancialEntries;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\ListPaymentMethods;
 use App\Modules\Financeiro\Models\ChartOfAccount;
@@ -419,6 +422,266 @@ class FinanceiroTest extends TestCase
         ], $admin);
 
         $this->assertSame($voucher->id, $receivedWithVoucher->payment_method_id);
+    }
+
+    public function test_accounts_payable_and_receivable_list_follow_standard_layout_and_filters(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $supplier = $company->suppliers()->create(['name' => 'Fornecedor Alfa']);
+        $customer = $company->customers()->create(['name' => 'Cliente Beta']);
+        $expense = $this->chartOfAccount($company, AccountType::Expense);
+        $income = $this->chartOfAccount($company, AccountType::Income);
+        $service = app(FinancialEntryService::class);
+
+        $payable = $service->create($company, [
+            'type' => FinancialEntryDirection::Payable->value,
+            'chart_of_account_id' => $expense->id,
+            'supplier_id' => $supplier->id,
+            'description' => 'Aluguel vencido',
+            'document_number' => 'NF-100',
+            'issue_date' => '2027-01-01',
+            'due_date' => today()->subDay()->toDateString(),
+            'original_amount_cents' => 10000,
+        ], $admin)->first();
+
+        $receivable = $service->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $income->id,
+            'customer_id' => $customer->id,
+            'description' => 'Serviço cliente Beta',
+            'document_number' => 'OS-200',
+            'issue_date' => '2027-01-01',
+            'due_date' => today()->addDays(3)->toDateString(),
+            'original_amount_cents' => 25000,
+        ], $admin)->first();
+
+        $settled = $service->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $income->id,
+            'customer_id' => $customer->id,
+            'description' => 'Recebimento quitado',
+            'issue_date' => '2027-01-01',
+            'due_date' => today()->addDays(20)->toDateString(),
+            'original_amount_cents' => 5000,
+        ], $admin)->first();
+
+        $account = $company->financialAccounts()->create([
+            'name' => 'Caixa',
+            'type' => FinancialAccountType::Cash->value,
+        ]);
+        $pix = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'PIX')->firstOrFail();
+
+        app(FinancialSettlementService::class)->settle($settled, [
+            'amount_cents' => 5000,
+            'settlement_date' => today()->toDateString(),
+            'payment_method_id' => $pix->id,
+            'financial_account_id' => $account->id,
+        ], $admin);
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/financial-entries");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Contas a pagar e receber')
+            ->assertSeeText('Nova conta')
+            ->assertSee('Buscar por Descrição, Cliente, Fornecedor ou Documento', false)
+            ->assertSeeText('Filtrar')
+            ->assertSeeText('Alternar colunas')
+            ->assertSeeText('Aluguel vencido')
+            ->assertSeeText('Serviço cliente Beta')
+            ->assertSeeText('Recebimento quitado')
+            ->assertSeeText('Fornecedor Alfa')
+            ->assertSeeText('Cliente Beta')
+            ->assertDontSeeText('Lançamentos financeiros')
+            ->assertSee('acos-list-breadcrumbs', false)
+            ->assertSee('acos-columns-panel', false)
+            ->assertSee('data-summary="total"', false)
+            ->assertSee('data-summary="open"', false)
+            ->assertSee('data-summary="overdue"', false);
+
+        // Total 3, em aberto 2 (a pagar vencida + a receber), vencidas 1.
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*3\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="open">\s*2\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="overdue">\s*1\s*</', $html);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $component = Livewire::test(ListFinancialEntries::class)
+            ->assertSeeText('Aluguel vencido')
+            ->set('typeFilter', FinancialEntryDirection::Payable->value)
+            ->assertSeeText('Aluguel vencido')
+            ->assertDontSeeText('Serviço cliente Beta')
+            ->assertDontSeeText('Recebimento quitado');
+
+        $filteredHtml = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*1\s*</', $filteredHtml);
+        $this->assertMatchesRegularExpression('/data-summary="open">\s*1\s*</', $filteredHtml);
+        $this->assertMatchesRegularExpression('/data-summary="overdue">\s*1\s*</', $filteredHtml);
+
+        $component->call('resetCadastroFilters')
+            ->assertSet('typeFilter', '')
+            ->set('statusFilter', FinancialEntryStatus::Settled->value)
+            ->assertSeeText('Recebimento quitado')
+            ->assertDontSeeText('Aluguel vencido');
+
+        // O filtro Status não altera os cards de resumo.
+        $statusHtml = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*3\s*</', $statusHtml);
+        $this->assertMatchesRegularExpression('/data-summary="open">\s*2\s*</', $statusHtml);
+        $this->assertMatchesRegularExpression('/data-summary="overdue">\s*1\s*</', $statusHtml);
+
+        $component->call('resetCadastroFilters')
+            ->set('dueFilter', 'overdue')
+            ->assertSeeText('Aluguel vencido')
+            ->assertDontSeeText('Serviço cliente Beta');
+
+        $component->call('resetCadastroFilters')
+            ->set('tableSearch', 'OS-200')
+            ->assertSeeText('Serviço cliente Beta')
+            ->assertDontSeeText('Aluguel vencido');
+
+        $component->call('resetCadastroFilters')
+            ->set('tableSearch', 'Fornecedor Alfa')
+            ->assertSeeText('Aluguel vencido')
+            ->assertDontSeeText('Serviço cliente Beta');
+
+        Livewire::test(ListFinancialEntries::class)
+            ->assertTableActionVisible('settle', $payable)
+            ->assertTableActionVisible('edit', $payable)
+            ->assertTableActionVisible('cancel', $payable)
+            ->assertTableActionVisible('delete', $payable)
+            ->assertTableActionHidden('settle', $settled)
+            ->assertTableActionHidden('edit', $settled)
+            ->assertTableActionHidden('delete', $settled);
+
+        Livewire::test(ListFinancialEntries::class)
+            ->callTableAction('settle', $receivable, data: [
+                'amount_cents' => '100,00',
+                'settlement_date' => today()->toDateString(),
+                'payment_method_id' => $pix->id,
+                'financial_account_id' => $account->id,
+                'interest_cents' => 0,
+                'penalty_cents' => 0,
+                'discount_cents' => 0,
+                'notes' => 'Baixa parcial via tabela.',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(FinancialEntryStatus::PartiallySettled, $receivable->fresh()->status);
+        $this->assertSame(10000, $receivable->fresh()->settled_amount_cents);
+
+        Livewire::test(ListFinancialEntries::class)
+            ->callTableBulkAction('delete', collect([$payable]))
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertSoftDeleted('financial_entries', ['id' => $payable->id]);
+    }
+
+    public function test_accounts_create_and_edit_pages_follow_standard_form_layout(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $supplier = $company->suppliers()->create(['name' => 'Fornecedor Alfa']);
+        $customer = $company->customers()->create(['name' => 'Cliente Beta']);
+        $expense = $this->chartOfAccount($company, AccountType::Expense);
+        $income = $this->chartOfAccount($company, AccountType::Income);
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/financial-entries/create");
+        $createHtml = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Conta a pagar')
+            ->assertSeeText('Nova conta a pagar')
+            ->assertSeeText('Dados da conta')
+            ->assertSeeText('Tipo')
+            ->assertSeeText('Descrição')
+            ->assertSeeText('Número do documento')
+            ->assertSeeText('Data de emissão')
+            ->assertSeeText('Competência')
+            ->assertSeeText('Vencimento')
+            ->assertSeeText('Condição')
+            ->assertSeeText('Fornecedor')
+            ->assertSeeText('Conta do plano de contas')
+            ->assertSeeText('Valor original')
+            ->assertSeeText('Desconto')
+            ->assertSeeText('Juros')
+            ->assertSeeText('Multa')
+            ->assertSeeText('Observações')
+            ->assertSeeText('Cancelar')
+            ->assertSeeText('Salvar e inserir novo')
+            ->assertDontSeeText('Criar Lançamento financeiro')
+            ->assertDontSeeText('Valor e condições');
+
+        $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        Livewire::test(CreateFinancialEntry::class)
+            ->fillForm([
+                'type' => FinancialEntryDirection::Payable->value,
+                'description' => 'Conta via formulário',
+                'document_number' => 'DOC-1',
+                'issue_date' => '2027-01-01',
+                'due_date' => '2027-01-31',
+                'entry_type' => FinancialEntryType::OneTime->value,
+                'supplier_id' => $supplier->id,
+                'chart_of_account_id' => $expense->id,
+                'original_amount_cents' => '150,00',
+                'discount_cents' => 0,
+                'interest_cents' => 0,
+                'penalty_cents' => 0,
+                'notes' => 'Criada pelo teste do formulário.',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(FinancialEntryResource::getUrl('index'));
+
+        $this->assertDatabaseHas('financial_entries', [
+            'company_id' => $company->id,
+            'type' => FinancialEntryDirection::Payable->value,
+            'description' => 'Conta via formulário',
+            'original_amount_cents' => 15000,
+        ]);
+
+        $entry = FinancialEntry::query()->where('description', 'Conta via formulário')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/financial-entries/{$entry->id}/edit")
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Conta a pagar')
+            ->assertSeeText('Editar conta a pagar')
+            ->assertSeeText('Atualize os dados da conta e salve as alterações.')
+            ->assertSeeText('Dados da conta')
+            ->assertSeeText('Cancelar')
+            ->assertDontSeeText('Salvar e inserir novo');
+
+        $receivable = app(FinancialEntryService::class)->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $income->id,
+            'customer_id' => $customer->id,
+            'description' => 'Conta a receber via serviço',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 25000,
+        ], $admin)->first();
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/financial-entries/{$receivable->id}/edit")
+            ->assertOk()
+            ->assertSeeText('Conta a receber')
+            ->assertSeeText('Editar conta a receber')
+            ->assertSeeText('Cliente')
+            ->assertSeeText('Conta do plano de contas');
     }
 
     public function test_money_helper_converts_and_formats_cents(): void
