@@ -209,8 +209,8 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('Município')
             ->assertSeeText('Observações')
             ->assertSeeText('Criar Cliente')
-            ->assertSeeText('Salvar e criar outro')
-            ->assertDontSeeText('Criar e criar outro');
+            ->assertSeeText('Salvar e inserir novo')
+            ->assertDontSeeText('Salvar e criar outro');
 
         $createHtml = $this->actingAs($admin)
             ->get("/admin/{$company->id}/customers/create")

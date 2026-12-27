@@ -34,4 +34,9 @@ trait HasCadastroFormLayout
     {
         return parent::getCreateFormAction()->label('Salvar');
     }
+
+    protected function getCreateAnotherFormAction(): Action
+    {
+        return parent::getCreateAnotherFormAction()->label('Salvar e inserir novo');
+    }
 }
