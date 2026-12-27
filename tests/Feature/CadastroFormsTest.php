@@ -208,7 +208,9 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('UF')
             ->assertSeeText('Município')
             ->assertSeeText('Observações')
-            ->assertSeeText('Criar Cliente')
+            ->assertSeeText('Cliente novo')
+            ->assertSeeText('Novo cliente')
+            ->assertDontSeeText('Criar Cliente')
             ->assertSeeText('Salvar e inserir novo')
             ->assertDontSeeText('Salvar e criar outro');
 
@@ -216,7 +218,7 @@ class CadastroFormsTest extends TestCase
             ->get("/admin/{$company->id}/customers/create")
             ->getContent();
 
-        $this->assertSame(2, preg_match_all('/>\s*Salvar\s*</', $createHtml));
+        $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/suppliers/create")
