@@ -156,8 +156,6 @@ class CadastroForm
                 ->validationMessages([
                     'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
                 ]);
-        } else {
-            $field->helperText('Vazio = automático.');
         }
 
         return $field;

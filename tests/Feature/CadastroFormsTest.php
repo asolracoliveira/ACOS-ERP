@@ -8,7 +8,12 @@ use App\Modules\Core\Enums\Gender;
 use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Enums\SupplyType;
 use App\Modules\Core\Enums\TaxpayerStatus;
+use App\Modules\Core\Filament\Resources\CarrierResource;
+use App\Modules\Core\Filament\Resources\CustomerResource;
 use App\Modules\Core\Filament\Resources\CustomerResource\Pages\ListCustomers;
+use App\Modules\Core\Filament\Resources\EmployeeResource;
+use App\Modules\Core\Filament\Resources\SellerResource;
+use App\Modules\Core\Filament\Resources\SupplierResource;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Services\LocationService;
 use Filament\Facades\Filament;
@@ -228,28 +233,40 @@ class CadastroFormsTest extends TestCase
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/suppliers/create")
             ->assertOk()
+            ->assertSeeText('Fornecedor novo')
+            ->assertSeeText('Novo Fornecedor')
             ->assertSeeText('Identificação do fornecedor')
-            ->assertSeeText('Tipo de fornecimento');
+            ->assertSeeText('Tipo de fornecimento')
+            ->assertDontSeeText('Vazio = automático.');
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/sellers/create")
             ->assertOk()
+            ->assertSeeText('Vendedor novo')
+            ->assertSeeText('Novo Vendedor')
             ->assertSeeText('Identificação do vendedor')
             ->assertSeeText('Comissão')
-            ->assertSeeText('Cupom');
+            ->assertSeeText('Cupom')
+            ->assertDontSeeText('Vazio = automático.');
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/carriers/create")
             ->assertOk()
-            ->assertSeeText('Identificação da transportadora');
+            ->assertSeeText('Transportadora nova')
+            ->assertSeeText('Nova Transportadora')
+            ->assertSeeText('Identificação da transportadora')
+            ->assertDontSeeText('Vazio = automático.');
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/employees/create")
             ->assertOk()
+            ->assertSeeText('Funcionário novo')
+            ->assertSeeText('Novo Funcionário')
             ->assertSeeText('Identificação do funcionário')
             ->assertSeeText('Admissão')
             ->assertSeeText('Salário')
-            ->assertSeeText('Demissão');
+            ->assertSeeText('Demissão')
+            ->assertDontSeeText('Vazio = automático.');
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/customers/{$customer->id}/edit")
@@ -771,5 +788,14 @@ class CadastroFormsTest extends TestCase
 
         $component->set('tableSearch', '');
         $assertSummary(4, 2, 2);
+    }
+
+    public function test_cadastro_navigation_places_employees_before_carriers(): void
+    {
+        $this->assertSame(1, CustomerResource::getNavigationSort());
+        $this->assertSame(2, SupplierResource::getNavigationSort());
+        $this->assertSame(3, SellerResource::getNavigationSort());
+        $this->assertSame(4, EmployeeResource::getNavigationSort());
+        $this->assertSame(5, CarrierResource::getNavigationSort());
     }
 }
