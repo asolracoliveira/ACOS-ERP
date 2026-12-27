@@ -5,8 +5,8 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Criação de cliente: breadcrumb “Cadastro › Cliente novo” e título “Novo cliente” (v2.28)** |
-| Versão | 2.28 |
+| Status | **Criação de cliente: título “Novo Cliente” com C maiúsculo (v2.29)** |
+| Versão | 2.29 |
 | Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
 | Próxima etapa | **Definir próxima frente**: CRUD administrativo empresas/usuários/papéis, Fiscal (estudo `sped-nfe`) ou deploy/Release 0 |
@@ -126,6 +126,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-057 | “Salvar” no breadcrumb e botão primário das páginas de criação de cadastros | `HasCadastroFormLayout` sobrescreve `getBreadcrumb()` (retorna “Salvar” quando a página é `CreateRecord`) e `getCreateFormAction()` (rótulo “Salvar”) para Clientes, Fornecedores, Vendedores, Transportadoras e Funcionários. O título “Criar Cliente/Fornecedor/…” e a ação “Salvar e criar outro” permanecem; páginas de edição continuam com breadcrumb “Editar” e botão “Salvar alterações” | Mudança apenas de rótulos/UX; nenhuma regra de negócio alterada. Cobertura: `CadastroFormsTest` verificando duas ocorrências de “Salvar” (breadcrumb + botão) na página de criação; suíte com 80 testes/848 asserções |
 | D-058 | Renomear “Salvar e criar outro” para “Salvar e inserir novo” | `HasCadastroFormLayout` sobrescreve `getCreateAnotherFormAction()` com o rótulo **“Salvar e inserir novo”**, aplicado às páginas de criação de Clientes, Fornecedores, Vendedores, Transportadoras e Funcionários | Apenas rótulo/UX; comportamento de salvar e permanecer na tela de criação permanece igual. Cobertura: `CadastroFormsTest` atualizado (80 testes/848 asserções) |
 | D-059 | Breadcrumb e título da página de criação de cliente | `CreateCustomer` sobrescreve `getBreadcrumbs()` (retorna `[CustomerResource::getUrl('index') => 'Cadastro', 'Cliente novo']`) e `getTitle()` (“Novo cliente”), substituindo “Clientes › Salvar” e “Criar Cliente”. Botões “Cancelar”, “Salvar e inserir novo” e “Salvar” permanecem; os demais cadastros continuam com breadcrumb “Salvar” e título “Criar …” | Apenas apresentação/UX. Cobertura: `CadastroFormsTest` atualizado (breadcrumb, título e contagem de “Salvar”); suíte com 80 testes/850 asserções |
+| D-060 | Capitalização do título “Novo Cliente” | O título da página de criação de cliente passa de “Novo cliente” para **“Novo Cliente”**, com a primeira letra de Cliente em maiúscula; breadcrumb “Cadastro › Cliente novo” permanece | Apenas texto/UX. Cobertura: `CadastroFormsTest` atualizado; suíte com 80 testes/851 asserções |
 
 ---
 
@@ -1520,5 +1521,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 2.26 | 27/12/2026 | Breadcrumb e botão primário “Salvar” nas páginas de criação dos cadastros (`9beefd3`); decisão D-057 registrada; 80 testes/848 asserções |
 | 2.27 | 27/12/2026 | Botão “Salvar e criar outro” renomeado para “Salvar e inserir novo” nos cadastros (`70fbdac`); decisão D-058 registrada; 80 testes/848 asserções |
 | 2.28 | 27/12/2026 | Página de criação de cliente com breadcrumb “Cadastro › Cliente novo” e título “Novo cliente” (`9f0995b`); decisão D-059 registrada; 80 testes/850 asserções |
+| 2.29 | 27/12/2026 | Título da criação de cliente ajustado para “Novo Cliente” (C maiúsculo); decisão D-060 registrada; 80 testes/851 asserções |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
