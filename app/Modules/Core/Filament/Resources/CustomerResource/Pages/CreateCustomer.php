@@ -15,7 +15,7 @@ class CreateCustomer extends CreateRecord
 
     public function getTitle(): string|Htmlable
     {
-        return 'Novo cliente';
+        return 'Novo Cliente';
     }
 
     /**
