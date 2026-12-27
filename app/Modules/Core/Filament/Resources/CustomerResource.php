@@ -3,10 +3,13 @@
 namespace App\Modules\Core\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Filament\Resources\CustomerResource\Pages;
 use App\Modules\Core\Filament\Support\CadastroForm;
 use App\Modules\Core\Filament\Support\CadastroTable;
+use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -15,10 +18,13 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 
 class CustomerResource extends Resource
 {
@@ -46,6 +52,9 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Lista de Clientes')
+            ->description('Clique em “Editar” para abrir os dados completos.')
+            ->searchable(false)
             ->columns(CadastroTable::partyColumns('Cliente'))
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
@@ -66,6 +75,36 @@ class CustomerResource extends Resource
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('activate')
+                        ->label('Ativar')
+                        ->icon('heroicon-o-check-circle')
+                        ->color('success')
+                        ->visible(fn (): bool => self::canManageCustomers())
+                        ->authorizeIndividualRecords('update')
+                        ->action(function (Collection $records): void {
+                            $records->each(fn (Customer $record): bool => $record->update(['is_active' => true]));
+
+                            Notification::make()
+                                ->title($records->count() === 1 ? 'Cliente ativado' : 'Clientes ativados')
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('deactivate')
+                        ->label('Inativar')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('warning')
+                        ->visible(fn (): bool => self::canManageCustomers())
+                        ->authorizeIndividualRecords('update')
+                        ->action(function (Collection $records): void {
+                            $records->each(fn (Customer $record): bool => $record->update(['is_active' => false]));
+
+                            Notification::make()
+                                ->title($records->count() === 1 ? 'Cliente inativado' : 'Clientes inativados')
+                                ->warning()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
@@ -74,6 +113,16 @@ class CustomerResource extends Resource
             ->emptyStateIcon('heroicon-o-user-group')
             ->emptyStateHeading('Nenhum cliente cadastrado')
             ->emptyStateDescription('Cadastre clientes para vincular chamados, ordens de serviço e lançamentos financeiros.');
+    }
+
+    private static function canManageCustomers(): bool
+    {
+        $user = auth()->user();
+        $tenant = Filament::getTenant();
+
+        return $user !== null
+            && $tenant instanceof Company
+            && in_array($user->companyRole($tenant), [CompanyRole::Admin, CompanyRole::Gestor], true);
     }
 
     public static function getPages(): array

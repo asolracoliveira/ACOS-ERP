@@ -8,11 +8,14 @@ use App\Modules\Core\Enums\Gender;
 use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Enums\SupplyType;
 use App\Modules\Core\Enums\TaxpayerStatus;
+use App\Modules\Core\Filament\Resources\CustomerResource\Pages\ListCustomers;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Services\LocationService;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class CadastroFormsTest extends TestCase
@@ -307,5 +310,82 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('Atendente')
             ->assertSeeText('10/03/2025')
             ->assertDontSeeText('Criar Funcionário');
+    }
+
+    public function test_customer_list_shows_summary_cards_search_and_bulk_status_actions(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $active = $company->customers()->create([
+            'name' => 'Alfa Ativo',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => true,
+        ]);
+        $inactive = $company->customers()->create([
+            'name' => 'Beta Inativo',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => false,
+        ]);
+        $another = $company->customers()->create([
+            'name' => 'Gama Ativo',
+            'person_type' => PersonType::LegalEntity->value,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/customers");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Total')
+            ->assertSeeText('Ativos')
+            ->assertSeeText('Inativos')
+            ->assertSeeText('Lista de Clientes')
+            ->assertSee('Novo cliente')
+            ->assertSee('Buscar cliente por Nome, Nome fantasia, Razão social, Telefone, CPF ou CNPJ', false);
+
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*3\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*2\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*1\s*</', $html);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListCustomers::class)
+            ->assertSeeText('Alfa Ativo')
+            ->assertSeeText('Beta Inativo')
+            ->assertSeeText('Gama Ativo')
+            ->set('tableSearch', 'Beta')
+            ->assertSeeText('Beta Inativo')
+            ->assertDontSeeText('Alfa Ativo')
+            ->assertDontSeeText('Gama Ativo');
+
+        $component
+            ->set('tableSearch', '')
+            ->callTableBulkAction('activate', collect([$inactive]))
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertTrue($inactive->fresh()->is_active);
+
+        $component
+            ->callTableBulkAction('deactivate', collect([$active, $another]))
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertFalse($active->fresh()->is_active);
+        $this->assertFalse($another->fresh()->is_active);
+        $this->assertTrue($inactive->fresh()->is_active);
+
+        $htmlAfter = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*1\s*</', $htmlAfter);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*2\s*</', $htmlAfter);
+
+        $leitura = User::factory()->withCompany($company, CompanyRole::Leitura)->create();
+        $this->actingAs($leitura);
+
+        Livewire::test(ListCustomers::class)
+            ->assertTableBulkActionHidden('activate')
+            ->assertTableBulkActionHidden('deactivate');
     }
 }

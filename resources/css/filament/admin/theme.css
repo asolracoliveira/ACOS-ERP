@@ -1674,3 +1674,237 @@
         min-height: 2.75rem;
     }
 }
+
+/* --------------------------------------------------------------------------
+   14. Lista de Clientes — cards de resumo e busca ampliada (padrão ACOSped)
+   -------------------------------------------------------------------------- */
+
+.acos-list-header {
+    display: grid;
+    gap: 1rem;
+}
+
+.acos-list-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.acos-list-heading {
+    min-width: 0;
+}
+
+.acos-list-heading .acos-eyebrow {
+    margin-bottom: 0.25rem;
+}
+
+.acos-summary-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.acos-summary-card {
+    display: flex;
+    min-width: 5.25rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-xs);
+    text-align: center;
+}
+
+.acos-summary-label {
+    color: var(--acos-zinc-500);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+    text-transform: uppercase;
+}
+
+.acos-summary-value {
+    margin-top: 0.125rem;
+    color: var(--acos-zinc-950);
+    font-size: 1.375rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+
+.acos-summary-card--active {
+    border-color: var(--acos-success-border);
+    background-color: var(--acos-success-bg);
+}
+
+.acos-summary-card--active .acos-summary-label {
+    color: var(--acos-success-text);
+}
+
+.acos-summary-card--active .acos-summary-value {
+    color: var(--acos-zinc-950);
+}
+
+.acos-summary-card--inactive {
+    background-color: var(--acos-surface-subtle);
+}
+
+.acos-summary-card--inactive .acos-summary-value {
+    color: var(--acos-zinc-700);
+}
+
+.acos-list-search-card {
+    padding: 0.75rem;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-lg);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-sm);
+}
+
+.acos-list-search-form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.acos-list-search-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.acos-list-search-icon {
+    pointer-events: none;
+    position: absolute;
+    left: 0.875rem;
+    top: 50%;
+    width: 1.125rem;
+    height: 1.125rem;
+    transform: translateY(-50%);
+    color: var(--acos-zinc-400);
+}
+
+.acos-list-search-input {
+    width: 100%;
+    height: 2.875rem;
+    padding: 0 2.5rem 0 2.625rem;
+    border: 1px solid var(--acos-border-strong);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    color: var(--acos-text);
+    font-size: 0.875rem;
+    box-shadow: var(--acos-shadow-xs);
+    transition:
+        border-color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease);
+}
+
+.acos-list-search-input::placeholder {
+    color: var(--acos-zinc-500);
+    opacity: 1;
+}
+
+.acos-list-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.acos-list-search-input:hover {
+    border-color: var(--acos-zinc-400);
+}
+
+.acos-list-search-input:focus-visible {
+    border-color: var(--acos-zinc-950);
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-list-search-clear {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background-color: transparent;
+    color: var(--acos-zinc-500);
+    transform: translateY(-50%);
+    cursor: pointer;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+.acos-list-search-clear:hover {
+    background-color: var(--acos-zinc-100);
+    color: var(--acos-zinc-900);
+}
+
+.acos-list-search-clear:focus-visible {
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-new-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.875rem;
+    padding: 0 1.125rem;
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-zinc-950);
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: 0 1px 2px rgb(9 9 11 / 0.14);
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease);
+}
+
+.acos-new-button:hover {
+    background-color: var(--acos-zinc-800);
+    color: #ffffff;
+}
+
+.acos-new-button:focus-visible {
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+    .acos-list-top {
+        align-items: stretch;
+    }
+
+    .acos-summary-cards {
+        width: 100%;
+    }
+
+    .acos-summary-card {
+        flex: 1;
+    }
+
+    .acos-list-search-form {
+        flex-wrap: wrap;
+    }
+
+    .acos-new-button {
+        width: 100%;
+    }
+}
