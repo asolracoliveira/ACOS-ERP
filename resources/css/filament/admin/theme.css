@@ -629,8 +629,8 @@
 }
 
 .fi-ta-ctn .fi-ta-header-cell {
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
     border-bottom: 1px solid var(--acos-border);
     background-color: var(--acos-surface-subtle);
     color: var(--acos-zinc-500);
@@ -659,7 +659,7 @@
 }
 
 .fi-ta-table .fi-ta-cell {
-    padding: 0.8125rem 0.625rem;
+    padding: 0.625rem 0.625rem;
     color: var(--acos-text-secondary);
     font-variant-numeric: tabular-nums;
 }
@@ -684,6 +684,7 @@
 
 .fi-ta-table .fi-ta-cell .fi-ta-text,
 .fi-ta-table .fi-ta-cell .fi-ta-text-item {
+    padding: 0;
     line-height: 1.45;
 }
 
