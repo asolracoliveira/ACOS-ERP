@@ -2,7 +2,7 @@
 
 ERP modular da ACOtech, preparado para multiempresa e multifilial, em construção sobre Laravel 13 + Filament 5.
 
-**Status:** Fase 0 e Fase 1 concluídas no repositório; **Design System da UI** definido (tema ACOS zinc/amber, fonte Instrument Sans auto-hospedada, dashboard Visão geral com ações rápidas, tabelas compactas, relatórios financeiros e login); cadastros de clientes, fornecedores, vendedores, transportadoras e produtos disponíveis; **Financeiro** disponível (plano de contas, contas financeiras, meios de pagamento, lançamentos, baixas, relatórios e resumo no dashboard); **Chamados e Ordem de Serviço** disponíveis (numeração por empresa, itens, status, geração de conta a receber, anexos privados e impressão da OS). Fiscal ainda é esqueleto.
+**Status:** Fase 0 e Fase 1 concluídas no repositório; **Design System da UI** definido (tema ACOS zinc/amber, fonte Instrument Sans auto-hospedada, dashboard Visão geral com ações rápidas, tabelas compactas, relatórios financeiros e login); cadastros de clientes, fornecedores, vendedores, transportadoras, funcionários e produtos disponíveis; **Financeiro** disponível (plano de contas, contas financeiras, meios de pagamento, lançamentos, baixas, relatórios e resumo no dashboard); **Chamados e Ordem de Serviço** disponíveis (numeração por empresa, itens, status, geração de conta a receber, anexos privados e impressão da OS). Fiscal ainda é esqueleto.
 
 ## Documentação
 

@@ -107,7 +107,7 @@ Nunca use cor como único indicador: badges e mensagens sempre trazem texto (“
 
 - **Sidebar escura** (`zinc-950`, largura `17rem` = 272px) fixa à esquerda; sem topbar.
 - Cabeçalho: logo ACOS-ERP (marca “A” amber) + seletor de empresa (tenant) exibido **somente quando o usuário tem mais de uma empresa ativa** — com uma única empresa o cabeçalho mostra apenas a marca; rodapé fixo com menu do usuário e fundo sólido zinc-950.
-- Grupos de navegação (ordem fixa): **Atendimento → Cadastros → Estoque → Financeiro**; rótulos em 10px maiúsculos/espacados, colapsáveis. Em **Cadastros**: Clientes, Fornecedores, Vendedores e Transportadoras.
+- Grupos de navegação (ordem fixa): **Atendimento → Cadastros → Estoque → Financeiro**; rótulos em 10px maiúsculos/espacados, colapsáveis. Em **Cadastros**: Clientes, Fornecedores, Vendedores, Transportadoras e Funcionários.
 - Itens: 14px, peso 500, `min-height: 38px` (44px em toque); hover `white/6%`; ativo `white/9%` + barra lateral amber de 3px + ícone amber + texto branco peso 600.
 - Rótulos em **caixa de frase** (`UsesSentenceCaseLabels` nos Resources evita “Ordens De Serviço”).
 - Em telas < 1024px: sidebar vira overlay com fundo escurecido + blur leve; botão hambúrguer no topo.
