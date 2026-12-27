@@ -2047,3 +2047,67 @@
     outline: 2px solid var(--acos-zinc-950);
     outline-offset: 2px;
 }
+
+/* Botão e painel "Alternar colunas" */
+.acos-columns {
+    position: relative;
+    flex: none;
+}
+
+.acos-columns-panel {
+    width: min(15rem, calc(100vw - 2rem));
+}
+
+.acos-columns-title {
+    margin: 0 0 0.625rem;
+    color: var(--acos-zinc-500);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.acos-columns-list {
+    display: grid;
+    gap: 0.125rem;
+    margin-bottom: 0.75rem;
+    max-height: 16rem;
+    overflow-y: auto;
+}
+
+.acos-column-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.5rem;
+    color: var(--acos-zinc-700);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+.acos-column-option:hover {
+    background-color: var(--acos-surface-subtle);
+    color: var(--acos-zinc-950);
+}
+
+.acos-column-checkbox {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--acos-zinc-950);
+    cursor: pointer;
+}
+
+.acos-column-checkbox:focus-visible {
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-columns-empty {
+    margin: 0;
+    color: var(--acos-zinc-500);
+    font-size: 0.75rem;
+}

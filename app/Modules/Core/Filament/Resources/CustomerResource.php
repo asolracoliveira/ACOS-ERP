@@ -54,6 +54,7 @@ class CustomerResource extends Resource
             ->heading('Lista de Clientes')
             ->description('Clique em “Editar” para abrir os dados completos.')
             ->searchable(false)
+            ->columnManager(false)
             ->columns(CadastroTable::partyColumns('Cliente'))
             ->recordActions([
                 EditAction::make()

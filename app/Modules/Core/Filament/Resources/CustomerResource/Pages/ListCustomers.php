@@ -48,6 +48,28 @@ class ListCustomers extends ListRecords
         $this->deselectAllTableRecords();
     }
 
+    public function toggleCustomerColumn(string $name): void
+    {
+        foreach ($this->tableColumns as $index => $column) {
+            if (
+                ($column['type'] ?? null) === 'column'
+                && ($column['name'] ?? null) === $name
+                && ($column['isToggleable'] ?? false)
+            ) {
+                $this->tableColumns[$index]['isToggled'] = ! ($column['isToggled'] ?? false);
+
+                break;
+            }
+        }
+
+        $this->applyTableColumnManager();
+    }
+
+    public function resetCustomerColumns(): void
+    {
+        $this->resetTableColumnManager();
+    }
+
     public function getHeader(): ?View
     {
         $company = Filament::getTenant();
@@ -57,6 +79,18 @@ class ListCustomers extends ListRecords
         }
 
         $query = Customer::query()->where('company_id', $company->getKey());
+
+        $toggleableColumns = collect($this->tableColumns)
+            ->filter(fn (array $column): bool => ($column['type'] ?? null) === 'column'
+                && ($column['isToggleable'] ?? false)
+                && ! ($column['isHidden'] ?? false))
+            ->map(fn (array $column): array => [
+                'name' => (string) $column['name'],
+                'label' => (string) $column['label'],
+                'isToggled' => (bool) ($column['isToggled'] ?? false),
+            ])
+            ->values()
+            ->all();
 
         return view('filament.resources.customers.pages.list-customers-header', [
             'total' => (clone $query)->count(),
@@ -70,6 +104,7 @@ class ListCustomers extends ListRecords
             'activeFilterCount' => collect([$this->typeFilter, $this->statusFilter, $this->trashedFilter])
                 ->filter(fn (string $value): bool => filled($value))
                 ->count(),
+            'toggleableColumns' => $toggleableColumns,
         ]);
     }
 

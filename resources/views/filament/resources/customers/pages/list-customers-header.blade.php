@@ -113,6 +113,56 @@
                 </div>
             </div>
 
+            <div
+                class="acos-columns"
+                x-data="{ open: false }"
+                x-on:click.outside="open = false"
+                x-on:keydown.escape.window="open = false"
+            >
+                <button
+                    type="button"
+                    class="acos-filter-button acos-columns-button"
+                    x-on:click="open = ! open"
+                    x-bind:aria-expanded="open ? 'true' : 'false'"
+                    aria-haspopup="true"
+                    aria-controls="acos-customer-columns"
+                >
+                    <svg class="acos-filter-button-icon" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <rect x="3" y="4" width="5" height="16" rx="1.2"/>
+                        <rect x="9.5" y="4" width="5" height="16" rx="1.2"/>
+                        <rect x="16" y="4" width="5" height="16" rx="1.2"/>
+                    </svg>
+                    <span>Alternar colunas</span>
+                    <svg class="acos-filter-button-chevron" x-bind:class="{ 'acos-filter-button-chevron--open': open }" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                    </svg>
+                </button>
+
+                <div id="acos-customer-columns" class="acos-filter-panel acos-columns-panel" x-show="open" x-cloak>
+                    <p class="acos-columns-title">Colunas visíveis</p>
+
+                    <div class="acos-columns-list">
+                        @forelse ($toggleableColumns as $column)
+                            <label class="acos-column-option">
+                                <input
+                                    type="checkbox"
+                                    class="acos-column-checkbox"
+                                    @checked($column['isToggled'])
+                                    wire:click="toggleCustomerColumn('{{ $column['name'] }}')"
+                                >
+                                <span>{{ $column['label'] }}</span>
+                            </label>
+                        @empty
+                            <p class="acos-columns-empty">Nenhuma coluna configurável.</p>
+                        @endforelse
+                    </div>
+
+                    <button type="button" class="acos-filter-clear" wire:click="resetCustomerColumns">
+                        Restaurar padrão
+                    </button>
+                </div>
+            </div>
+
             <a href="{{ $createUrl }}" class="acos-new-button">Novo cliente</a>
         </form>
     </div>

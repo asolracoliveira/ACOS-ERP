@@ -464,4 +464,53 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('Alfa PF Ativo')
             ->assertDontSeeText('Delta Excluido');
     }
+
+    public function test_customer_list_has_working_toggle_columns_button(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $company->customers()->create(['name' => 'Cliente Colunas']);
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/customers");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Alternar colunas')
+            ->assertSeeText('Restaurar padrão')
+            ->assertSee('acos-columns-button', false)
+            ->assertSee('toggleCustomerColumn', false);
+
+        $searchPosition = strpos($html, 'acos-list-search-input');
+        $filterPosition = strpos($html, 'acos-filter-button');
+        $columnsPosition = strpos($html, 'acos-columns-button');
+        $newPosition = strpos($html, 'acos-new-button');
+
+        $this->assertIsInt($searchPosition);
+        $this->assertIsInt($filterPosition);
+        $this->assertIsInt($columnsPosition);
+        $this->assertIsInt($newPosition);
+        $this->assertTrue($searchPosition < $filterPosition);
+        $this->assertTrue($filterPosition < $columnsPosition);
+        $this->assertTrue($columnsPosition < $newPosition);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListCustomers::class);
+
+        $this->assertTrue($component->instance()->isTableColumnToggledHidden('email'));
+        $this->assertFalse($component->instance()->isTableColumnToggledHidden('code'));
+
+        $component->call('toggleCustomerColumn', 'email');
+        $this->assertFalse($component->instance()->isTableColumnToggledHidden('email'));
+
+        $component->call('toggleCustomerColumn', 'code');
+        $this->assertTrue($component->instance()->isTableColumnToggledHidden('code'));
+
+        $component->call('resetCustomerColumns');
+        $this->assertTrue($component->instance()->isTableColumnToggledHidden('email'));
+        $this->assertFalse($component->instance()->isTableColumnToggledHidden('code'));
+    }
 }

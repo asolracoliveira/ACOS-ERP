@@ -22,6 +22,7 @@ class CadastroTable
             Tables\Columns\TextColumn::make('person_type')
                 ->label('Tipo')
                 ->badge()
+                ->toggleable()
                 ->formatStateUsing(fn (?PersonType $state): string => match ($state) {
                     PersonType::Individual => 'PF',
                     PersonType::LegalEntity => 'PJ',
@@ -37,6 +38,7 @@ class CadastroTable
                     });
                 })
                 ->sortable()
+                ->toggleable()
                 ->formatStateUsing(fn (string $state, Model $record): string => $record->getAttribute('person_type') === PersonType::LegalEntity
                     && filled($record->getAttribute('trade_name'))
                         ? (string) $record->getAttribute('trade_name')
@@ -100,6 +102,7 @@ class CadastroTable
             ->label('Código')
             ->searchable()
             ->sortable()
+            ->toggleable()
             ->placeholder('—');
     }
 
@@ -107,6 +110,7 @@ class CadastroTable
     {
         return Tables\Columns\TextColumn::make('document')
             ->label($label)
+            ->toggleable()
             ->searchable(query: function (Builder $query, string $search): Builder {
                 $digits = preg_replace('/\D+/', '', $search) ?? '';
 
@@ -126,6 +130,7 @@ class CadastroTable
     {
         return Tables\Columns\TextColumn::make('contact_phone')
             ->label('Telefone')
+            ->toggleable()
             ->state(function (Model $record): ?string {
                 foreach (['mobile', 'whatsapp', 'phone'] as $attribute) {
                     $value = $record->getAttribute($attribute);
@@ -159,6 +164,7 @@ class CadastroTable
             ->label('Município-UF')
             ->searchable()
             ->sortable()
+            ->toggleable()
             ->formatStateUsing(fn (?string $state, Model $record): string => filled($state)
                 ? $state.(filled($record->getAttribute('address_state')) ? '-'.$record->getAttribute('address_state') : '')
                 : '—')
