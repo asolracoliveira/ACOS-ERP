@@ -242,4 +242,70 @@ class CadastroFormsTest extends TestCase
                 ->assertSeeText('Código');
         }
     }
+
+    public function test_customer_list_uses_acosped_columns_labels_formats_and_novo_button(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $company->customers()->create([
+            'person_type' => PersonType::Individual->value,
+            'name' => 'João Pedro Almeida',
+            'document' => '12345678901',
+            'mobile' => '11999990001',
+            'address_city' => 'São Paulo',
+            'address_state' => 'SP',
+        ]);
+
+        $company->customers()->create([
+            'person_type' => PersonType::LegalEntity->value,
+            'name' => 'Beta Pizzas Ltda',
+            'trade_name' => 'Beta Pizzas',
+            'document' => '98765432000110',
+            'mobile' => '41988887777',
+            'address_city' => 'Curitiba',
+            'address_state' => 'PR',
+        ]);
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/customers");
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Novo cliente')
+            ->assertDontSeeText('Criar Cliente')
+            ->assertSeeText('Código')
+            ->assertSeeText('Tipo')
+            ->assertSeeText('Cliente')
+            ->assertSeeText('CPF/CNPJ')
+            ->assertSeeText('Telefone')
+            ->assertSeeText('Município-UF')
+            ->assertSeeText('PF')
+            ->assertSeeText('PJ')
+            ->assertSeeText('João Pedro Almeida')
+            ->assertSeeText('Beta Pizzas')
+            ->assertSeeText('123.456.789-01')
+            ->assertSeeText('98.765.432/0001-10')
+            ->assertSeeText('(11) 99999-0001')
+            ->assertSeeText('(41) 98888-7777')
+            ->assertSeeText('São Paulo-SP')
+            ->assertSeeText('Curitiba-PR')
+            ->assertSee('fi-ac-icon-btn-action', false);
+
+        $employee = $company->employees()->create([
+            'name' => 'Funcionária Lista',
+            'document' => '11122233344',
+            'position' => 'Atendente',
+            'hired_at' => '2025-03-10',
+        ]);
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/employees")
+            ->assertOk()
+            ->assertSeeText('Novo funcionário')
+            ->assertSeeText('Funcionária Lista')
+            ->assertSeeText('111.222.333-44')
+            ->assertSeeText('Atendente')
+            ->assertSeeText('10/03/2025')
+            ->assertDontSeeText('Criar Funcionário');
+    }
 }

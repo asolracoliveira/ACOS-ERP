@@ -3,9 +3,9 @@
 namespace App\Modules\Core\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
-use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Filament\Resources\CustomerResource\Pages;
 use App\Modules\Core\Filament\Support\CadastroForm;
+use App\Modules\Core\Filament\Support\CadastroTable;
 use App\Modules\Core\Models\Customer;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -46,55 +46,23 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->columns([
-                Tables\Columns\TextColumn::make('code')
-                    ->label('Código')
-                    ->searchable()
-                    ->sortable()
-                    ->placeholder('—'),
-                Tables\Columns\TextColumn::make('name')
-                    ->label('Nome / Razão social')
-                    ->searchable()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('person_type')
-                    ->label('Tipo')
-                    ->formatStateUsing(fn (?PersonType $state): string => $state?->label() ?? '—'),
-                Tables\Columns\TextColumn::make('document')
-                    ->label('CPF / CNPJ')
-                    ->searchable()
-                    ->placeholder('—'),
-                Tables\Columns\TextColumn::make('email')
-                    ->label('E-mail')
-                    ->searchable()
-                    ->placeholder('—')
-                    ->toggleable(),
-                Tables\Columns\TextColumn::make('phone')
-                    ->label('Telefone')
-                    ->placeholder('—')
-                    ->toggleable(),
-                Tables\Columns\TextColumn::make('address_city')
-                    ->label('Cidade')
-                    ->placeholder('—')
-                    ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\IconColumn::make('is_active')
-                    ->label('Ativo')
-                    ->boolean(),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->label('Criado em')
-                    ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-            ])
+            ->columns(CadastroTable::partyColumns('Cliente'))
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
                     ->label('Ativo'),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-                RestoreAction::make(),
-                ForceDeleteAction::make(),
+                EditAction::make()
+                    ->iconButton()
+                    ->color('warning'),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton()
+                    ->color('success'),
+                ForceDeleteAction::make()
+                    ->iconButton(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
