@@ -5,8 +5,8 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Cards Total/Ativos/Inativos integrados aos filtros (v2.24)** — mudam ao filtrar por Tipo, Município-UF, Bairro, busca e Registros |
-| Versão | 2.24 |
+| Status | **Documento de funcionalidades registrado para produção (v2.25)** — pendência solicitada para o encerramento do sistema, com linguagem explicativa e capturas de tela (seção 10.3) |
+| Versão | 2.25 |
 | Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
 | Próxima etapa | **Definir próxima frente**: CRUD administrativo empresas/usuários/papéis, Fiscal (estudo `sped-nfe`) ou deploy/Release 0 |
@@ -122,6 +122,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-053 | Código interno do cliente somente numérico | O cliente passa a usar código numérico de 4 dígitos no padrão `0001` (`Customer::AUTO_CODE_PREFIX = ''`): `HasAutoCode` com prefixo vazio busca o maior código somente-dígitos da empresa e gera `sprintf('%04d', max+1)`; mutator em `Customer::code` remove não-dígitos e normaliza para 4 dígitos (ex.: `ESPECIAL-9` → `0009`, `123` → `0123`); o campo Código no formulário do cliente (`CadastroForm::partySection(..., numericCode: true)`) valida `regex:/^\d{4,}$/` com mensagem própria, mantendo unicidade por empresa. Migration `2026_12_27_000017_make_customer_codes_numeric` converteu códigos existentes (dígitos preservados, colisões realocadas) e foi aplicada no banco local (`CLI-0001`/`CLI-0002` → `0001`/`0002`) | Fornecedores, vendedores, transportadoras e funcionários mantêm prefixos `FOR/VEN/TRA/FUN-0001`. A ficha impressa continua exibindo o código numérico. Migration irreversível (down vazio) por não preservar o formato antigo. Cobertura: `CadastroFormsTest` atualizado + novo teste de padrão numérico/normalização; `ClienteImpressaoTest` ajustado; suíte com 79 testes/808 asserções |
 | D-054 | Remoção de badges e título “Identificação” na ficha do cliente | A ficha A4 deixa de exibir a faixa de badges (Tipo, Situação, Contribuinte) e o título de seção “Identificação” com sua linha divisória; o grid de identificação inicia diretamente sob o cabeçalho da ficha, mantendo as seções Contato, Endereço e Observações. CSS dos badges removido da view | Sem impacto funcional ou em dados. Cobertura: `ClienteImpressaoTest` com `assertDontSeeText` para badges e “Identificação”; suíte com 79 testes/812 asserções |
 | D-055 | Cards de resumo integrados aos filtros da lista de Clientes | Os cards Total/Ativos/Inativos deixam de contar a empresa inteira e passam a refletir o conjunto filtrado: `ListCustomers::getHeader()` monta `$summaryQuery` com a empresa, aplica `applyCustomerFilters($summaryQuery, includeStatus: false)` (Tipo, Município-UF, Bairro e Registros) e `applySearchToTableQuery()` (busca atual da tabela), e calcula total/ativos/inativos sobre esse recorte. O filtro Status não entra no resumo porque os próprios cards representam a quebra por status; ao selecionar Tipo=PF ou PJ os cards exibem as quantidades daquele tipo em total, ativos e inativos | Filtros continuam resetando página e seleção; “Limpar filtros” não limpa a busca (que tem botão próprio). Sem migração. Cobertura: `CadastroFormsTest` com novo teste cobrindo cards por Tipo, Município-UF, Bairro, Status (sem alterar cards), busca e reset; suíte com 80 testes/844 asserções |
+| D-056 | Documento de funcionalidades do sistema para produção | Solicitação registrada em 27/12/2026: ao finalizar o sistema e colocá-lo em produção, produzir um documento das funcionalidades do ACOS-ERP (seção 10.3), em linguagem explicativa como os resumos entregues a cada bloco, cobrindo menus, telas, botões, filtros, ações, permissões e fluxos por módulo, com capturas de tela, atualizado até a versão implantada em produção | Pendência de documentação para o encerramento; não altera código nem escopo funcional agora. Deve acompanhar a release de produção |
 
 ---
 
@@ -1013,9 +1014,14 @@ Cada fase só avança após validação e aprovação explícita.
 2. verticais: restaurante, carnes/desossa, minimercado/padaria, eventos, conforme prioridades;
 3. PDV web/local, sincronização, integrações fiscais e pagamentos;
 4. dashboards de vendas em tempo real e aplicativos;
-5. expansão SaaS, monitoramento, escalabilidade e operação comercial.
+5. expansão SaaS, monitoramento, escalabilidade e operação comercial;
+6. **documento de funcionalidades do sistema para produção** (solicitado em 27/12/2026, ver 10.3).
 
 A ordem posterior ao MVP é proposta e deve ser revisada.
+
+### 10.3 Solicitações registradas para o encerramento (produção)
+
+- **Documento de funcionalidades do sistema (solicitado em 27/12/2026):** ao finalizar o sistema e colocá-lo em produção, entregar um documento funcional completo do ACOS-ERP, em linguagem explicativa como os resumos apresentados a cada bloco — o que cada menu, tela, botão, filtro, ação, permissão e fluxo faz — com capturas de tela, cobrindo todos os módulos (Cadastros, Financeiro, Estoque, Chamados/Ordens de Serviço e Administração). Deve ser atualizado até a versão efetivamente implantada em produção e entregue junto com o pacote de encerramento/release.
 
 ---
 
@@ -1507,5 +1513,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 2.22 | 27/12/2026 | Código interno do cliente tornado somente numérico no padrão `0001` (`b56ff9c`): geração automática, mutator normalizador, validação numérica no formulário, migration dos códigos existentes (`CLI-0001/0002` → `0001/0002`) e testes; decisão D-053 registrada; 79 testes/808 asserções |
 | 2.23 | 27/12/2026 | Badges e título “Identificação” removidos da Ficha de Cadastro do cliente (`8db999b`); decisão D-054 registrada; 79 testes/812 asserções |
 | 2.24 | 27/12/2026 | Cards Total/Ativos/Inativos integrados aos filtros de Clientes (`f9eb4cd`): respeitam Tipo, Município-UF, Bairro, busca e Registros, com Status fora do cálculo; decisão D-055 registrada; 80 testes/844 asserções |
+| 2.25 | 27/12/2026 | Solicitação registrada para produção: documento de funcionalidades do sistema com linguagem explicativa e capturas de tela (seção 10.3, decisão D-056); nenhuma alteração de código |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
