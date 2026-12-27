@@ -6,7 +6,6 @@ use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Enums\PaymentMethodType;
-use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -53,26 +52,6 @@ class PaymentMethod extends Model
                 ->max('position')) + 1;
         });
 
-        static::updating(function (PaymentMethod $method): void {
-            if (
-                $method->getOriginal('is_system')
-                && $method->isDirty(['name', 'type', 'is_system'])
-            ) {
-                throw new DomainException('Meios de pagamento padrão do sistema não podem ser alterados; apenas ativados ou inativados.');
-            }
-        });
-
-        static::deleting(function (PaymentMethod $method): void {
-            if ($method->is_system) {
-                throw new DomainException('Meios de pagamento padrão do sistema não podem ser excluídos; apenas inativados.');
-            }
-        });
-
-        static::forceDeleting(function (PaymentMethod $method): void {
-            if ($method->is_system) {
-                throw new DomainException('Meios de pagamento padrão do sistema não podem ser excluídos; apenas inativados.');
-            }
-        });
     }
 
     /**

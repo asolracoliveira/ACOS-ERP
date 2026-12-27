@@ -53,7 +53,6 @@ class PaymentMethodResource extends Resource
                             ->label('Nome')
                             ->required()
                             ->maxLength(255)
-                            ->disabled(fn (?PaymentMethod $record): bool => (bool) $record?->is_system)
                             ->unique(
                                 ignoreRecord: true,
                                 modifyRuleUsing: function (Unique $rule): Unique {
@@ -71,7 +70,6 @@ class PaymentMethodResource extends Resource
                             ->default(PaymentMethodType::Pix->value)
                             ->required()
                             ->native(false)
-                            ->disabled(fn (?PaymentMethod $record): bool => (bool) $record?->is_system)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
@@ -121,24 +119,19 @@ class PaymentMethodResource extends Resource
                     ->iconButton()
                     ->color('warning'),
                 DeleteAction::make()
-                    ->iconButton()
-                    ->visible(fn (PaymentMethod $record): bool => ! $record->is_system),
+                    ->iconButton(),
                 RestoreAction::make()
                     ->iconButton()
                     ->color('success'),
                 ForceDeleteAction::make()
-                    ->iconButton()
-                    ->visible(fn (PaymentMethod $record): bool => $record->trashed() && ! $record->is_system),
+                    ->iconButton(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     ...CadastroBulkActions::toggle('Meio de pagamento', 'Meios de pagamento'),
-                    DeleteBulkAction::make()
-                        ->authorizeIndividualRecords('delete'),
-                    RestoreBulkAction::make()
-                        ->authorizeIndividualRecords('restore'),
-                    ForceDeleteBulkAction::make()
-                        ->authorizeIndividualRecords('forceDelete'),
+                    DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
                 ]),
             ])
             ->emptyStateIcon('heroicon-o-credit-card')

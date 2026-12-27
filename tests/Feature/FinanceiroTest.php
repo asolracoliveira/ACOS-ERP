@@ -207,7 +207,7 @@ class FinanceiroTest extends TestCase
         $this->assertSame($inactive->id, array_key_first($allOptions));
     }
 
-    public function test_system_payment_methods_are_seeded_protected_and_custom_ones_are_unlimited(): void
+    public function test_system_payment_methods_are_seeded_and_fully_configurable(): void
     {
         $company = Company::factory()->create();
         $defaults = PaymentMethod::query()->where('company_id', $company->id)->orderBy('position')->get();
@@ -221,34 +221,27 @@ class FinanceiroTest extends TestCase
 
         $pix = $defaults->firstWhere('name', 'PIX');
 
-        // Padrão pode ser inativado/reativado
+        // Padrões podem ser inativados, renomeados, alterados de tipo e excluídos
         $pix->update(['is_active' => false]);
         $this->assertFalse($pix->fresh()->is_active);
-        $pix->update(['is_active' => true]);
-        $this->assertTrue($pix->fresh()->is_active);
-
-        // Padrão não pode ser renomeado, mudar tipo nem ser excluído
-        foreach ([
-            fn () => $pix->update(['name' => 'PIX Alterado']),
-            fn () => $pix->update(['type' => PaymentMethodType::Cash->value]),
-            fn () => $pix->delete(),
-            fn () => $pix->forceDelete(),
-        ] as $callback) {
-            try {
-                $callback();
-                $this->fail('Expected DomainException for system payment method.');
-            } catch (DomainException) {
-                $this->addToAssertionCount(1);
-            }
-        }
-
-        $this->assertSame('PIX', $pix->fresh()->name);
-        $this->assertNull($pix->fresh()->deleted_at);
+        $pix->update([
+            'name' => 'PIX Loja',
+            'type' => PaymentMethodType::Cash->value,
+            'is_active' => true,
+        ]);
+        $this->assertSame('PIX Loja', $pix->fresh()->name);
+        $this->assertSame(PaymentMethodType::Cash, $pix->fresh()->type);
 
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
         $this->assertTrue($admin->can('update', $pix->fresh()));
-        $this->assertFalse($admin->can('delete', $pix->fresh()));
-        $this->assertFalse($admin->can('forceDelete', $pix->fresh()));
+        $this->assertTrue($admin->can('delete', $pix->fresh()));
+        $this->assertTrue($admin->can('forceDelete', $pix->fresh()));
+
+        $pix->delete();
+        $this->assertSoftDeleted('payment_methods', ['id' => $pix->id]);
+
+        $pix->forceDelete();
+        $this->assertDatabaseMissing('payment_methods', ['id' => $pix->id]);
 
         $customs = [
             ['Sodexo', PaymentMethodType::MealVoucher],
@@ -263,13 +256,17 @@ class FinanceiroTest extends TestCase
             $this->assertFalse($method->is_system);
         }
 
-        $this->assertSame(12, PaymentMethod::query()->where('company_id', $company->id)->count());
+        $this->assertSame(11, PaymentMethod::query()->where('company_id', $company->id)->count());
         $sodexo = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Sodexo')->firstOrFail();
         $this->assertTrue($admin->can('delete', $sodexo));
 
         $sodexo->update(['name' => 'Sodexo Atualizado']);
         $sodexo->delete();
         $this->assertSoftDeleted('payment_methods', ['id' => $sodexo->id]);
+
+        // Nova empresa continua recebendo os 7 padrões pré-cadastrados
+        $otherCompany = Company::factory()->create();
+        $this->assertSame(7, PaymentMethod::query()->where('company_id', $otherCompany->id)->count());
     }
 
     public function test_money_helper_converts_and_formats_cents(): void
