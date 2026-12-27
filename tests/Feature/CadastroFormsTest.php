@@ -32,15 +32,30 @@ class CadastroFormsTest extends TestCase
         $manual = $companyA->customers()->create(['name' => 'Cliente manual', 'code' => 'ESPECIAL-9']);
         $customerB = $companyB->customers()->create(['name' => 'Cliente B']);
 
-        $this->assertSame('CLI-0001', $customer1->fresh()->code);
-        $this->assertSame('CLI-0002', $customer2->fresh()->code);
-        $this->assertSame('ESPECIAL-9', $manual->fresh()->code);
-        $this->assertSame('CLI-0001', $customerB->fresh()->code);
+        $this->assertSame('0001', $customer1->fresh()->code);
+        $this->assertSame('0002', $customer2->fresh()->code);
+        $this->assertSame('0009', $manual->fresh()->code);
+        $this->assertSame('0001', $customerB->fresh()->code);
 
         $this->assertSame('FOR-0001', $companyA->suppliers()->create(['name' => 'Fornecedor'])->fresh()->code);
         $this->assertSame('VEN-0001', $companyA->sellers()->create(['name' => 'Vendedor'])->fresh()->code);
         $this->assertSame('TRA-0001', $companyA->carriers()->create(['name' => 'Transportadora'])->fresh()->code);
         $this->assertSame('FUN-0001', $companyA->employees()->create(['name' => 'Funcionário'])->fresh()->code);
+    }
+
+    public function test_customer_code_is_numeric_only_and_uses_zero_padded_pattern(): void
+    {
+        $company = Company::factory()->create();
+
+        $first = $company->customers()->create(['name' => 'Cliente A']);
+        $manualSmall = $company->customers()->create(['name' => 'Cliente B', 'code' => '123']);
+        $manualAlpha = $company->customers()->create(['name' => 'Cliente C', 'code' => 'ESPECIAL-9']);
+        $next = $company->customers()->create(['name' => 'Cliente D']);
+
+        $this->assertSame('0001', $first->fresh()->code);
+        $this->assertSame('0123', $manualSmall->fresh()->code);
+        $this->assertSame('0009', $manualAlpha->fresh()->code);
+        $this->assertSame('0124', $next->fresh()->code);
     }
 
     public function test_new_party_and_employee_fields_are_persisted_with_casts(): void

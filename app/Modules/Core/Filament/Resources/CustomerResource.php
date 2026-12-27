@@ -45,7 +45,7 @@ class CustomerResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            CadastroForm::partySection('Identificação do cliente', 'cliente'),
+            CadastroForm::partySection('Identificação do cliente', 'cliente', numericCode: true),
         ]);
     }
 

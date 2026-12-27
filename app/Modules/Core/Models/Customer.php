@@ -10,6 +10,7 @@ use App\Modules\Core\Enums\Gender;
 use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Enums\TaxpayerStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -46,7 +47,29 @@ class Customer extends Model
 {
     use Auditable, BelongsToCompany, HasAutoCode, HasPartyAttributes, HasUuids, SoftDeletes;
 
-    public const AUTO_CODE_PREFIX = 'CLI';
+    public const AUTO_CODE_PREFIX = '';
+
+    /**
+     * Normaliza o código do cliente para somente dígitos, no padrão 0001.
+     */
+    protected function code(): Attribute
+    {
+        return Attribute::make(
+            set: function (?string $value): ?string {
+                if (blank($value)) {
+                    return null;
+                }
+
+                $digits = preg_replace('/\D+/', '', $value) ?? '';
+
+                if ($digits === '') {
+                    return null;
+                }
+
+                return str_pad(ltrim($digits, '0') ?: '0', 4, '0', STR_PAD_LEFT);
+            },
+        );
+    }
 
     /**
      * Get the attributes that should be cast.

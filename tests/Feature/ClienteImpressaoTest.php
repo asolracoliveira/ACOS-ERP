@@ -50,7 +50,7 @@ class ClienteImpressaoTest extends TestCase
             'notes' => 'Cliente preferencial.',
         ]);
 
-        $this->assertSame('CLI-0001', $customer->code);
+        $this->assertSame('0001', $customer->code);
 
         $response = $this->actingAs($admin)->get(route('customers.print', $customer));
 
@@ -103,7 +103,7 @@ class ClienteImpressaoTest extends TestCase
         $this->actingAs($admin)
             ->get(route('customers.print', $customer))
             ->assertOk()
-            ->assertSeeText('42')
+            ->assertSeeText('0042')
             ->assertDontSeeText('ESPECIAL-42')
             ->assertSeeText('123.456.789-01')
             ->assertSeeText('10/05/1990')
