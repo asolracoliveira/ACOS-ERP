@@ -5,8 +5,8 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Mais conteúdo obrigatório registrado para o documento final (v2.31)** — regras do código numérico e ajuda removida da tela, filtros e funcionalidades da lista de Clientes (seção 10.3) |
-| Versão | 2.31 |
+| Status | **Textos de ajuda de CEP e Município removidos dos cadastros (v2.32)** — comportamento do ViaCEP/IBGE registrado para o documento final (seção 10.3) |
+| Versão | 2.32 |
 | Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
 | Próxima etapa | **Definir próxima frente**: CRUD administrativo empresas/usuários/papéis, Fiscal (estudo `sped-nfe`) ou deploy/Release 0 |
@@ -129,6 +129,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-060 | Capitalização do título “Novo Cliente” | O título da página de criação de cliente passa de “Novo cliente” para **“Novo Cliente”**, com a primeira letra de Cliente em maiúscula; breadcrumb “Cadastro › Cliente novo” permanece | Apenas texto/UX. Cobertura: `CadastroFormsTest` atualizado; suíte com 80 testes/851 asserções |
 | D-061 | Remover subheading das páginas de criação de cadastros | `HasCadastroFormLayout::getSubheading()` passa a retornar `null` em páginas `CreateRecord`, removendo “Preencha os dados e cadastre. Você pode editar depois.” de Clientes, Fornecedores, Vendedores, Transportadoras e Funcionários. A página de edição mantém “Atualize os dados cadastrais e salve as alterações.” | Apenas apresentação/UX. Cobertura: `CadastroFormsTest` com `assertDontSeeText`; suíte com 80 testes/852 asserções |
 | D-062 | Remover texto de ajuda do Código do cliente e documentar a regra no documento final | O campo Código do cliente deixa de exibir o helper “Somente números (ex.: 0001). Vazio = automático.” para deixar o formulário mais limpo; a regra (somente números, 4+ dígitos, padrão `0001`, vazio = automático) passa a constar obrigatoriamente no documento de funcionalidades para produção, na seção 10.3, junto com a explicação dos filtros, cards integrados, Registros, alternância/reordenação de colunas, ficha em PDF e rótulos das telas de cliente. Os demais cadastros mantêm o helper “Vazio = automático.” | Apenas apresentação/UX e documentação. Cobertura: `CadastroFormsTest` com `assertDontSeeText` para o helper removido; suíte com 80 testes/853 asserções |
+| D-063 | Remover textos de ajuda de CEP e Município dos cadastros | `CadastroForm` deixa de exibir “Digite o CEP para preencher o endereço automaticamente.” e “Selecione a UF e digite para buscar o município.” por serem intuitivos; os comportamentos de preenchimento automático (ViaCEP) e busca de município por UF (IBGE) permanecem e foram registrados como conteúdo obrigatório do documento final (seção 10.3) | Apenas apresentação/UX e documentação. Cobertura: `CadastroFormsTest` com `assertDontSeeText` para os dois textos; suíte com 80 testes/855 asserções |
 
 ---
 
@@ -1034,6 +1035,7 @@ A ordem posterior ao MVP é proposta e deve ser revisada.
   - **Cards Total/Ativos/Inativos:** integrados aos filtros — respeitam Tipo, Município-UF, Bairro, busca e Registros; o filtro Status não altera os cards porque eles já representam a quebra por status.
   - **Funcionalidades da lista de Clientes:** busca ampliada, ações em massa Ativar/Inativar, botão “Alternar colunas” com visibilidade e reordenação por arrastar ou setas ↑/↓, persistência na sessão e “Restaurar padrão”, e botão “Imprimir / PDF” antes de Editar gerando a Ficha de Cadastro A4 (código numérico, dados de identificação, contato, endereço e observações).
   - **Navegação e rótulos:** breadcrumb “Cadastro › Clientes”; criação de cliente com breadcrumb “Cadastro › Cliente novo”, título “Novo Cliente” e botões “Cancelar”, “Salvar e inserir novo” e “Salvar”; explicar que “Salvar e inserir novo” mantém a tela aberta para um novo cadastro.
+  - **Endereço (CEP/UF/Município):** explicar que digitar o CEP preenche logradouro/bairro/município/UF automaticamente via ViaCEP e que, ao selecionar a UF, o campo Município permite digitar para buscar via IBGE; os textos de ajuda desses campos foram removidos da tela por serem intuitivos.
 
 ---
 
@@ -1532,5 +1534,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 2.29 | 27/12/2026 | Título da criação de cliente ajustado para “Novo Cliente” (C maiúsculo); decisão D-060 registrada; 80 testes/851 asserções |
 | 2.30 | 27/12/2026 | Subheading “Preencha os dados e cadastre…” removido das páginas de criação dos cadastros; decisão D-061 registrada; 80 testes/852 asserções |
 | 2.31 | 27/12/2026 | Texto de ajuda do Código do cliente removido da tela (`9989d45`) e regra registrada como conteúdo obrigatório do documento final junto com filtros e novas funcionalidades (seção 10.3, D-062); 80 testes/853 asserções |
+| 2.32 | 27/12/2026 | Textos de ajuda de CEP e Município removidos dos formulários de cadastro; comportamento ViaCEP/IBGE registrado no conteúdo do documento final (seção 10.3, D-063); 80 testes/855 asserções |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
