@@ -4,11 +4,15 @@ namespace App\Modules\Core\Providers;
 
 use App\Models\User;
 use App\Modules\Core\Models\Attachment;
+use App\Modules\Core\Models\Carrier;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
+use App\Modules\Core\Models\Seller;
 use App\Modules\Core\Models\Supplier;
 use App\Modules\Core\Policies\AttachmentPolicy;
+use App\Modules\Core\Policies\CarrierPolicy;
 use App\Modules\Core\Policies\CustomerPolicy;
+use App\Modules\Core\Policies\SellerPolicy;
 use App\Modules\Core\Policies\SupplierPolicy;
 use App\Modules\Core\Services\AuditService;
 use Illuminate\Auth\Events\Failed;
@@ -56,10 +60,14 @@ class CoreServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Gate::policy(Attachment::class, AttachmentPolicy::class);
+        Gate::policy(Carrier::class, CarrierPolicy::class);
         Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(Seller::class, SellerPolicy::class);
         Gate::policy(Supplier::class, SupplierPolicy::class);
 
+        Company::resolveRelationUsing('carriers', fn (Company $company) => $company->hasMany(Carrier::class));
         Company::resolveRelationUsing('customers', fn (Company $company) => $company->hasMany(Customer::class));
+        Company::resolveRelationUsing('sellers', fn (Company $company) => $company->hasMany(Seller::class));
         Company::resolveRelationUsing('suppliers', fn (Company $company) => $company->hasMany(Supplier::class));
 
         Event::listen(Login::class, function (Login $event): void {

@@ -29,7 +29,7 @@ class SupplierResource extends Resource
 
     protected static ?string $model = Supplier::class;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-office-2';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Cadastros';
 
@@ -178,7 +178,7 @@ class SupplierResource extends Resource
                     ForceDeleteBulkAction::make(),
                 ]),
             ])
-            ->emptyStateIcon('heroicon-o-truck')
+            ->emptyStateIcon('heroicon-o-building-office-2')
             ->emptyStateHeading('Nenhum fornecedor cadastrado')
             ->emptyStateDescription('Cadastre fornecedores para controlar compras e contas a pagar.');
     }

@@ -45,6 +45,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('17rem')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->tenant(Company::class, ownershipRelationship: 'company')
+            ->tenantMenu(fn (): bool => (auth()->user()?->companies()->where('companies.is_active', true)->count() ?? 0) > 1)
             ->colors([
                 'primary' => Color::Zinc,
                 'gray' => Color::Zinc,

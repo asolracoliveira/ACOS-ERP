@@ -47,7 +47,8 @@ class UiTest extends TestCase
             ->assertSeeText('Pendências externas')
             ->assertSeeText('OS a faturar')
             ->assertSeeText('Resumo financeiro')
-            ->assertSeeText('ACOtech')
+            ->assertDontSeeText('ACOtech')
+            ->assertDontSee('fi-tenant-menu-trigger', false)
             ->assertDontSee('fi-account-widget', false)
             ->assertDontSee('fi-filament-info-widget', false)
             ->assertSee('fonts/instrument-sans/instrument-sans.css', false)
@@ -151,6 +152,33 @@ class UiTest extends TestCase
             ->assertOk()
             ->assertSeeText('Chamados')
             ->assertSeeText('Nenhum chamado registrado');
+    }
+
+    public function test_tenant_switcher_only_appears_when_user_has_more_than_one_company(): void
+    {
+        $company = Company::factory()->create([
+            'trade_name' => 'Empresa Demo',
+            'corporate_name' => 'Empresa Demo Ltda',
+        ]);
+        $user = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $this->actingAs($user)
+            ->get("/admin/{$company->id}")
+            ->assertOk()
+            ->assertDontSeeText('Empresa Demo')
+            ->assertDontSee('fi-tenant-menu-trigger', false);
+
+        $secondCompany = Company::factory()->create([
+            'trade_name' => 'Segunda Empresa',
+            'corporate_name' => 'Segunda Empresa Ltda',
+        ]);
+        $user->companies()->attach($secondCompany, ['role' => CompanyRole::Admin->value]);
+
+        $this->actingAs($user)
+            ->get("/admin/{$company->id}")
+            ->assertOk()
+            ->assertSee('fi-tenant-menu-trigger', false)
+            ->assertSeeText('Empresa Demo');
     }
 
     public function test_self_hosted_ui_assets_are_present(): void
