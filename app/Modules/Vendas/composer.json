@@ -1,0 +1,16 @@
+{
+    "name": "nwidart/vendas",
+    "description": "",
+    "authors": [],
+    "extra": {"laravel": {"providers": [], "aliases": {}}},
+    "autoload": {
+        "psr-4": {
+            "App\\Modules\\Vendas\\": "",
+            "App\\Modules\\Vendas\\Database\\Factories\\": "Database/Factories/",
+            "App\\Modules\\Vendas\\Database\\Seeders\\": "Database/Seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {"App\\Modules\\Vendas\\Tests\\": "Tests/"}
+    }
+}

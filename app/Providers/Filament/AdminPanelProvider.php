@@ -60,6 +60,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Modules/OrdemServico/Filament/Resources'), for: 'App\\Modules\\OrdemServico\\Filament\\Resources')
             ->discoverPages(in: app_path('Modules/Financeiro/Filament/Pages'), for: 'App\\Modules\\Financeiro\\Filament\\Pages')
             ->discoverResources(in: app_path('Modules/Estoque/Filament/Resources'), for: 'App\\Modules\\Estoque\\Filament\\Resources')
+            ->discoverResources(in: app_path('Modules/Vendas/Filament/Resources'), for: 'App\\Modules\\Vendas\\Filament\\Resources')
             ->pages([
                 Dashboard::class,
             ])
@@ -68,6 +69,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Cadastros'),
                 NavigationGroup::make('Estoque'),
                 NavigationGroup::make('Financeiro'),
+                NavigationGroup::make('Vendas'),
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([

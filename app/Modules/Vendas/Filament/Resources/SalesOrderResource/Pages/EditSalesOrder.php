@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages;
+
+use App\Modules\Vendas\Enums\SalesOrderStatus;
+use App\Modules\Vendas\Filament\Resources\SaleResource;
+use App\Modules\Vendas\Filament\Resources\SalesOrderResource;
+use App\Modules\Vendas\Services\SaleService;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
+
+class EditSalesOrder extends EditRecord
+{
+    protected static string $resource = SalesOrderResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('confirm')
+                ->label('Confirmar pedido')
+                ->icon('heroicon-o-check-circle')
+                ->color('success')
+                ->requiresConfirmation()
+                ->modalHeading('Confirmar pedido de venda')
+                ->modalDescription('Ao confirmar, o pedido será convertido em venda com todos os itens, prazos e condições de pagamento.')
+                ->visible(fn (): bool => (bool) auth()->user()?->can('confirm', $this->getRecord()))
+                ->action(function (): void {
+                    $sale = app(SaleService::class)->confirmOrder($this->getRecord(), auth()->user());
+
+                    Notification::make()
+                        ->title('Pedido confirmado')
+                        ->body(sprintf('Venda #%04d gerada com sucesso.', $sale->number))
+                        ->success()
+                        ->send();
+
+                    $this->redirect(SaleResource::getUrl('view', ['record' => $sale]));
+                }),
+            Action::make('cancel')
+                ->label('Cancelar pedido')
+                ->icon('heroicon-o-x-circle')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->visible(fn (): bool => $this->getRecord()->status === SalesOrderStatus::Draft
+                    && (bool) auth()->user()?->can('update', $this->getRecord()))
+                ->action(function (): void {
+                    app(SaleService::class)->cancelOrder($this->getRecord(), auth()->user());
+
+                    Notification::make()
+                        ->title('Pedido cancelado')
+                        ->warning()
+                        ->send();
+
+                    $this->redirect(SalesOrderResource::getUrl('index'));
+                }),
+            DeleteAction::make(),
+        ];
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $data['updated_by'] = auth()->id();
+        $record->update($data);
+
+        return app(SaleService::class)->recalculateTotals($record->refresh(), auth()->user());
+    }
+}

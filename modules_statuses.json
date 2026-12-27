@@ -3,5 +3,6 @@
     "Financeiro": true,
     "Estoque": true,
     "OrdemServico": true,
-    "Fiscal": true
+    "Fiscal": true,
+    "Vendas": true
 }
