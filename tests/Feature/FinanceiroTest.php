@@ -32,6 +32,7 @@ class FinanceiroTest extends TestCase
     {
         $this->assertSame('Cartão de Crédito', PaymentMethodType::CreditCard->label());
         $this->assertSame('Cartão de Débito', PaymentMethodType::DebitCard->label());
+        $this->assertSame('Transferência Bancária', PaymentMethodType::BankTransfer->label());
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

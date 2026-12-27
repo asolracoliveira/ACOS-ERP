@@ -19,7 +19,7 @@ enum PaymentMethodType: string
             self::Pix => 'PIX',
             self::CreditCard => 'Cartão de Crédito',
             self::DebitCard => 'Cartão de Débito',
-            self::BankTransfer => 'Transferência bancária',
+            self::BankTransfer => 'Transferência Bancária',
             self::Boleto => 'Boleto',
             self::Other => 'Outro',
         };
