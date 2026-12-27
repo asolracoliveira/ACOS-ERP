@@ -52,8 +52,8 @@ class PaymentMethod extends Model
         'Transferência Bancária',
         'Boleto',
         'Crediário',
-        'Vale Refeição',
-        'Vale Alimentação',
+        'VR',
+        'Sodexo',
     ];
 
     protected static function booted(): void

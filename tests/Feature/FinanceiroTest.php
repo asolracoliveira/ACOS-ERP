@@ -57,8 +57,8 @@ class FinanceiroTest extends TestCase
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
-        $sodexo = $company->paymentMethods()->create(['name' => 'Sodexo', 'type' => 'Vale Refeição', 'is_active' => true]);
-        $alelo = $company->paymentMethods()->create(['name' => 'Alelo', 'type' => 'Vale Alimentação', 'is_active' => false]);
+        $sodexo = $company->paymentMethods()->create(['name' => 'Sodexo Loja', 'type' => 'VR', 'is_active' => true]);
+        $alelo = $company->paymentMethods()->create(['name' => 'Alelo Loja', 'type' => 'VR', 'is_active' => false]);
 
         $response = $this->actingAs($admin)->get("/admin/{$company->id}/payment-methods");
         $html = $response->getContent();
@@ -74,7 +74,7 @@ class FinanceiroTest extends TestCase
             ->assertDontSeeText('Restaurar padrão')
             ->assertSeeText('Crediário')
             ->assertSeeText('PIX')
-            ->assertSeeText('Sodexo')
+            ->assertSeeText('Sodexo Loja')
             ->assertSee('acos-list-breadcrumbs', false)
             ->assertSee('data-summary="total"', false);
 
@@ -105,7 +105,7 @@ class FinanceiroTest extends TestCase
             ->assertSeeText('Sodexo')
             ->set('typeFilter', 'PIX')
             ->assertSeeText('PIX')
-            ->assertDontSeeText('Sodexo');
+            ->assertDontSeeText('Sodexo Loja');
         $filteredHtml = $component->html();
         $this->assertMatchesRegularExpression('/data-summary="total">\s*1\s*</', $filteredHtml);
         $this->assertMatchesRegularExpression('/data-summary="active">\s*1\s*</', $filteredHtml);
@@ -278,6 +278,10 @@ class FinanceiroTest extends TestCase
         $this->assertArrayHasKey('PIX Máquina', $types);
         $this->assertArrayHasKey('Carteira Digital', $types);
         $this->assertArrayHasKey('Dinheiro', $types);
+        $this->assertArrayHasKey('VR', $types);
+        $this->assertArrayHasKey('Sodexo', $types);
+        $this->assertArrayNotHasKey('Vale Refeição', $types);
+        $this->assertArrayNotHasKey('Vale Alimentação', $types);
 
         $this->actingAs($admin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
