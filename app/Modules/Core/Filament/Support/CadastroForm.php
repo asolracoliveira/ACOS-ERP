@@ -376,7 +376,6 @@ class CadastroForm
         return Forms\Components\TextInput::make('address_postal_code')
             ->label('CEP')
             ->maxLength(8)
-            ->helperText('Digite o CEP para preencher o endereço automaticamente.')
             ->live(onBlur: true)
             ->afterStateUpdated(function (Set $set, mixed $state): void {
                 $data = app(LocationService::class)->lookupCep((string) $state);
@@ -450,7 +449,6 @@ class CadastroForm
             ->searchPrompt('Digite para buscar o município')
             ->noSearchResultsMessage('Nenhum município encontrado.')
             ->loadingMessage('Carregando municípios...')
-            ->helperText('Selecione a UF e digite para buscar o município.')
             ->columnSpan(self::span(5));
     }
 

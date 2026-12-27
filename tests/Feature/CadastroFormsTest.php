@@ -213,6 +213,8 @@ class CadastroFormsTest extends TestCase
             ->assertDontSeeText('Novo cliente')
             ->assertDontSeeText('Preencha os dados e cadastre. Você pode editar depois.')
             ->assertDontSeeText('Somente números (ex.: 0001). Vazio = automático.')
+            ->assertDontSeeText('Digite o CEP para preencher o endereço automaticamente.')
+            ->assertDontSeeText('Selecione a UF e digite para buscar o município.')
             ->assertDontSeeText('Criar Cliente')
             ->assertSeeText('Salvar e inserir novo')
             ->assertDontSeeText('Salvar e criar outro');
