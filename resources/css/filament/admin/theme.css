@@ -2235,7 +2235,18 @@
 
 /* Meios de pagamento: ordenação por arraste */
 .fi-page:has(.acos-list-header--payment-methods) .fi-ta-header-toolbar {
-    display: none;
+    justify-content: flex-end;
+    padding: 0.5rem 1.25rem;
+    border-bottom: 0;
+    background-color: transparent;
+}
+
+.fi-page:has(.acos-list-header--payment-methods) .fi-ta-header-toolbar:not(:has(.fi-dropdown:not([style*="display: none"]))) {
+    display: none !important;
+}
+
+.fi-page:has(.acos-list-header--payment-methods) .fi-ta-header-toolbar .fi-ta-actions > button {
+    display: none !important;
 }
 
 .acos-reorder-button--active {
