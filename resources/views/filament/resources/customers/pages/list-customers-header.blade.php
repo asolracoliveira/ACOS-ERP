@@ -1,8 +1,7 @@
 <div class="acos-list-header">
     <div class="acos-list-top">
         <div class="acos-list-heading">
-            <p class="acos-eyebrow">Cadastro</p>
-            <h1 class="acos-page-title">Clientes</h1>
+            <h1 class="acos-page-title">Cadastro <span aria-hidden="true">&gt;</span> Clientes</h1>
         </div>
 
         <div class="acos-summary-cards" aria-label="Resumo de clientes">
