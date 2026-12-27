@@ -5,11 +5,11 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Replanejamento do ecossistema aprovado (v2.0)** — foco atual no ACOS-ERP: tema visual ACOS + cadastros (clientes, fornecedores, produtos) + financeiro; ACOSped com padronização futura documentada |
-| Versão | 2.0 |
-| Data | 26/12/2026 |
+| Status | **Cadastros base entregues (v2.1)** — tema visual ACOS + clientes/fornecedores (Core) + produtos (Estoque) prontos; próxima frente: financeiro |
+| Versão | 2.1 |
+| Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
-| Próxima etapa | **Iniciar frente visual do ACOS-ERP (tema ACOS no Filament 5) e em seguida cadastros de clientes, fornecedores, produtos e financeiro** |
+| Próxima etapa | **Financeiro** — plano de contas, contas financeiras/caixas, meios de pagamento, lançamentos (eventual, recorrente, parcelado), baixas parciais/totais e relatórios |
 
 > Este é o documento único de referência do projeto. Ele consolida, padroniza e substitui operacionalmente os dois documentos de origem, que permanecem apenas como histórico. Nenhuma implementação deve começar antes da conclusão da Fase 0 e da aprovação explícita das decisões pendentes.
 
@@ -59,6 +59,8 @@ O ACOS-ERP integra o **ecossistema ACOS** ao lado do **ACOSped**:
 
 O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog de fundação. A migração de UI do ACOSped e a integração entre os sistemas ficam para fases futuras.
 
+**Execução em 27/12/2026:** tema visual ACOS aplicado no painel Filament 5 (`0b43990`); cadastros de **clientes** e **fornecedores** implementados no Core (`d686b39`) e **produtos** já existente no Estoque; próxima frente é o **financeiro**.
+
 ---
 
 ## 2. Decisões consolidadas
@@ -95,6 +97,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-028 | Fronteira fiscal | **ACOSped** emite cupom fiscal ao consumidor; **ACOS-ERP** cuidará de retaguarda fiscal/relatórios e receberá documentos emitidos | Detalhes (NFC-e/CF-e/SAT, NF-e de venda, quem é mestre da configuração) ficam para fase futura; módulo `Fiscal` do ERP congelado até decisão |
 | D-029 | Prioridade ativa | ACOS-ERP: tema visual ACOS → cadastros (clientes, fornecedores, produtos) → financeiro; ACOSped e integração entram depois | CRUD de empresas/usuários/papéis permanece no backlog de fundação |
 | D-030 | Fiscal (estudo futuro) | Referência para estudo/implementação futura no ERP: `nfephp-org/sped-nfe` (https://github.com/nfephp-org/sped-nfe); o repositório antigo `nfephp-org/nfephp` está descontinuado pelo próprio projeto | Não implementar fiscal agora; módulo `Fiscal` congelado até definição de escopo (NFC-e/CF-e/NF-e) |
+| D-031 | Cadastros base | Clientes (`customers`) e fornecedores (`suppliers`) no Core: UUID, `company_id`, tipo de pessoa PF/PJ, documento/CPF-CNPJ normalizado, e-mail normalizado, endereço, contato, ativo e soft delete; auditoria e Policies (`admin`/`gestor` gerenciam; todos os papéis consultam; exclusão forçada só `admin`) | Produtos seguem no módulo Estoque já implementado; rotas Filament `/admin/{tenant}/customers` e `/suppliers`; testes de normalização, isolamento, papéis e auditoria |
 
 ---
 
@@ -1456,5 +1459,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 1.8 | 26/12/2026 | Autenticação/fundação validada (`37ceaa9`): testes de login, logout, rate limit (5 tentativas/min), rotas protegidas, bloqueio de registro público e empresa inativa; primeiro admin via seeder com credenciais de ambiente ou senha aleatória (`config/admin.php`); decisão D-024 registrada |
 | 1.9 | 26/12/2026 | Release 0 preparada (`c96b53b`): runbook de produção, `.env.production.example`, health check `/up`, backup/restauração testados em banco separado, seeder de produção com dados de ambiente, README/AGENTS/CLAUDE atualizados; decisão D-025 registrada; Fase 1 concluída no repositório |
 | 2.0 | 26/12/2026 | Replanejamento do ecossistema ACOS: ACOS-ERP (retaguarda) x ACOSped (operação food + cupom fiscal); foco atual do ERP em tema visual ACOS + cadastros (clientes, fornecedores, produtos) + financeiro; padronização futura do ACOSped documentada; decisões D-026 a D-030 (D-030: referências fiscais NFePHP/SPED-NFe para estudo futuro) |
+| 2.1 | 27/12/2026 | Tema visual ACOS (`0b43990`) e cadastros base de clientes/fornecedores (`d686b39`) entregues com migrations, Models, Policies, auditoria e telas Filament; produtos já no Estoque; decisão D-031 registrada; próxima frente: financeiro |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
