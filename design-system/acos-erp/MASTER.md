@@ -198,6 +198,14 @@ Tela dividida: painel esquerdo escuro (zinc-950) com marca, proposta de valor e 
 ### 5.11 Impressão da OS
 Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equipamento, textos de atendimento, tabela de itens, totais, assinaturas e botão “Imprimir / Salvar PDF”; tema claro de alto contraste para papel.
 
+### 5.14 Módulo Vendas — Pedidos de venda e Vendas
+- Grupo de navegação **Vendas** com **Pedidos de venda** e **Vendas** (ícones `heroicon-o-clipboard-document-list` e `heroicon-o-shopping-cart`).
+- **Pedido de venda** (rascunho): cliente, vendedor, data do pedido, prazo de entrega, forma de pagamento (do Financeiro), condições/prazos de pagamento, parcelas, 1º vencimento, intervalo entre parcelas (dias), desconto, informações da negociação e itens (produto/serviço, descrição, quantidade, valor unitário, custo opcional, subtotal); totais de produtos, serviços e total recalculados a partir dos itens menos o desconto. Itens gerenciados no Relation Manager “Itens do pedido”, editáveis apenas em rascunho.
+- **Confirmação:** ação **Confirmar pedido** (lista e edição) valida rascunho, itens, total > 0, forma de pagamento, 1º vencimento e parcelas/intervalo; cria uma **Venda** com numeração sequencial por empresa (`#0001`…), copiando todos os dados da negociação e uma cópia dos itens em `sale_items`, marca o pedido como **Confirmado** (`confirmed_at`) e gera notificação com o número da venda. Pedidos confirmados/cancelados ficam imutáveis; cancelamento permitido apenas em rascunho.
+- **Venda:** registro imutável somente leitura com lista (Nº, pedido de origem, cliente, vendedor, data, forma de pagamento, condições/prazos, parcelas, total etc.) e página **Visualizar** com seções Dados da venda, Condições da negociação (todos os prazos, totais, desconto e informações da negociação) e Itens da venda. Sem criação/edição/exclusão pela UI.
+- **Permissões:** qualquer papel da empresa visualiza; criar/editar/confirmar/cancelar pedidos apenas `admin`/`gestor`; venda apenas leitura para todos os papéis; isolamento por empresa (tenant) em todas as consultas e rotas.
+- **Integrações nesta entrega:** a venda usa Forma de pagamento do Financeiro e produtos/serviços do Estoque; não gera movimentação de estoque nem contas a receber automaticamente (dados da negociação prontos para integração futura).
+
 ## 6. Acessibilidade (checklist WCAG 2.2 AA)
 
 - [x] Contraste de texto ≥ 4,5:1 (pares validados na seção 2).
