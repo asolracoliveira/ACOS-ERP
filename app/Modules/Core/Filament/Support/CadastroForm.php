@@ -140,7 +140,6 @@ class CadastroForm
             ->label('Código')
             ->placeholder($numericCode ? 'Automático (ex.: 0001)' : 'Automático')
             ->maxLength(30)
-            ->helperText($numericCode ? 'Somente números (ex.: 0001). Vazio = automático.' : 'Vazio = automático.')
             ->unique(
                 ignoreRecord: true,
                 modifyRuleUsing: function (Unique $rule): Unique {
@@ -157,6 +156,8 @@ class CadastroForm
                 ->validationMessages([
                     'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
                 ]);
+        } else {
+            $field->helperText('Vazio = automático.');
         }
 
         return $field;
