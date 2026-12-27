@@ -53,6 +53,66 @@
                 @endif
             </div>
 
+            <div
+                class="acos-filter"
+                x-data="{ open: false }"
+                x-on:click.outside="open = false"
+                x-on:keydown.escape.window="open = false"
+            >
+                <button
+                    type="button"
+                    class="acos-filter-button"
+                    x-on:click="open = ! open"
+                    x-bind:aria-expanded="open ? 'true' : 'false'"
+                    aria-haspopup="true"
+                    aria-controls="acos-customer-filters"
+                >
+                    <svg class="acos-filter-button-icon" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4.5h18l-7.5 8.25V19.5l-3 1.5v-8.25L3 4.5Z"/>
+                    </svg>
+                    <span>Filtrar</span>
+                    @if ($activeFilterCount > 0)
+                        <span class="acos-filter-count" aria-label="{{ $activeFilterCount }} filtro(s) ativo(s)">{{ $activeFilterCount }}</span>
+                    @endif
+                    <svg class="acos-filter-button-chevron" x-bind:class="{ 'acos-filter-button-chevron--open': open }" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                    </svg>
+                </button>
+
+                <div id="acos-customer-filters" class="acos-filter-panel" x-show="open" x-cloak>
+                    <div class="acos-filter-field">
+                        <label class="acos-filter-label" for="acos-filter-type">Tipo</label>
+                        <select id="acos-filter-type" class="acos-filter-select" wire:model.live="typeFilter">
+                            <option value="">Todos</option>
+                            <option value="individual">Pessoa física (PF)</option>
+                            <option value="legal_entity">Pessoa jurídica (PJ)</option>
+                        </select>
+                    </div>
+
+                    <div class="acos-filter-field">
+                        <label class="acos-filter-label" for="acos-filter-status">Status</label>
+                        <select id="acos-filter-status" class="acos-filter-select" wire:model.live="statusFilter">
+                            <option value="">Todos</option>
+                            <option value="active">Ativos</option>
+                            <option value="inactive">Inativos</option>
+                        </select>
+                    </div>
+
+                    <div class="acos-filter-field">
+                        <label class="acos-filter-label" for="acos-filter-trashed">Registros</label>
+                        <select id="acos-filter-trashed" class="acos-filter-select" wire:model.live="trashedFilter">
+                            <option value="">Não excluídos</option>
+                            <option value="with">Incluir excluídos</option>
+                            <option value="only">Somente excluídos</option>
+                        </select>
+                    </div>
+
+                    <button type="button" class="acos-filter-clear" wire:click="resetCustomerFilters">
+                        Limpar filtros
+                    </button>
+                </div>
+            </div>
+
             <a href="{{ $createUrl }}" class="acos-new-button">Novo cliente</a>
         </form>
     </div>

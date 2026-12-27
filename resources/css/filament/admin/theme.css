@@ -1908,3 +1908,142 @@
         width: 100%;
     }
 }
+
+/* Filtro da lista de clientes (posicionado antes de "Novo cliente") */
+.acos-filter {
+    position: relative;
+    flex: none;
+}
+
+.acos-filter-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.875rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--acos-border-strong);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    color: var(--acos-zinc-700);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        border-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+.acos-filter-button:hover {
+    border-color: var(--acos-zinc-400);
+    background-color: var(--acos-surface-subtle);
+    color: var(--acos-zinc-950);
+}
+
+.acos-filter-button:focus-visible {
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-filter-button-icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--acos-zinc-500);
+}
+
+.acos-filter-button-chevron {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--acos-zinc-400);
+    transition: transform var(--acos-duration) var(--acos-ease);
+}
+
+.acos-filter-button-chevron--open {
+    transform: rotate(180deg);
+}
+
+.acos-filter-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.25rem;
+    border-radius: var(--acos-radius-full);
+    background-color: var(--acos-amber-400);
+    color: var(--acos-zinc-950);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.acos-filter-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.5rem);
+    z-index: 50;
+    width: min(17rem, calc(100vw - 2rem));
+    padding: 1rem;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-lg);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-md);
+}
+
+.acos-filter-field {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+}
+
+.acos-filter-label {
+    color: var(--acos-zinc-600);
+    font-size: 0.6875rem;
+    font-weight: 600;
+}
+
+.acos-filter-select {
+    width: 100%;
+    height: 2.375rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--acos-border-strong);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    color: var(--acos-text);
+    font-size: 0.875rem;
+}
+
+.acos-filter-select:focus-visible {
+    border-color: var(--acos-zinc-950);
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-filter-clear {
+    display: inline-flex;
+    width: 100%;
+    height: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--acos-border);
+    border-radius: 0.625rem;
+    background-color: var(--acos-surface);
+    color: var(--acos-zinc-600);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+.acos-filter-clear:hover {
+    background-color: var(--acos-surface-subtle);
+    color: var(--acos-zinc-950);
+}
+
+.acos-filter-clear:focus-visible {
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}

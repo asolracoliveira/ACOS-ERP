@@ -388,4 +388,80 @@ class CadastroFormsTest extends TestCase
             ->assertTableBulkActionHidden('activate')
             ->assertTableBulkActionHidden('deactivate');
     }
+
+    public function test_customer_list_filter_button_sits_before_novo_cliente_and_filters_work(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $company->customers()->create([
+            'name' => 'Alfa PF Ativo',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => true,
+        ]);
+        $company->customers()->create([
+            'name' => 'Beta PJ Ativo',
+            'person_type' => PersonType::LegalEntity->value,
+            'trade_name' => 'Beta PJ',
+            'is_active' => true,
+        ]);
+        $company->customers()->create([
+            'name' => 'Gama PF Inativo',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => false,
+        ]);
+        $deleted = $company->customers()->create([
+            'name' => 'Delta Excluido',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => true,
+        ]);
+        $deleted->delete();
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/customers");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Filtrar')
+            ->assertDontSeeText('Delta Excluido');
+
+        $searchPosition = strpos($html, 'acos-list-search-input');
+        $filterPosition = strpos($html, 'acos-filter-button');
+        $newPosition = strpos($html, 'acos-new-button');
+
+        $this->assertIsInt($searchPosition);
+        $this->assertIsInt($filterPosition);
+        $this->assertIsInt($newPosition);
+        $this->assertTrue($searchPosition < $filterPosition);
+        $this->assertTrue($filterPosition < $newPosition);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+        $this->actingAs($admin);
+
+        Livewire::test(ListCustomers::class)
+            ->assertSeeText('Alfa PF Ativo')
+            ->assertSeeText('Beta PJ')
+            ->assertSeeText('Gama PF Inativo')
+            ->assertDontSeeText('Delta Excluido')
+            ->set('statusFilter', 'inactive')
+            ->assertSeeText('Gama PF Inativo')
+            ->assertDontSeeText('Alfa PF Ativo')
+            ->assertDontSeeText('Beta PJ')
+            ->set('statusFilter', '')
+            ->set('typeFilter', 'legal_entity')
+            ->assertSeeText('Beta PJ')
+            ->assertDontSeeText('Alfa PF Ativo')
+            ->assertDontSeeText('Gama PF Inativo')
+            ->set('typeFilter', '')
+            ->set('trashedFilter', 'only')
+            ->assertSeeText('Delta Excluido')
+            ->assertDontSeeText('Alfa PF Ativo')
+            ->call('resetCustomerFilters')
+            ->assertSet('typeFilter', '')
+            ->assertSet('statusFilter', '')
+            ->assertSet('trashedFilter', '')
+            ->assertSeeText('Alfa PF Ativo')
+            ->assertDontSeeText('Delta Excluido');
+    }
 }

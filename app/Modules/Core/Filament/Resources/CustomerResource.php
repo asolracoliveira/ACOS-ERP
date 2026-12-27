@@ -22,7 +22,6 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -56,11 +55,6 @@ class CustomerResource extends Resource
             ->description('Clique em “Editar” para abrir os dados completos.')
             ->searchable(false)
             ->columns(CadastroTable::partyColumns('Cliente'))
-            ->filters([
-                Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Ativo'),
-                Tables\Filters\TrashedFilter::make(),
-            ])
             ->recordActions([
                 EditAction::make()
                     ->iconButton()
