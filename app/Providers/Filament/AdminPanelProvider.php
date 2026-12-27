@@ -3,17 +3,18 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Auth\Login;
+use App\Filament\Pages\Dashboard;
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Filament\Widgets\FinancialOverviewWidget;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -33,10 +34,15 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('ACOS-ERP')
             ->brandLogo(fn () => view('filament.brand-logo'))
             ->brandLogoHeight('2.25rem')
-            ->font('Instrument Sans')
+            ->favicon(fn (): string => asset('favicon.svg'))
+            ->font(
+                'Instrument Sans',
+                url: fn (): string => asset('fonts/instrument-sans/instrument-sans.css'),
+                provider: LocalFontProvider::class,
+            )
             ->darkMode(false)
             ->topbar(false)
-            ->sidebarWidth('16rem')
+            ->sidebarWidth('17rem')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->tenant(Company::class, ownershipRelationship: 'company')
             ->colors([
@@ -53,15 +59,18 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Modules/OrdemServico/Filament/Resources'), for: 'App\\Modules\\OrdemServico\\Filament\\Resources')
             ->discoverPages(in: app_path('Modules/Financeiro/Filament/Pages'), for: 'App\\Modules\\Financeiro\\Filament\\Pages')
             ->discoverResources(in: app_path('Modules/Estoque/Filament/Resources'), for: 'App\\Modules\\Estoque\\Filament\\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([
-                Pages\Dashboard::class,
+                Dashboard::class,
+            ])
+            ->navigationGroups([
+                NavigationGroup::make('Atendimento'),
+                NavigationGroup::make('Cadastros'),
+                NavigationGroup::make('Estoque'),
+                NavigationGroup::make('Financeiro'),
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 FinancialOverviewWidget::class,
-                Widgets\AccountWidget::class,
-                Widgets\FilamentInfoWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

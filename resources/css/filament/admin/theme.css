@@ -5,48 +5,178 @@
 @source '../../../../resources/views/filament/**/*';
 
 /* ==========================================================================
-   Tema ACOS — identidade visual baseada no ACOSped
-   Paleta: zinc + amber | Fonte: Instrument Sans | Sidebar escura
+   ACOS-ERP — Design System do painel (Filament 5)
+   Direção: App Shell + Minimalismo Suíço, densidade operacional e
+   acessibilidade (WCAG 2.2 AA). Paleta zinc + amber; Instrument Sans.
    ========================================================================== */
 
-:root {
-    --acos-zinc-950: #09090b;
-    --acos-zinc-900: #18181b;
-    --acos-zinc-800: #27272a;
-    --acos-zinc-700: #3f3f46;
-    --acos-zinc-600: #52525b;
-    --acos-zinc-500: #71717a;
-    --acos-zinc-400: #a1a1aa;
-    --acos-zinc-300: #d4d4d8;
-    --acos-zinc-200: #e4e4e7;
-    --acos-zinc-100: #f4f4f5;
-    --acos-zinc-50: #fafafa;
-    --acos-amber-600: #d97706;
-    --acos-amber-500: #f59e0b;
-    --acos-amber-400: #fbbf24;
-    --acos-amber-300: #fcd34d;
-}
+/* --------------------------------------------------------------------------
+   1. Tokens
+   -------------------------------------------------------------------------- */
 
-.fi-body {
-    background-color: var(--acos-zinc-100);
-    color: var(--acos-zinc-900);
+:root {
+    color-scheme: light;
+
+    /* Marca — Zinc */
+    --acos-zinc-50: #fafafa;
+    --acos-zinc-100: #f4f4f5;
+    --acos-zinc-200: #e4e4e7;
+    --acos-zinc-300: #d4d4d8;
+    --acos-zinc-400: #a1a1aa;
+    --acos-zinc-500: #71717a;
+    --acos-zinc-600: #52525b;
+    --acos-zinc-700: #3f3f46;
+    --acos-zinc-800: #27272a;
+    --acos-zinc-900: #18181b;
+    --acos-zinc-950: #09090b;
+
+    /* Marca — Amber */
+    --acos-amber-50: #fffbeb;
+    --acos-amber-100: #fef3c7;
+    --acos-amber-200: #fde68a;
+    --acos-amber-300: #fcd34d;
+    --acos-amber-400: #fbbf24;
+    --acos-amber-500: #f59e0b;
+    --acos-amber-600: #d97706;
+    --acos-amber-700: #b45309;
+    --acos-amber-800: #92400e;
+    --acos-amber-900: #78350f;
+
+    /* Superfícies */
+    --acos-canvas: var(--acos-zinc-100);
+    --acos-surface: #ffffff;
+    --acos-surface-subtle: var(--acos-zinc-50);
+    --acos-surface-muted: var(--acos-zinc-100);
+    --acos-border: var(--acos-zinc-200);
+    --acos-border-strong: var(--acos-zinc-300);
+    --acos-border-subtle: var(--acos-zinc-100);
+
+    /* Texto */
+    --acos-text: var(--acos-zinc-950);
+    --acos-text-secondary: var(--acos-zinc-700);
+    --acos-text-muted: var(--acos-zinc-600);
+    --acos-text-subtle: var(--acos-zinc-500);
+    --acos-text-on-dark: #fafafa;
+
+    /* Acento */
+    --acos-accent: var(--acos-amber-400);
+    --acos-accent-strong: var(--acos-amber-600);
+    --acos-accent-text: var(--acos-amber-700);
+    --acos-accent-soft: var(--acos-amber-50);
+
+    /* Status (texto/bg com contraste >= 4.5) */
+    --acos-success-bg: #ecfdf5;
+    --acos-success-text: #047857;
+    --acos-success-border: #a7f3d0;
+
+    --acos-warning-bg: #fffbeb;
+    --acos-warning-text: #b45309;
+    --acos-warning-border: #fde68a;
+
+    --acos-danger-bg: #fff1f2;
+    --acos-danger-text: #be123c;
+    --acos-danger-border: #fecdd3;
+
+    --acos-info-bg: #f0f9ff;
+    --acos-info-text: #0369a1;
+    --acos-info-border: #bae6fd;
+
+    --acos-neutral-bg: var(--acos-zinc-100);
+    --acos-neutral-text: var(--acos-zinc-600);
+    --acos-neutral-border: var(--acos-zinc-200);
+
+    /* Foco */
+    --acos-focus-light: var(--acos-zinc-950);
+    --acos-focus-dark: var(--acos-amber-400);
+
+    /* Tipografia */
+    --acos-font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --acos-font-mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', monospace;
+
+    /* Raios */
+    --acos-radius-xs: 0.375rem;
+    --acos-radius-sm: 0.5rem;
+    --acos-radius-md: 0.75rem;
+    --acos-radius-lg: 1rem;
+    --acos-radius-xl: 1.25rem;
+    --acos-radius-full: 9999px;
+
+    /* Sombras */
+    --acos-shadow-xs: 0 1px 2px 0 rgb(9 9 11 / 0.04);
+    --acos-shadow-sm: 0 1px 2px 0 rgb(9 9 11 / 0.05), 0 1px 3px 0 rgb(9 9 11 / 0.04);
+    --acos-shadow-md: 0 10px 28px -14px rgb(9 9 11 / 0.22), 0 2px 6px -2px rgb(9 9 11 / 0.08);
+    --acos-shadow-lg: 0 28px 56px -24px rgb(9 9 11 / 0.38), 0 10px 24px -14px rgb(9 9 11 / 0.2);
+
+    /* Movimento */
+    --acos-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --acos-duration: 160ms;
+
+    /* Sidebar */
+    --acos-sidebar-bg: var(--acos-zinc-950);
+    --acos-sidebar-hover: rgb(255 255 255 / 0.06);
+    --acos-sidebar-active: rgb(255 255 255 / 0.09);
 }
 
 /* --------------------------------------------------------------------------
-   Sidebar escura
+   2. Base, seleção e movimento
+   -------------------------------------------------------------------------- */
+
+.fi-body {
+    background-color: var(--acos-canvas);
+    color: var(--acos-text);
+    font-family: var(--acos-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+    background-color: var(--acos-amber-200);
+    color: var(--acos-zinc-950);
+}
+
+.fi-body .fi-main :focus-visible,
+.fi-body .fi-modal :focus-visible {
+    outline: 2px solid var(--acos-focus-light);
+    outline-offset: 2px;
+}
+
+/* A navegação lateral é escura: o anel de foco precisa ser claro. */
+.fi-sidebar :is(a, button, [role='button'], summary):focus-visible {
+    outline: 2px solid var(--acos-focus-dark);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   3. Sidebar
    -------------------------------------------------------------------------- */
 
 .fi-sidebar {
-    background-color: var(--acos-zinc-950) !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: var(--acos-sidebar-bg) !important;
+    border-right: 1px solid rgb(255 255 255 / 0.06);
     color: var(--acos-zinc-400);
 }
 
+.fi-sidebar-close-overlay {
+    background-color: rgb(9 9 11 / 0.65);
+    backdrop-filter: blur(2px);
+}
+
 .fi-sidebar-header {
-    height: 4rem;
+    height: 4.25rem;
     padding: 0 1.25rem;
     background-color: transparent;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgb(255 255 255 / 0.08);
 }
 
 .fi-sidebar-header-ctn {
@@ -68,22 +198,85 @@
 }
 
 .fi-sidebar-header-controls::after {
-    border-color: rgba(255, 255, 255, 0.1);
+    border-color: rgb(255 255 255 / 0.08);
+}
+
+.fi-sidebar .fi-tenant-menu {
+    margin: 0.875rem 1rem 0;
+}
+
+.fi-sidebar .fi-tenant-menu-trigger {
+    width: 100%;
+    gap: 0.75rem;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid rgb(255 255 255 / 0.06);
+    border-radius: var(--acos-radius-md);
+    background-color: rgb(255 255 255 / 0.04);
+    color: var(--acos-zinc-100);
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        border-color var(--acos-duration) var(--acos-ease);
+}
+
+.fi-sidebar .fi-tenant-menu-trigger:hover,
+.fi-sidebar .fi-tenant-menu-trigger:focus-visible {
+    background-color: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.12);
+}
+
+.fi-sidebar .fi-tenant-menu-trigger .fi-icon {
+    color: var(--acos-zinc-400);
+}
+
+.fi-sidebar .fi-tenant-menu-trigger-current-tenant-label {
+    color: var(--acos-zinc-400);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.fi-sidebar .fi-tenant-menu-trigger-tenant-name {
+    color: var(--acos-zinc-50);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.fi-sidebar .fi-tenant-avatar,
+.fi-sidebar .fi-tenant-menu .fi-circle-avatar,
+.fi-sidebar .fi-avatar {
+    background-color: var(--acos-zinc-800);
+    color: var(--acos-amber-300);
 }
 
 .fi-sidebar .fi-sidebar-nav {
-    gap: 1.5rem;
-    padding: 1.25rem 0.75rem;
+    gap: 1.25rem;
+    padding: 1rem 0.75rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--acos-zinc-800) transparent;
+}
+
+.fi-sidebar .fi-sidebar-nav::-webkit-scrollbar {
+    width: 6px;
+}
+
+.fi-sidebar .fi-sidebar-nav::-webkit-scrollbar-thumb {
+    border-radius: var(--acos-radius-full);
+    background-color: var(--acos-zinc-800);
 }
 
 .fi-sidebar .fi-sidebar-nav-groups {
-    gap: 1.5rem;
+    gap: 1.25rem;
     margin-inline: 0;
 }
 
+.fi-sidebar .fi-sidebar-group {
+    gap: 0.25rem;
+}
+
 .fi-sidebar .fi-sidebar-group-label {
-    padding: 0 0.75rem 0.5rem;
-    color: var(--acos-zinc-500);
+    padding: 0 0.75rem 0.25rem;
+    color: var(--acos-zinc-400);
     font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 0.14em;
@@ -92,36 +285,48 @@
 }
 
 .fi-sidebar .fi-sidebar-group-btn {
-    padding: 0 0 0.5rem;
+    padding: 0 0 0.25rem;
 }
 
 .fi-sidebar .fi-sidebar-group-btn .fi-icon {
     color: var(--acos-zinc-500);
 }
 
+.fi-sidebar .fi-sidebar-group-btn:hover .fi-icon {
+    color: var(--acos-zinc-300);
+}
+
 .fi-sidebar .fi-sidebar-group-items {
-    gap: 0.25rem;
+    gap: 0.125rem;
 }
 
 .fi-sidebar .fi-sidebar-item-btn {
-    gap: 0.75rem;
+    position: relative;
+    gap: 0.625rem;
+    min-height: 2.375rem;
     padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
+    border-radius: 0.625rem;
     color: var(--acos-zinc-400);
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease);
 }
 
 .fi-sidebar .fi-sidebar-item-btn > .fi-icon {
     color: var(--acos-zinc-500);
+    transition: color var(--acos-duration) var(--acos-ease);
 }
 
 .fi-sidebar .fi-sidebar-item-btn .fi-sidebar-item-label {
     color: var(--acos-zinc-400);
     font-size: 0.875rem;
-    font-weight: 400;
+    font-weight: 500;
+    letter-spacing: -0.005em;
 }
 
 .fi-sidebar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: var(--acos-sidebar-hover);
     color: var(--acos-zinc-100);
 }
 
@@ -134,7 +339,20 @@
 }
 
 .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
-    background-color: rgba(255, 255, 255, 0.1);
+    background-color: var(--acos-sidebar-active);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 1.25rem;
+    border-radius: var(--acos-radius-full);
+    background-color: var(--acos-amber-400);
+    transform: translateY(-50%);
 }
 
 .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon {
@@ -143,189 +361,402 @@
 
 .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label {
     color: #ffffff;
-    font-weight: 500;
-}
-
-/* Seletor de empresa no topo da sidebar */
-.fi-sidebar .fi-tenant-menu {
-    margin: 0.75rem 1rem 0;
-}
-
-.fi-sidebar .fi-tenant-menu-trigger {
-    width: 100%;
-    gap: 0.75rem;
-    padding: 0.5rem 0.625rem;
-    border-radius: 0.75rem;
-    background-color: rgba(255, 255, 255, 0.04);
-    color: var(--acos-zinc-100);
-}
-
-.fi-sidebar .fi-tenant-menu-trigger:hover,
-.fi-sidebar .fi-tenant-menu-trigger:focus-visible {
-    background-color: rgba(255, 255, 255, 0.08);
-}
-
-.fi-sidebar .fi-tenant-menu-trigger .fi-icon {
-    color: var(--acos-zinc-500);
-}
-
-.fi-sidebar .fi-tenant-menu-trigger-current-tenant-label {
-    color: var(--acos-zinc-500);
-    font-size: 0.625rem;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
 }
 
-.fi-sidebar .fi-tenant-menu-trigger-tenant-name {
-    color: #f4f4f5;
-    font-size: 0.8125rem;
-    font-weight: 500;
-}
-
-.fi-sidebar .fi-tenant-menu .fi-circle-avatar,
-.fi-sidebar .fi-avatar {
-    background-color: var(--acos-zinc-800);
-    color: var(--acos-amber-300);
-}
-
-/* Card de usuário no rodapé */
+/* Rodapé fixo com usuário */
 .fi-sidebar .fi-sidebar-footer {
-    margin: 0 1rem 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 0.75rem 1rem 0.875rem;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+    background-color: var(--acos-sidebar-bg);
 }
 
 .fi-sidebar .fi-user-menu-trigger {
     padding: 0.5rem;
-    border-radius: 0.75rem;
-    color: #f4f4f5;
+    border-radius: var(--acos-radius-md);
+    color: var(--acos-zinc-50);
+    transition: background-color var(--acos-duration) var(--acos-ease);
 }
 
 .fi-sidebar .fi-user-menu-trigger:hover,
 .fi-sidebar .fi-user-menu-trigger:focus-visible {
-    background-color: rgba(255, 255, 255, 0.05);
+    background-color: rgb(255 255 255 / 0.06);
 }
 
 .fi-sidebar .fi-user-menu-trigger-text {
-    color: #f4f4f5;
+    color: var(--acos-zinc-50);
     font-size: 0.8125rem;
     font-weight: 500;
 }
 
 .fi-sidebar .fi-user-menu-trigger .fi-icon {
-    color: var(--acos-zinc-500);
-}
-
-.fi-sidebar .fi-user-menu-trigger:hover .fi-icon {
     color: var(--acos-zinc-400);
 }
 
-/* --------------------------------------------------------------------------
-   Conteúdo e cabeçalhos
-   -------------------------------------------------------------------------- */
+.fi-sidebar .fi-user-menu-trigger:hover .fi-icon {
+    color: var(--acos-amber-300);
+}
 
+.fi-sidebar .fi-user-avatar {
+    background-color: var(--acos-zinc-800);
+    color: var(--acos-amber-300);
+}
+
+/* Botão de abrir/fechar sidebar (mobile e colapso) */
 .fi-layout-sidebar-toggle-btn-ctn {
     padding: 1rem 1rem 0;
 }
 
 .fi-layout-sidebar-toggle-btn-ctn .fi-icon-btn {
-    border: 1px solid var(--acos-zinc-200);
-    border-radius: 0.75rem;
-    background-color: #ffffff;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
     color: var(--acos-zinc-900);
-}
-
-.fi-main {
-    padding-top: 1.5rem;
-    padding-bottom: 2rem;
-}
-
-.fi-header {
-    gap: 1rem;
-}
-
-.fi-header-heading {
-    color: var(--acos-zinc-900);
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 2rem;
-}
-
-.fi-header-subheading {
-    color: var(--acos-zinc-500);
-    font-size: 0.875rem;
+    box-shadow: var(--acos-shadow-xs);
 }
 
 /* --------------------------------------------------------------------------
-   Cards, seções, widgets e tabelas
+   4. Layout, cabeçalho de página e breadcrumbs
+   -------------------------------------------------------------------------- */
+
+.fi-main {
+    padding-top: 1.25rem;
+    padding-bottom: 2.5rem;
+}
+
+.fi-page-header-main-ctn {
+    gap: 1.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 1.5rem;
+}
+
+.fi-page-content {
+    gap: 1.5rem;
+}
+
+.fi-header {
+    gap: 0.75rem 1rem;
+}
+
+.fi-header-heading {
+    color: var(--acos-text);
+    font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem);
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 1.15;
+}
+
+.fi-header-subheading {
+    margin-top: 0.375rem;
+    max-width: 52rem;
+    color: var(--acos-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.fi-header-actions-ctn {
+    gap: 0.5rem;
+}
+
+.fi-breadcrumbs {
+    margin-bottom: 0.5rem;
+}
+
+.fi-breadcrumbs ol {
+    gap: 0.375rem;
+}
+
+.fi-breadcrumbs li {
+    gap: 0.375rem;
+    color: var(--acos-text-subtle);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.fi-breadcrumbs li a {
+    color: var(--acos-zinc-600);
+    transition: color var(--acos-duration) var(--acos-ease);
+}
+
+.fi-breadcrumbs li a:hover {
+    color: var(--acos-zinc-950);
+}
+
+.fi-breadcrumbs li .fi-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--acos-zinc-300);
+}
+
+/* --------------------------------------------------------------------------
+   5. Cartões, seções, widgets e estatísticas
    -------------------------------------------------------------------------- */
 
 .fi-section:not(.fi-section-not-contained),
 .fi-ta-ctn,
 .fi-wi-stats-overview-stat,
-.fi-wi-chart,
-.fi-wi-table,
 .fi-account-widget,
 .fi-filament-info-widget,
+.fi-wi-chart,
 .fi-tabs {
-    border: 1px solid var(--acos-zinc-200);
-    border-radius: 1rem;
-    background-color: #ffffff;
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-lg);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-sm);
 }
 
 .fi-section:not(.fi-section-not-contained) > .fi-section-header {
-    border-bottom-color: var(--acos-zinc-100);
+    padding: 0.9375rem 1.25rem;
+}
+
+.fi-section.fi-section-has-header:not(.fi-collapsed) > .fi-section-content-ctn {
+    border-top: 1px solid var(--acos-border-subtle);
+}
+
+.fi-section:not(.fi-section-not-contained):not(.fi-divided) > .fi-section-content-ctn > .fi-section-content {
+    padding: 1.25rem;
 }
 
 .fi-section-header-heading {
-    color: var(--acos-zinc-900);
+    color: var(--acos-text);
+    font-size: 0.9375rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
 }
 
 .fi-section-header-description {
-    color: var(--acos-zinc-500);
+    margin-top: 0.125rem;
+    color: var(--acos-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
 }
 
-.fi-ta-ctn .fi-ta-header-cell {
-    background-color: var(--acos-zinc-50);
-    color: var(--acos-zinc-500);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+.fi-wi-stats-overview-stat {
+    padding: 1.25rem 1.375rem;
+    transition:
+        border-color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease);
 }
 
-.fi-ta-ctn .fi-ta-row:hover {
-    background-color: rgb(250 250 250 / 0.7);
+.fi-wi-stats-overview-stat:hover {
+    border-color: var(--acos-border-strong);
+    box-shadow: var(--acos-shadow-md);
+}
+
+.fi-wi-stats-overview-stat-label-ctn {
+    gap: 0.5rem;
+}
+
+.fi-wi-stats-overview-stat-label-ctn .fi-icon {
+    color: var(--acos-zinc-400);
 }
 
 .fi-wi-stats-overview-stat-label {
     color: var(--acos-zinc-500);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.03em;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.062em;
+    line-height: 1.3;
     text-transform: uppercase;
 }
 
 .fi-wi-stats-overview-stat-value {
-    color: var(--acos-zinc-900);
+    margin-top: 0.375rem;
+    color: var(--acos-text);
+    font-size: 1.625rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+}
+
+.fi-wi-stats-overview-stat-description {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+    color: var(--acos-text-subtle);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.fi-wi-stats-overview-stat-description.fi-color-success {
+    color: var(--acos-success-text) !important;
+}
+
+.fi-wi-stats-overview-stat-description.fi-color-danger {
+    color: var(--acos-danger-text) !important;
+}
+
+.fi-wi-stats-overview-stat-description.fi-color-warning {
+    color: var(--acos-warning-text) !important;
+}
+
+.fi-wi-stats-overview-stat-description.fi-color-info {
+    color: var(--acos-info-text) !important;
+}
+
+.fi-wi-stats-overview-stat-description.fi-color-gray {
+    color: var(--acos-text-subtle) !important;
 }
 
 /* --------------------------------------------------------------------------
-   Botões, inputs e badges
+   6. Tabelas
+   -------------------------------------------------------------------------- */
+
+.fi-ta-ctn {
+    overflow: hidden;
+}
+
+.fi-ta-header-toolbar {
+    gap: 0.75rem 1rem;
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--acos-border-subtle);
+}
+
+.fi-ta-search-field .fi-input-wrp {
+    min-width: 15rem;
+}
+
+.fi-ta-filters-dropdown .fi-btn,
+.fi-ta-col-manager .fi-btn,
+.fi-ta-filters-dropdown + .fi-btn {
+    border-radius: var(--acos-radius-md);
+}
+
+.fi-ta-ctn .fi-ta-header-cell {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--acos-border);
+    background-color: var(--acos-surface-subtle);
+    color: var(--acos-zinc-500);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.fi-ta-header-cell-sort-btn {
+    color: inherit;
+    transition: color var(--acos-duration) var(--acos-ease);
+}
+
+.fi-ta-header-cell-sort-btn:hover {
+    color: var(--acos-zinc-900);
+}
+
+.fi-ta-table .fi-ta-row {
+    border-color: var(--acos-border-subtle);
+    transition: background-color var(--acos-duration) var(--acos-ease);
+}
+
+.fi-ta-table .fi-ta-row:hover {
+    background-color: var(--acos-zinc-50);
+}
+
+.fi-ta-table .fi-ta-cell {
+    padding: 0.8125rem 0.625rem;
+    color: var(--acos-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.fi-ta-table .fi-ta-cell:first-of-type,
+.fi-ta-table .fi-ta-header-cell:first-of-type {
+    padding-inline-start: 1rem;
+}
+
+.fi-ta-table .fi-ta-cell:last-of-type,
+.fi-ta-table .fi-ta-header-cell:last-of-type {
+    padding-inline-end: 1rem;
+}
+
+.fi-ta-table .fi-ta-header-cell {
+    padding-inline: 0.625rem;
+}
+
+.fi-ta-table .fi-ta-cell .fi-ta-actions {
+    gap: 0.125rem;
+}
+
+.fi-ta-table .fi-ta-cell .fi-ta-text,
+.fi-ta-table .fi-ta-cell .fi-ta-text-item {
+    line-height: 1.45;
+}
+
+.fi-ta-table .fi-ta-cell .fi-ta-text-description {
+    color: var(--acos-zinc-500);
+    font-size: 0.75rem;
+}
+
+.fi-ta-empty-state {
+    padding: 3rem 1.25rem;
+    border-top: 1px solid var(--acos-border-subtle);
+}
+
+.fi-ta-empty-state-icon-bg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    margin-bottom: 1rem;
+    border-radius: var(--acos-radius-full);
+    background-color: var(--acos-surface-muted);
+    color: var(--acos-zinc-500);
+}
+
+.fi-ta-empty-state-heading {
+    color: var(--acos-text);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+.fi-ta-empty-state-description {
+    margin-top: 0.375rem;
+    max-width: 28rem;
+    color: var(--acos-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.fi-ta-filter-indicators {
+    border-bottom: 1px solid var(--acos-border-subtle);
+    background-color: var(--acos-surface);
+}
+
+.fi-pagination {
+    gap: 0.75rem;
+}
+
+.fi-pagination-item-btn {
+    border-radius: var(--acos-radius-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   7. Botões, links e badges
    -------------------------------------------------------------------------- */
 
 .fi-btn {
-    border-radius: 0.75rem;
+    border-radius: var(--acos-radius-md);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        border-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease);
 }
 
 .fi-btn.fi-color-primary:not(.fi-outlined):not(label):not([aria-pressed]) {
     background-color: var(--acos-zinc-950) !important;
     color: #ffffff !important;
+    box-shadow: 0 1px 2px rgb(9 9 11 / 0.14);
 }
 
 .fi-btn.fi-color-primary:not(.fi-outlined):not(label):not([aria-pressed]):hover {
@@ -333,44 +764,883 @@
     color: #ffffff !important;
 }
 
+.fi-btn.fi-color-primary:not(.fi-outlined):not(label):not([aria-pressed]):active {
+    background-color: var(--acos-zinc-900) !important;
+}
+
 .fi-btn.fi-color-primary:not(.fi-outlined) > .fi-icon {
     color: #ffffff !important;
+}
+
+.fi-icon-btn {
+    border-radius: 0.625rem;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+.fi-link {
+    color: var(--acos-zinc-900);
+    text-decoration-color: var(--acos-zinc-300);
+    text-underline-offset: 3px;
+}
+
+.fi-link:hover {
+    color: var(--acos-zinc-950);
+    text-decoration-color: var(--acos-zinc-900);
+}
+
+.fi-badge {
+    padding: 0.1875rem 0.5rem;
+    border-radius: var(--acos-radius-full);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.005em;
+}
+
+.fi-badge.fi-color-success {
+    background-color: var(--acos-success-bg);
+    color: var(--acos-success-text);
+    --tw-ring-color: var(--acos-success-border);
+}
+
+.fi-badge.fi-color-danger {
+    background-color: var(--acos-danger-bg);
+    color: var(--acos-danger-text);
+    --tw-ring-color: var(--acos-danger-border);
+}
+
+.fi-badge.fi-color-warning {
+    background-color: var(--acos-warning-bg);
+    color: var(--acos-warning-text);
+    --tw-ring-color: var(--acos-warning-border);
+}
+
+.fi-badge.fi-color-info {
+    background-color: var(--acos-info-bg);
+    color: var(--acos-info-text);
+    --tw-ring-color: var(--acos-info-border);
+}
+
+.fi-badge.fi-color-gray {
+    background-color: var(--acos-neutral-bg);
+    color: var(--acos-neutral-text);
+    --tw-ring-color: var(--acos-neutral-border);
+}
+
+/* --------------------------------------------------------------------------
+   8. Formulários
+   -------------------------------------------------------------------------- */
+
+.fi-fo-field {
+    gap: 0.375rem;
+}
+
+.fi-fo-field-label-content {
+    color: var(--acos-text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+}
+
+.fi-fo-field-label-required-mark {
+    color: var(--acos-danger-text);
+    font-weight: 600;
+}
+
+.fi-fo-field-helper-text {
+    color: var(--acos-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
+.fi-fo-field-wrp-error-message {
+    color: var(--acos-danger-text);
+    font-size: 0.75rem;
+    font-weight: 500;
 }
 
 .fi-input-wrp,
 .fi-select-input-btn,
 .fi-textarea,
 .fi-file-upload {
-    border-radius: 0.75rem;
+    border-radius: var(--acos-radius-md);
 }
 
-.fi-fo-field-label {
-    color: var(--acos-zinc-700);
+.fi-input-wrp {
+    min-height: 2.625rem;
+    background-color: var(--acos-surface);
+}
+
+.fi-input,
+.fi-select-input-btn {
+    color: var(--acos-text);
     font-size: 0.875rem;
-    font-weight: 500;
 }
 
-.fi-fo-field-wrp-error-message {
-    color: #e11d48;
+.fi-input::placeholder {
+    color: var(--acos-zinc-500);
+    opacity: 1;
+}
+
+.fi-textarea {
+    background-color: var(--acos-surface);
+    color: var(--acos-text);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.fi-sc-actions {
+    gap: 0.625rem;
 }
 
 /* --------------------------------------------------------------------------
-   Página de login personalizada (tela dividida)
+   9. Dropdown, modal, notificações e abas
    -------------------------------------------------------------------------- */
 
-.acos-login .fi-fo-field-label {
-    color: var(--acos-zinc-700);
+.fi-dropdown-panel {
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-md);
+}
+
+.fi-dropdown-list {
+    padding: 0.3125rem;
+}
+
+.fi-dropdown-list-item {
+    border-radius: var(--acos-radius-sm);
+    font-size: 0.8125rem;
+    transition: background-color var(--acos-duration) var(--acos-ease);
+}
+
+.fi-dropdown-list-item:hover {
+    background-color: var(--acos-surface-subtle);
+}
+
+.fi-modal-close-overlay {
+    background-color: rgb(9 9 11 / 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.fi-modal-window {
+    border-radius: var(--acos-radius-xl);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-lg);
+}
+
+.fi-modal-header {
+    padding: 1.25rem 1.5rem 0.75rem;
+}
+
+.fi-modal-heading {
+    color: var(--acos-text);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+
+.fi-modal-description {
+    margin-top: 0.25rem;
+    color: var(--acos-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.fi-modal-footer {
+    gap: 0.5rem;
+    padding-bottom: 1.25rem;
+}
+
+.fi-modal-close-btn {
+    border-radius: 0.625rem;
+}
+
+.fi-no-notification:not(.fi-inline) {
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-md);
+    box-shadow: var(--acos-shadow-md);
+}
+
+.fi-no-notification-title {
+    color: var(--acos-text);
+    font-weight: 600;
+}
+
+.fi-no-notification-body {
+    color: var(--acos-text-muted);
+    font-size: 0.8125rem;
+}
+
+.fi-tabs {
+    gap: 0.25rem;
+    padding: 0.375rem;
+}
+
+.fi-tabs-item {
+    border-radius: var(--acos-radius-sm);
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+/* --------------------------------------------------------------------------
+   10. Componentes ACOS reutilizáveis (dashboard, relatórios)
+   -------------------------------------------------------------------------- */
+
+.acos-card {
+    min-width: 0;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-lg);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-sm);
+}
+
+.acos-card-padding {
+    padding: 1.25rem;
+}
+
+.acos-card-header > div {
+    min-width: 0;
+}
+
+.acos-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1.0625rem 1.25rem;
+    border-bottom: 1px solid var(--acos-border-subtle);
+}
+
+.acos-card-title {
+    margin: 0;
+    color: var(--acos-text);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.35;
+}
+
+.acos-card-description {
+    margin-top: 0.1875rem;
+    color: var(--acos-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
+.acos-eyebrow {
+    margin: 0 0 0.25rem;
+    color: var(--acos-accent-text);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.acos-page-title {
+    margin: 0;
+    color: var(--acos-text);
+    font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem);
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 1.15;
+}
+
+.acos-page-description {
+    margin-top: 0.375rem;
+    max-width: 52rem;
+    color: var(--acos-text-muted);
     font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+/* Ações rápidas do dashboard */
+.acos-quick-actions {
+    overflow: hidden;
+}
+
+.acos-quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1.25rem;
+}
+
+@media (min-width: 640px) {
+    .acos-quick-actions-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1280px) {
+    .acos-quick-actions-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.acos-quick-action {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    color: inherit;
+    text-decoration: none;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        border-color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease),
+        transform var(--acos-duration) var(--acos-ease);
+}
+
+.acos-quick-action:hover {
+    border-color: var(--acos-border-strong);
+    background-color: var(--acos-surface-subtle);
+    box-shadow: var(--acos-shadow-xs);
+}
+
+.acos-quick-action:active {
+    transform: translateY(1px);
+}
+
+.acos-quick-action:focus-visible {
+    outline: 2px solid var(--acos-focus-light);
+    outline-offset: 2px;
+}
+
+.acos-quick-action-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: 0.625rem;
+}
+
+.acos-quick-action-icon .fi-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.acos-quick-action-icon--amber {
+    background-color: var(--acos-amber-50);
+    color: var(--acos-amber-700);
+}
+
+.acos-quick-action-icon--sky {
+    background-color: var(--acos-info-bg);
+    color: var(--acos-info-text);
+}
+
+.acos-quick-action-icon--emerald {
+    background-color: var(--acos-success-bg);
+    color: var(--acos-success-text);
+}
+
+.acos-quick-action-icon--zinc {
+    background-color: var(--acos-surface-muted);
+    color: var(--acos-zinc-700);
+}
+
+.acos-quick-action-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.acos-quick-action-title {
+    display: block;
+    color: var(--acos-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    line-height: 1.3;
+}
+
+.acos-quick-action-description {
+    display: block;
+    margin-top: 0.1875rem;
+    color: var(--acos-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.acos-quick-action-arrow {
+    flex: none;
+    align-self: center;
+    width: 1rem;
+    height: 1rem;
+    color: var(--acos-zinc-300);
+    transition:
+        color var(--acos-duration) var(--acos-ease),
+        transform var(--acos-duration) var(--acos-ease);
+}
+
+.acos-quick-action:hover .acos-quick-action-arrow {
+    color: var(--acos-zinc-900);
+    transform: translateX(2px);
+}
+
+/* --------------------------------------------------------------------------
+   11. Página de relatórios financeiros
+   -------------------------------------------------------------------------- */
+
+.acos-reports {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+}
+
+.acos-reports > * {
+    min-width: 0;
+}
+
+.acos-reports-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.acos-reports-header > div {
+    min-width: 0;
+}
+
+.acos-period-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-xs);
+    color: var(--acos-text-muted);
+    font-size: 0.75rem;
     font-weight: 500;
 }
 
-.acos-login .fi-input-wrp {
+.acos-period-pill-value {
+    color: var(--acos-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.acos-filters-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+}
+
+.acos-field {
+    display: grid;
+    gap: 0.375rem;
+}
+
+.acos-form-label {
+    color: var(--acos-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.acos-input {
+    height: 2.5rem;
+    min-width: 9.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--acos-border-strong);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    color: var(--acos-text);
+    font-family: var(--acos-font-sans);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    box-shadow: var(--acos-shadow-xs);
+    transition:
+        border-color var(--acos-duration) var(--acos-ease),
+        box-shadow var(--acos-duration) var(--acos-ease);
+}
+
+.acos-input:hover {
+    border-color: var(--acos-zinc-400);
+}
+
+.acos-input:focus-visible {
+    border-color: var(--acos-zinc-950);
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--acos-border-strong);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface);
+    color: var(--acos-zinc-800);
+    font-family: var(--acos-font-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    box-shadow: var(--acos-shadow-xs);
+    cursor: pointer;
+    transition:
+        background-color var(--acos-duration) var(--acos-ease),
+        border-color var(--acos-duration) var(--acos-ease),
+        color var(--acos-duration) var(--acos-ease);
+}
+
+.acos-btn-secondary:hover {
+    border-color: var(--acos-zinc-400);
+    background-color: var(--acos-surface-subtle);
+    color: var(--acos-zinc-950);
+}
+
+.acos-btn-secondary:focus-visible {
+    outline: 2px solid var(--acos-zinc-950);
+    outline-offset: 2px;
+}
+
+.acos-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .acos-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1280px) {
+    .acos-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.acos-kpi-card {
+    padding: 1.25rem;
+    border: 1px solid var(--acos-border);
+    border-radius: var(--acos-radius-lg);
+    background-color: var(--acos-surface);
+    box-shadow: var(--acos-shadow-sm);
+}
+
+.acos-kpi-label {
+    margin: 0;
+    color: var(--acos-zinc-500);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.062em;
+    text-transform: uppercase;
+}
+
+.acos-kpi-value {
+    margin: 0.375rem 0 0;
+    color: var(--acos-text);
+    font-size: 1.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+}
+
+.acos-kpi-hint {
+    margin: 0.5rem 0 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.acos-kpi-hint--muted {
+    color: var(--acos-text-subtle);
+}
+
+.acos-kpi-hint--danger {
+    color: var(--acos-danger-text);
+}
+
+.acos-kpi-hint--success {
+    color: var(--acos-success-text);
+}
+
+.acos-kpi-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
     border-radius: 0.75rem;
+}
+
+.acos-kpi-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.acos-kpi-icon--emerald {
+    background-color: var(--acos-success-bg);
+    color: var(--acos-success-text);
+}
+
+.acos-kpi-icon--rose {
+    background-color: var(--acos-danger-bg);
+    color: var(--acos-danger-text);
+}
+
+.acos-kpi-icon--sky {
+    background-color: var(--acos-info-bg);
+    color: var(--acos-info-text);
+}
+
+.acos-kpi-icon--amber {
+    background-color: var(--acos-warning-bg);
+    color: var(--acos-warning-text);
+}
+
+.acos-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--acos-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 500;
+}
+
+.acos-chart-legend-swatch {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: 0.375rem;
+    border-radius: 0.1875rem;
+}
+
+.acos-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5rem;
+    min-width: max-content;
+    padding: 0.25rem 0.375rem 0;
+}
+
+.acos-chart-column {
+    display: flex;
+    width: 5.5rem;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.acos-chart-bars {
+    display: flex;
+    width: 100%;
+    height: 10rem;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0.375rem;
+}
+
+.acos-chart-bar {
+    width: 1.75rem;
+    border-radius: 0.375rem 0.375rem 0.125rem 0.125rem;
+    transition: filter var(--acos-duration) var(--acos-ease);
+}
+
+.acos-chart-column:hover .acos-chart-bar {
+    filter: brightness(0.95);
+}
+
+.acos-chart-bar--receivable {
+    background-color: #34d399;
+}
+
+.acos-chart-bar--payable {
+    background-color: #fb7185;
+}
+
+.acos-chart-label {
+    color: var(--acos-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 500;
+}
+
+.acos-chart-net {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.acos-chart-net--positive {
+    color: var(--acos-success-text);
+}
+
+.acos-chart-net--negative {
+    color: var(--acos-danger-text);
+}
+
+.acos-empty {
+    padding: 2rem 1rem;
+    border: 1px dashed var(--acos-border-strong);
+    border-radius: var(--acos-radius-md);
+    background-color: var(--acos-surface-subtle);
+    color: var(--acos-text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.acos-empty--table {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    padding: 2.25rem 1rem;
+}
+
+.acos-table-wrap {
+    overflow-x: auto;
+}
+
+.acos-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.8125rem;
+}
+
+.acos-table thead {
+    background-color: var(--acos-surface-subtle);
+}
+
+.acos-table th {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--acos-border);
+    color: var(--acos-zinc-500);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.acos-table td {
+    padding: 0.8125rem 1.25rem;
+    border-bottom: 1px solid var(--acos-border-subtle);
+    color: var(--acos-text-secondary);
+    font-variant-numeric: tabular-nums;
+    vertical-align: top;
+}
+
+.acos-table tbody tr {
+    transition: background-color var(--acos-duration) var(--acos-ease);
+}
+
+.acos-table tbody tr:hover {
+    background-color: var(--acos-zinc-50);
+}
+
+.acos-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.acos-table .acos-num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.acos-table .acos-cell-title {
+    color: var(--acos-text);
+    font-weight: 600;
+}
+
+.acos-table .acos-cell-subtitle {
+    margin-top: 0.125rem;
+    color: var(--acos-zinc-500);
+    font-size: 0.6875rem;
+}
+
+.acos-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1875rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--acos-radius-full);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.acos-badge--success {
+    border-color: var(--acos-success-border);
+    background-color: var(--acos-success-bg);
+    color: var(--acos-success-text);
+}
+
+.acos-badge--danger {
+    border-color: var(--acos-danger-border);
+    background-color: var(--acos-danger-bg);
+    color: var(--acos-danger-text);
+}
+
+.acos-badge--warning {
+    border-color: var(--acos-warning-border);
+    background-color: var(--acos-warning-bg);
+    color: var(--acos-warning-text);
+}
+
+.acos-badge--info {
+    border-color: var(--acos-info-border);
+    background-color: var(--acos-info-bg);
+    color: var(--acos-info-text);
+}
+
+.acos-badge--neutral {
+    border-color: var(--acos-neutral-border);
+    background-color: var(--acos-neutral-bg);
+    color: var(--acos-neutral-text);
+}
+
+/* --------------------------------------------------------------------------
+   12. Login personalizado
+   -------------------------------------------------------------------------- */
+
+.acos-login .fi-fo-field-label-content {
+    color: var(--acos-zinc-700);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.acos-login .fi-input-wrp {
+    min-height: 2.75rem;
+    border-radius: var(--acos-radius-md);
+}
+
+.acos-login-form {
+    border-radius: var(--acos-radius-xl);
+    box-shadow: var(--acos-shadow-md);
 }
 
 .acos-login .fi-btn.fi-color-primary {
     width: 100%;
-    border-radius: 0.75rem;
+    min-height: 2.75rem;
+    border-radius: var(--acos-radius-md);
     padding-top: 0.625rem;
     padding-bottom: 0.625rem;
     background-color: var(--acos-zinc-950) !important;
@@ -383,4 +1653,23 @@
 
 .acos-login .fi-checkbox-input {
     border-radius: 0.25rem;
+}
+
+/* --------------------------------------------------------------------------
+   13. Ajustes para toque (alvos >= 44px)
+   -------------------------------------------------------------------------- */
+
+@media (pointer: coarse) {
+    .fi-btn {
+        min-height: 2.75rem;
+    }
+
+    .fi-input-wrp,
+    .fi-select-input-btn {
+        min-height: 2.75rem;
+    }
+
+    .fi-sidebar .fi-sidebar-item-btn {
+        min-height: 2.75rem;
+    }
 }

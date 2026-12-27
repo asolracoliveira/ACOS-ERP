@@ -2,6 +2,7 @@
 
 namespace App\Modules\Financeiro\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Financeiro\Enums\AccountType;
 use App\Modules\Financeiro\Filament\Resources\ChartOfAccountResource\Pages;
 use App\Modules\Financeiro\Models\ChartOfAccount;
@@ -24,6 +25,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class ChartOfAccountResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = ChartOfAccount::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-list-bullet';
@@ -142,7 +145,10 @@ class ChartOfAccountResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-list-bullet')
+            ->emptyStateHeading('Nenhuma conta contábil cadastrada')
+            ->emptyStateDescription('Organize receitas e despesas criando o plano de contas da empresa.');
     }
 
     public static function getPages(): array

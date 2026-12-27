@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Estoque\Filament\Resources\WarehouseResource\Pages;
 use App\Modules\Estoque\Models\Warehouse;
 use Filament\Actions\BulkActionGroup;
@@ -23,6 +24,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class WarehouseResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = Warehouse::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
@@ -102,7 +105,10 @@ class WarehouseResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-building-storefront')
+            ->emptyStateHeading('Nenhum armazém cadastrado')
+            ->emptyStateDescription('Cadastre ao menos um armazém para organizar o estoque da empresa.');
     }
 
     public static function getEloquentQuery(): Builder

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Financeiro\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
 use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages;
@@ -25,6 +26,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class FinancialAccountResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = FinancialAccount::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
@@ -128,7 +131,10 @@ class FinancialAccountResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-banknotes')
+            ->emptyStateHeading('Nenhuma conta financeira cadastrada')
+            ->emptyStateDescription('Cadastre caixas e contas bancárias para registrar recebimentos e pagamentos.');
     }
 
     public static function getPages(): array

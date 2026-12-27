@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Filament\Resources\SupplierResource\Pages;
 use App\Modules\Core\Models\Supplier;
@@ -24,6 +25,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class SupplierResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = Supplier::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-truck';
@@ -174,7 +177,10 @@ class SupplierResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-truck')
+            ->emptyStateHeading('Nenhum fornecedor cadastrado')
+            ->emptyStateDescription('Cadastre fornecedores para controlar compras e contas a pagar.');
     }
 
     public static function getPages(): array

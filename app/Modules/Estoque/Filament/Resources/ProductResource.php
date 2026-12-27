@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use Filament\Actions\BulkActionGroup;
@@ -23,6 +24,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class ProductResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = Product::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cube';
@@ -156,7 +159,10 @@ class ProductResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-cube')
+            ->emptyStateHeading('Nenhum produto cadastrado')
+            ->emptyStateDescription('Cadastre produtos e serviços para usar no estoque e nas ordens de serviço.');
     }
 
     public static function getEloquentQuery(): Builder

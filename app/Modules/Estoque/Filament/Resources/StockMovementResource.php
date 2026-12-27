@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Estoque\Filament\Resources\StockMovementResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductSerial;
@@ -27,6 +28,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class StockMovementResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = StockMovement::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrows-right-left';
@@ -219,7 +222,10 @@ class StockMovementResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-arrows-right-left')
+            ->emptyStateHeading('Nenhuma movimentação registrada')
+            ->emptyStateDescription('Registre entradas, saídas e transferências para acompanhar o estoque.');
     }
 
     public static function getEloquentQuery(): Builder

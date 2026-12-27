@@ -2,6 +2,7 @@
 
 namespace App\Modules\OrdemServico\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Models\User;
 use App\Modules\Core\Models\Customer;
 use App\Modules\OrdemServico\Enums\Priority;
@@ -30,6 +31,8 @@ use Filament\Tables\Table;
 
 class TicketResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = Ticket::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
@@ -122,6 +125,7 @@ class TicketResource extends Resource
                     ->label('Título')
                     ->searchable()
                     ->wrap()
+                    ->grow()
                     ->limit(55),
                 Tables\Columns\TextColumn::make('customer.name')
                     ->label('Cliente')
@@ -138,7 +142,7 @@ class TicketResource extends Resource
                 Tables\Columns\TextColumn::make('technician.name')
                     ->label('Técnico')
                     ->placeholder('—')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
@@ -188,10 +192,14 @@ class TicketResource extends Resource
 
                         return redirect(ServiceOrderResource::getUrl('edit', ['record' => $order]));
                     }),
-                EditAction::make(),
-                DeleteAction::make(),
-                RestoreAction::make(),
-                ForceDeleteAction::make(),
+                EditAction::make()
+                    ->iconButton(),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton(),
+                ForceDeleteAction::make()
+                    ->iconButton(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -199,7 +207,10 @@ class TicketResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-chat-bubble-left-right')
+            ->emptyStateHeading('Nenhum chamado registrado')
+            ->emptyStateDescription('Abra um chamado para acompanhar solicitações de clientes antes de convertê-lo em OS.');
     }
 
     public static function getPages(): array

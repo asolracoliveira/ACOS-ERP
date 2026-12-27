@@ -1,0 +1,227 @@
+# ACOS-ERP — Design System do Painel (MASTER)
+
+> Fonte da verdade para a UI do ACOS-ERP (painel administrativo).
+> Stack: **Laravel 13 + Filament 5.12 + Livewire 4 + Tailwind CSS 4 + Vite**.
+> Implementação dos tokens e componentes: `resources/css/filament/admin/theme.css`.
+> Decisão registrada no Documento Mestre: **D-036**.
+
+| Campo | Valor |
+|---|---|
+| Produto | ACOS-ERP — ERP interno multiempresa da ACOtech |
+| Direção | App Shell (sidebar escura + área de trabalho clara) + Minimalismo Suíço |
+| Dials (UI UX Pro Max) | Variância **3/10** (contido), Movimento **2/10** (sutil), Densidade **8/10** (painel/ERP) |
+| Marca | Zinc (neutros) + Amber (acento) — mantida a D-031 |
+| Tipografia | Instrument Sans (variável, **auto-hospedada** em `public/fonts/instrument-sans/`) |
+| Modo | Somente claro (`darkMode(false)`) |
+| Idioma | pt-BR (padrão), rótulos em caixa de frase |
+
+## 1. Princípios
+
+1. **Clareza operacional:** cada tela responde “onde estou, o que posso fazer e o que precisa de atenção”.
+2. **Densidade com respiro:** tabelas e formulários compactos, com hierarquia tipográfica e agrupamentos claros.
+3. **Acessibilidade primeiro (WCAG 2.2 AA):** contraste ≥ 4,5:1 em texto, foco visível em todos os controles, alvos de toque de 44px, respeito a `prefers-reduced-motion`.
+4. **Consistência:** um único conjunto de tokens e componentes; nenhuma cor “solta” em telas novas.
+5. **Movimento discreto:** transições de 160ms para feedback de hover/foco; nada de animação decorativa no fluxo de trabalho.
+6. **Ícones SVG (Heroicons), nunca emojis**; ícones decorativos com `aria-hidden="true"`.
+7. **Português direto:** frases curtas, verbos no infinitivo em ações (“Salvar alterações”, “Gerar conta a receber”) e voz ativa.
+
+## 2. Tokens
+
+Definidos em `:root` no `theme.css`. Use sempre o token semântico, não o hexadecimal cru.
+
+### 2.1 Cores de marca (Zinc)
+
+| Token | Valor |
+|---|---|
+| `--acos-zinc-50` | `#fafafa` |
+| `--acos-zinc-100` | `#f4f4f5` |
+| `--acos-zinc-200` | `#e4e4e7` |
+| `--acos-zinc-300` | `#d4d4d8` |
+| `--acos-zinc-400` | `#a1a1aa` |
+| `--acos-zinc-500` | `#71717a` |
+| `--acos-zinc-600` | `#52525b` |
+| `--acos-zinc-700` | `#3f3f46` |
+| `--acos-zinc-800` | `#27272a` |
+| `--acos-zinc-900` | `#18181b` |
+| `--acos-zinc-950` | `#09090b` |
+
+### 2.2 Cores de marca (Amber)
+
+`--acos-amber-50 #fffbeb` · `100 #fef3c7` · `200 #fde68a` · `300 #fcd34d` · `400 #fbbf24` · `500 #f59e0b` · `600 #d97706` · `700 #b45309` · `800 #92400e` · `900 #78350f`
+
+### 2.3 Superfícies e texto
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--acos-canvas` | zinc-100 | Fundo do painel |
+| `--acos-surface` | `#ffffff` | Cards, seções, tabelas, modais |
+| `--acos-surface-subtle` | zinc-50 | Cabeçalho de tabela, hover de linhas |
+| `--acos-border` | zinc-200 | Borda padrão de cards/tabelas |
+| `--acos-border-strong` | zinc-300 | Inputs e divisores enfatizados |
+| `--acos-border-subtle` | zinc-100 | Divisores internos |
+| `--acos-text` | zinc-950 | Títulos e valores |
+| `--acos-text-secondary` | zinc-700 | Texto de apoio em campos/tabelas |
+| `--acos-text-muted` | zinc-600 | Descrições (contraste 7,0:1 no canvas) |
+| `--acos-text-subtle` | zinc-500 | Rótulos auxiliares **somente sobre branco** (4,8:1) |
+| `--acos-accent` | amber-400 | Destaque sobre fundos escuros |
+| `--acos-accent-text` | amber-700 | Eyebrows/rótulos em fundo claro (5,0:1 no branco; 4,6:1 no canvas) |
+
+### 2.4 Status (pares texto/fundo acessíveis)
+
+| Status | Fundo | Texto | Borda |
+|---|---|---|---|
+| Sucesso | `#ecfdf5` | `#047857` | `#a7f3d0` |
+| Atenção | `#fffbeb` | `#b45309` | `#fde68a` |
+| Perigo | `#fff1f2` | `#be123c` | `#fecdd3` |
+| Informação | `#f0f9ff` | `#0369a1` | `#bae6fd` |
+| Neutro | zinc-100 | zinc-600 | zinc-200 |
+
+Nunca use cor como único indicador: badges e mensagens sempre trazem texto (“Em andamento”, “Vencidas: R$ …”).
+
+### 2.5 Tipografia
+
+- Família: `'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif` (variável 400–700, com itálicos; arquivos locais em `public/fonts/instrument-sans/`, licença OFL em `OFL.txt`).
+- Carregamento: `LocalFontProvider` do Filament apontando para `public/fonts/instrument-sans/instrument-sans.css` — **sem dependência de fonts.bunny.net/Google**.
+- Títulos de página: `clamp(1.5rem, 1.25rem + 0.8vw, 1.75rem)`, peso 600, tracking `-0.028em`, entrelinha 1,15.
+- Título de seção/card: 15px, peso 600, tracking `-0.01em`.
+- Corpo/descrições: 14px (0.875rem) e 12px (0.75rem); entrelinha 1,45–1,5.
+- Micro-rótulos (eyebrow, cabeçalho de tabela): 11px, peso 600–700, maiúsculas, tracking `0.05–0.14em`.
+- Valores monetários e datas: `font-variant-numeric: tabular-nums` (alinhamento vertical em tabelas e KPIs).
+- Base mínima de texto: 12px (0.75rem); nunca texto de corpo abaixo disso.
+
+### 2.6 Espaçamento, raios, sombras e movimento
+
+- Espaçamento base: múltiplos de 4px (0.25rem), grades de 0.5/0.75/1/1.5/2rem.
+- Raios: `xs .375rem` · `sm .5rem` · `md .75rem` (inputs/botões) · `lg 1rem` (cards) · `xl 1.25rem` (modais/login) · `full` (badges/avatares).
+- Sombras: `xs` (realce sutil), `sm` (cards), `md` (dropdowns/notificações), `lg` (modais).
+- Movimento: `--acos-duration: 160ms; --acos-ease: cubic-bezier(0.2, 0.8, 0.2, 1)`. Transições apenas em cor, borda, sombra e pequenos deslocamentos (1–2px). Em `prefers-reduced-motion: reduce`, tudo vira ~0ms.
+
+### 2.7 Foco
+
+- Fundo claro: contorno `2px solid zinc-950` com `outline-offset: 2px`.
+- Sidebar/fundo escuro: contorno `2px solid amber-400`.
+- Inputs: anel de foco do Filament (ring 2px) em zinc-600/950 + borda de erro em rose.
+- Nunca remover foco sem substituto visível.
+
+## 3. Shell e navegação
+
+- **Sidebar escura** (`zinc-950`, largura `17rem` = 272px) fixa à esquerda; sem topbar.
+- Cabeçalho: logo ACOS-ERP (marca “A” amber) + seletor de empresa (tenant) com borda translúcida; rodapé fixo com menu do usuário e fundo sólido zinc-950.
+- Grupos de navegação (ordem fixa): **Atendimento → Cadastros → Estoque → Financeiro**; rótulos em 10px maiúsculos/espacados, colapsáveis.
+- Itens: 14px, peso 500, `min-height: 38px` (44px em toque); hover `white/6%`; ativo `white/9%` + barra lateral amber de 3px + ícone amber + texto branco peso 600.
+- Rótulos em **caixa de frase** (`UsesSentenceCaseLabels` nos Resources evita “Ordens De Serviço”).
+- Em telas < 1024px: sidebar vira overlay com fundo escurecido + blur leve; botão hambúrguer no topo.
+- Sem rolagem horizontal da página: `overflow-x-clip` no shell; tabelas rolam dentro do próprio card.
+
+## 4. Cabeçalho de página e conteúdo
+
+- Área principal: `padding-top 1.25rem`, `padding-bottom 2.5rem`; largura máxima do Filament (`7xl`).
+- Breadcrumb 12px zinc-500; título 26–28px; subtítulo 14px zinc-600 (máx. 52rem).
+- Ações de cabeçalho alinhadas à direita; botão primário escuro (`zinc-950`).
+- Página inicial (`/admin/{empresa}`): título **Visão geral**, subtítulo dinâmico (“Bom dia, Nome · Empresa · dd/mm/aaaa”), ação rápida em grade e widgets de Operação/Resumo financeiro (renderizados no servidor, sem lazy loading).
+
+## 5. Componentes
+
+### 5.1 Cards e seções
+Borda 1px zinc-200, raio 16px, sombra `sm`, fundo branco. Cabeçalho com padding 15px 20px e divisor zinc-100; conteúdo 20px. Títulos 15px/600; descrições 12px zinc-600. Classe utilitária: `.acos-card`, `.acos-card-header`, `.acos-card-title`, `.acos-card-description`.
+
+### 5.2 KPIs e estatísticas
+- Grid responsivo (1→2→3/4 colunas); valor 26–28px peso 600 tabular; rótulo 11px maiúsculo zinc-500; descrição 12px com cor semântica (cinza em zero/neutro, vermelho em atraso, âmbar em pendência, verde em resultado positivo).
+- Ícones 20px em zinc-400 (widgets) ou em quadrado 36–40px com fundo suave (ações rápidas/relatórios).
+- Hover: borda zinc-300 e sombra `md` (feedback sutil, sem movimento).
+
+### 5.3 Tabelas
+- Card com borda/raio 16px e `overflow: hidden`; rolagem horizontal interna (`.fi-ta-content-ctn`).
+- Cabeçalho: fundo zinc-50, texto 11px maiúsculo zinc-500 peso 600, borda inferior zinc-200.
+- Linhas: padding vertical ~13px; hover zinc-50; tabular nums; divisórias zinc-100.
+- **Densidade:** ~10 colunas cabem em 1440px; colunas secundárias nascem ocultas no gerenciador de colunas (ex.: Técnico em Chamados/OS; Plano de contas em Lançamentos) e podem ser reativadas pelo usuário. Cliente/Fornecedor são combinados em uma coluna em Lançamentos.
+- Ações de linha: ícones com `aria-label`/tooltip (Editar, Imprimir, Excluir); ações de fluxo (status, faturar) agrupadas em menu “Mais ações” (`ActionGroup`). Ação de conversão de chamado permanece textual.
+- Estado vazio contextual: ícone em círculo zinc-100 (52px), título 15px/600, descrição 13px zinc-600 com orientação do próximo passo (ex.: “Cadastre clientes para vincular chamados…”).
+- Filtros e busca no topo do card; contagem “Exibindo X a Y de Z” e seletor de linhas por página.
+
+### 5.4 Formulários
+- Labels 13px peso 600 zinc-700; obrigatórios com asterisco rose; ajuda 12px zinc-600; erro 12px peso 500 rose-700 junto ao campo.
+- Inputs: raio 12px, altura ~42px (44px em toque), fundo branco, placeholder zinc-500; foco com anel visível; inválido em rose.
+- Seções agrupam campos relacionados (2 colunas); ações no rodapé com primária escura, secundária branca e cancelar.
+- Validação e mensagens vêm do Filament; o valor digitado é preservado após erro.
+
+### 5.5 Botões e links
+- Primário: fundo zinc-950, texto branco, raio 12px, peso 600; hover zinc-800; ativo zinc-900.
+- Secundário: branco com borda zinc-300; hover zinc-50.
+- Ícone: 32–36px, raio 10px, alvo 44px em toque, `aria-label` obrigatório.
+- Perigo: paleta rose do Filament.
+- Links: zinc-900 com sublinhado zinc-300 que reforça no hover.
+
+### 5.6 Badges
+Pílula (`border-radius: full`), 11px peso 600, borda + fundo suave + texto do respectivo status (tabela 2.4). Nunca só a cor.
+
+### 5.7 Modais, dropdowns, notificações e abas
+- Modal: raio 20px, sombra `lg`, cabeçalho 17px/600, descrição 13px zinc-600, fundo com overlay zinc-950/55 + blur 2px.
+- Dropdown: raio 12px, borda zinc-200, sombra `md`, itens 13px com hover zinc-50.
+- Notificações: card branco com borda zinc-200, raio 12px, título 600 e corpo 13px zinc-600.
+- Abas (ex.: Itens/Anexos na OS): container branco em pílula com borda zinc-200; item ativo escuro/ambrão conforme tema do Filament.
+
+### 5.8 Dashboard — Ações rápidas
+Card no topo com grade 1/2/3 colunas de atalhos filtrados por permissão (`QuickActionsWidget`):
+- criar: Abrir chamado, Nova ordem de serviço, Novo cliente, Novo lançamento;
+- consultar: Relatórios financeiros, Catálogo de produtos; quando o papel não pode criar, exibe “Consultar chamados/ordens de serviço”.
+Cada atalho: ícone 38px em quadrado de tom suave (sky/amber/emerald/zinc), título 14px/600, descrição 12px zinc-600, seta que desliza 2px no hover; foco visível.
+
+### 5.9 Relatórios financeiros
+- Cabeçalho próprio com eyebrow amber, título e descrição + pill de período.
+- Filtros em card (labels 11px maiúsculos, inputs `.acos-input`, botão “Mês atual” com ícone).
+- 6 KPIs em grade responsiva; gráfico de barras mensal (verde=receber, rose=pagar) com `role="group"` e `aria-label` resumindo os valores por mês; tabelas com badges de status e valores tabulares.
+- Em telas pequenas: coluna única; filtros quebram em linhas; tabelas rolam dentro do card.
+
+### 5.10 Login
+Tela dividida: painel esquerdo escuro (zinc-950) com marca, proposta de valor e bullets com pontos amber; painel direito claro com card branco (raio 20px, sombra `md`). Em < 1024px o painel esquerdo é ocultado e a marca aparece acima do formulário. Contrastes: textos claros zinc-300/400 sobre escuro; textos zinc-600/700 sobre claro; eyebrow amber-700. Formulário usa os mesmos tokens de input/botão do painel.
+
+### 5.11 Impressão da OS
+Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equipamento, textos de atendimento, tabela de itens, totais, assinaturas e botão “Imprimir / Salvar PDF”; tema claro de alto contraste para papel.
+
+## 6. Acessibilidade (checklist WCAG 2.2 AA)
+
+- [x] Contraste de texto ≥ 4,5:1 (pares validados na seção 2).
+- [x] Foco visível em botões, links, itens da sidebar, campos, abas e atalhos (nunca `outline: none` sem substituto).
+- [x] Navegação por teclado na ordem visual; sidebar com `aria-label`; ícones decorativos com `aria-hidden`.
+- [x] Alvos de toque ≥ 44px em dispositivos `pointer: coarse` (botões, inputs, itens da sidebar).
+- [x] `prefers-reduced-motion` zera animações/transições.
+- [x] Gráfico com resumo textual por mês e rótulos legíveis; cor não é o único indicador (há texto e legenda).
+- [x] Mensagens de erro junto ao campo (componente do Filament) e labels sempre visíveis.
+- [x] Layout sem rolagem horizontal na página em 390px; tabelas rolam no próprio contêiner.
+
+## 7. Responsividade
+
+| Faixa | Comportamento |
+|---|---|
+| < 640px | Sidebar em overlay; grids em 1 coluna; filtros empilham; cards ocupam 100%; ações de cabeçalho quebram linha |
+| 640–1023px | Grids em 2 colunas (atalhos, KPIs); sidebar ainda em overlay |
+| 1024–1279px | Sidebar fixa 272px; conteúdo em 1–2 colunas conforme página |
+| ≥ 1280px | Atalhos em 3 colunas; KPIs em 3 colunas; relatórios em 2 colunas (fluxo + plano de contas) |
+
+## 8. Mapa de implementação
+
+| Arquivo | Papel |
+|---|---|
+| `resources/css/filament/admin/theme.css` | Tokens e estilos de todos os componentes Filament + classes `.acos-*` |
+| `app/Providers/Filament/AdminPanelProvider.php` | Fonte local, favicon, largura da sidebar, grupos de navegação, widgets |
+| `app/Filament/Pages/Dashboard.php` | Página “Visão geral” com saudação e data |
+| `app/Filament/Widgets/QuickActionsWidget.php` + `resources/views/filament/widgets/quick-actions.blade.php` | Atalhos por permissão |
+| `app/Filament/Widgets/OperationsOverviewWidget.php` | Indicadores de chamados e OS |
+| `app/Modules/Financeiro/Filament/Widgets/FinancialOverviewWidget.php` | Resumo financeiro do mês |
+| `app/Modules/Financeiro/Filament/Pages/FinancialReports.php` + `resources/views/filament/pages/financial-reports.blade.php` | Relatórios financeiros |
+| `app/Filament/Concerns/UsesSentenceCaseLabels.php` | Rótulos em caixa de frase nos Resources |
+| `resources/views/filament/auth/login.blade.php` | Login ACOS |
+| `public/fonts/instrument-sans/` | Fonte auto-hospedada + licença OFL |
+| `public/favicon.svg` | Favicon ACOS |
+
+## 9. Pré-entrega (obrigatório antes de considerar uma tela pronta)
+
+- [ ] Usa apenas tokens/classes do design system (sem hex solto novo).
+- [ ] Título, breadcrumb e rótulos em caixa de frase/pt-BR correto.
+- [ ] Foco visível testado por teclado; contraste conferido.
+- [ ] Estado vazio e estado com dados revisados.
+- [ ] Layout verificado em 390px, 768px e 1440px sem rolagem horizontal de página.
+- [ ] `prefers-reduced-motion` preservado (sem animação essencial).
+- [ ] Ícones SVG com rótulo acessível quando acionáveis.
+- [ ] Assets reconstruídos (`npm run build`) e testes/Pint verdes.

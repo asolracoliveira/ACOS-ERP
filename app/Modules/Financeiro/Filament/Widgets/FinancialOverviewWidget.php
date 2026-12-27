@@ -13,6 +13,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class FinancialOverviewWidget extends StatsOverviewWidget
 {
+    protected static bool $isLazy = false;
+
     protected static ?int $sort = 1;
 
     protected ?string $heading = 'Resumo financeiro';
@@ -43,19 +45,23 @@ class FinancialOverviewWidget extends StatsOverviewWidget
         return [
             Stat::make('A receber em aberto', 'R$ '.Money::formatCents($summary['receivable_open_cents']))
                 ->description('Vencidas: R$ '.Money::formatCents($summary['overdue_receivable_cents']))
-                ->descriptionColor($summary['overdue_receivable_cents'] > 0 ? 'danger' : 'success')
+                ->descriptionColor($summary['overdue_receivable_cents'] > 0 ? 'danger' : 'gray')
                 ->icon('heroicon-o-arrow-down-tray'),
             Stat::make('A pagar em aberto', 'R$ '.Money::formatCents($summary['payable_open_cents']))
                 ->description('Vencidas: R$ '.Money::formatCents($summary['overdue_payable_cents']))
-                ->descriptionColor($summary['overdue_payable_cents'] > 0 ? 'danger' : 'success')
+                ->descriptionColor($summary['overdue_payable_cents'] > 0 ? 'danger' : 'gray')
                 ->icon('heroicon-o-arrow-up-tray'),
             Stat::make('Saldo previsto', 'R$ '.Money::formatCents($summary['projected_balance_cents']))
                 ->description($summary['open_count'].' lançamento(s) em aberto')
-                ->descriptionColor($summary['projected_balance_cents'] >= 0 ? 'success' : 'danger')
+                ->descriptionColor('gray')
                 ->icon('heroicon-o-scale'),
             Stat::make('Resultado do mês', 'R$ '.Money::formatCents($summary['net_period_cents']))
                 ->description('Recebido R$ '.Money::formatCents($summary['received_period_cents']).' · Pago R$ '.Money::formatCents($summary['paid_period_cents']))
-                ->descriptionColor($summary['net_period_cents'] >= 0 ? 'success' : 'danger')
+                ->descriptionColor(match (true) {
+                    $summary['net_period_cents'] > 0 => 'success',
+                    $summary['net_period_cents'] < 0 => 'danger',
+                    default => 'gray',
+                })
                 ->icon('heroicon-o-banknotes'),
         ];
     }

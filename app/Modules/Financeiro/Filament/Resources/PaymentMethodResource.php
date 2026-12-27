@@ -2,6 +2,7 @@
 
 namespace App\Modules\Financeiro\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 use App\Modules\Financeiro\Models\PaymentMethod;
@@ -24,6 +25,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class PaymentMethodResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = PaymentMethod::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
@@ -105,7 +108,10 @@ class PaymentMethodResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-credit-card')
+            ->emptyStateHeading('Nenhum meio de pagamento cadastrado')
+            ->emptyStateDescription('Cadastre dinheiro, PIX, cartão e outras formas de recebimento.');
     }
 
     public static function getPages(): array

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Financeiro\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Supplier;
@@ -31,6 +32,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class FinancialEntryResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = FinancialEntry::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrows-right-left';
@@ -184,6 +187,7 @@ class FinancialEntryResource extends Resource
                     ->label('Descrição')
                     ->searchable()
                     ->wrap()
+                    ->grow()
                     ->limit(55),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
@@ -195,15 +199,17 @@ class FinancialEntryResource extends Resource
                     ->formatStateUsing(fn (?string $state, FinancialEntry $record): string => $record->chartAccount
                         ? "{$record->chartAccount->code} — {$state}"
                         : '—')
-                    ->toggleable(),
-                Tables\Columns\TextColumn::make('customer.name')
-                    ->label('Cliente')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('party')
+                    ->label('Cliente / Fornecedor')
+                    ->state(fn (FinancialEntry $record): string => $record->customer?->name ?? $record->supplier?->name ?? '—')
                     ->placeholder('—')
-                    ->toggleable(),
-                Tables\Columns\TextColumn::make('supplier.name')
-                    ->label('Fornecedor')
-                    ->placeholder('—')
-                    ->toggleable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function (Builder $query) use ($search): void {
+                            $query->whereHas('customer', fn (Builder $query): Builder => $query->where('name', 'like', "%{$search}%"))
+                                ->orWhereHas('supplier', fn (Builder $query): Builder => $query->where('name', 'like', "%{$search}%"));
+                        });
+                    }),
                 Tables\Columns\TextColumn::make('due_date')
                     ->label('Vencimento')
                     ->date('d/m/Y')
@@ -300,12 +306,15 @@ class FinancialEntryResource extends Resource
                             ->success()
                             ->send();
                     }),
-                EditAction::make(),
+                EditAction::make()
+                    ->iconButton(),
                 Action::make('cancel')
                     ->label('Cancelar')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
+                    ->iconButton()
+                    ->tooltip('Cancelar lançamento')
                     ->modalHeading('Cancelar lançamento')
                     ->modalDescription('O lançamento será mantido no histórico com status cancelado.')
                     ->visible(fn (FinancialEntry $record): bool => $record->status !== FinancialEntryStatus::Cancelled
@@ -321,7 +330,10 @@ class FinancialEntryResource extends Resource
                             ->warning()
                             ->send();
                     }),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-arrows-right-left')
+            ->emptyStateHeading('Nenhum lançamento financeiro encontrado')
+            ->emptyStateDescription('Ajuste os filtros ou crie um novo lançamento a receber ou a pagar.');
     }
 
     public static function getPages(): array

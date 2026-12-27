@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Filament\Resources\CustomerResource\Pages;
 use App\Modules\Core\Models\Customer;
@@ -24,6 +25,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class CustomerResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = Customer::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
@@ -174,7 +177,10 @@ class CustomerResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-user-group')
+            ->emptyStateHeading('Nenhum cliente cadastrado')
+            ->emptyStateDescription('Cadastre clientes para vincular chamados, ordens de serviço e lançamentos financeiros.');
     }
 
     public static function getPages(): array

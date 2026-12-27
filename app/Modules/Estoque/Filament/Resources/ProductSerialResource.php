@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Estoque\Filament\Resources\ProductSerialResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductSerial;
@@ -29,6 +30,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class ProductSerialResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = ProductSerial::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-qr-code';
@@ -166,7 +169,10 @@ class ProductSerialResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-qr-code')
+            ->emptyStateHeading('Nenhum número de série registrado')
+            ->emptyStateDescription('Os números de série permitem rastrear itens serializados no estoque.');
     }
 
     public static function getEloquentQuery(): Builder

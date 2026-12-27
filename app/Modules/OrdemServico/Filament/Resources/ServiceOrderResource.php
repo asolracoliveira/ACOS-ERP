@@ -2,6 +2,7 @@
 
 namespace App\Modules\OrdemServico\Filament\Resources;
 
+use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Financeiro\Enums\AccountType;
@@ -17,6 +18,7 @@ use App\Modules\OrdemServico\Models\Ticket;
 use App\Modules\OrdemServico\Services\ServiceOrderService;
 use App\Support\Money;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -36,6 +38,8 @@ use Filament\Tables\Table;
 
 class ServiceOrderResource extends Resource
 {
+    use UsesSentenceCaseLabels;
+
     protected static ?string $model = ServiceOrder::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wrench-screwdriver';
@@ -151,11 +155,13 @@ class ServiceOrderResource extends Resource
                 Tables\Columns\TextColumn::make('equipment')
                     ->label('Equipamento')
                     ->placeholder('—')
+                    ->wrap()
+                    ->grow()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('technician.name')
                     ->label('Técnico')
                     ->placeholder('—')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('priority')
                     ->label('Prioridade')
                     ->badge()
@@ -200,86 +206,98 @@ class ServiceOrderResource extends Resource
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->iconButton(),
                 Action::make('print')
                     ->label('Imprimir / PDF')
                     ->icon('heroicon-o-printer')
+                    ->iconButton()
                     ->url(fn (ServiceOrder $record): string => route('service-orders.print', $record))
                     ->openUrlInNewTab()
                     ->visible(fn (ServiceOrder $record): bool => (bool) auth()->user()?->can('view', $record)),
-                self::statusAction('open', 'Abrir OS', 'heroicon-o-lock-open', [ServiceOrderStatus::Draft], ServiceOrderStatus::Open, 'info'),
-                self::statusAction('start', 'Iniciar', 'heroicon-o-play', [ServiceOrderStatus::Open], ServiceOrderStatus::InProgress, 'warning'),
-                self::statusAction('complete', 'Concluir', 'heroicon-o-check-circle', [ServiceOrderStatus::InProgress, ServiceOrderStatus::WaitingCustomer, ServiceOrderStatus::WaitingPart], ServiceOrderStatus::Completed, 'success'),
-                self::statusAction('deliver', 'Entregar', 'heroicon-o-truck', [ServiceOrderStatus::Completed], ServiceOrderStatus::Delivered, 'success'),
-                Action::make('cancel')
-                    ->label('Cancelar')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->visible(fn (ServiceOrder $record): bool => $record->status->canTransitionTo(ServiceOrderStatus::Cancelled)
-                        && (bool) auth()->user()?->can('update', $record))
-                    ->action(function (ServiceOrder $record): void {
-                        abort_unless((bool) auth()->user()?->can('update', $record), 403);
+                ActionGroup::make([
+                    self::statusAction('open', 'Abrir OS', 'heroicon-o-lock-open', [ServiceOrderStatus::Draft], ServiceOrderStatus::Open, 'info'),
+                    self::statusAction('start', 'Iniciar', 'heroicon-o-play', [ServiceOrderStatus::Open], ServiceOrderStatus::InProgress, 'warning'),
+                    self::statusAction('complete', 'Concluir', 'heroicon-o-check-circle', [ServiceOrderStatus::InProgress, ServiceOrderStatus::WaitingCustomer, ServiceOrderStatus::WaitingPart], ServiceOrderStatus::Completed, 'success'),
+                    self::statusAction('deliver', 'Entregar', 'heroicon-o-truck', [ServiceOrderStatus::Completed], ServiceOrderStatus::Delivered, 'success'),
+                    Action::make('cancel')
+                        ->label('Cancelar')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->visible(fn (ServiceOrder $record): bool => $record->status->canTransitionTo(ServiceOrderStatus::Cancelled)
+                            && (bool) auth()->user()?->can('update', $record))
+                        ->action(function (ServiceOrder $record): void {
+                            abort_unless((bool) auth()->user()?->can('update', $record), 403);
 
-                        app(ServiceOrderService::class)->updateStatus($record, ServiceOrderStatus::Cancelled, auth()->user());
+                            app(ServiceOrderService::class)->updateStatus($record, ServiceOrderStatus::Cancelled, auth()->user());
 
-                        Notification::make()
-                            ->title('OS cancelada')
-                            ->warning()
-                            ->send();
-                    }),
-                Action::make('bill')
-                    ->label('Gerar conta a receber')
-                    ->icon('heroicon-o-banknotes')
-                    ->color('success')
-                    ->visible(fn (ServiceOrder $record): bool => (bool) auth()->user()?->can('bill', $record))
-                    ->modalHeading('Gerar conta a receber da OS')
-                    ->modalDescription(fn (ServiceOrder $record): string => 'Total da OS: R$ '.Money::formatCents($record->total_cents))
-                    ->schema([
-                        Forms\Components\Select::make('chart_of_account_id')
-                            ->label('Conta de receita')
-                            ->options(fn (): array => ChartOfAccount::query()
-                                ->where('company_id', Filament::getTenant()?->getKey())
-                                ->where('is_active', true)
-                                ->where('allows_posting', true)
-                                ->where('type', AccountType::Income->value)
-                                ->orderBy('code')
-                                ->get()
-                                ->mapWithKeys(fn (ChartOfAccount $account): array => [
-                                    $account->getKey() => "{$account->code} — {$account->name}",
-                                ])
-                                ->all())
-                            ->searchable()
-                            ->required()
-                            ->native(false),
-                        Forms\Components\DatePicker::make('due_date')
-                            ->label('Vencimento')
-                            ->default(fn (): string => today()->addDays(30)->toDateString())
-                            ->required(),
-                        Forms\Components\TextInput::make('description')
-                            ->label('Descrição')
-                            ->maxLength(255)
-                            ->helperText('Opcional. Se vazio, usa “OS #número — cliente”.'),
-                        Forms\Components\TextInput::make('document_number')
-                            ->label('Número do documento')
-                            ->maxLength(60),
-                        Forms\Components\Textarea::make('notes')
-                            ->label('Observações')
-                            ->rows(2),
-                    ])
-                    ->action(function (ServiceOrder $record, array $data): void {
-                        abort_unless((bool) auth()->user()?->can('bill', $record), 403);
+                            Notification::make()
+                                ->title('OS cancelada')
+                                ->warning()
+                                ->send();
+                        }),
+                    Action::make('bill')
+                        ->label('Gerar conta a receber')
+                        ->icon('heroicon-o-banknotes')
+                        ->color('success')
+                        ->visible(fn (ServiceOrder $record): bool => (bool) auth()->user()?->can('bill', $record))
+                        ->modalHeading('Gerar conta a receber da OS')
+                        ->modalDescription(fn (ServiceOrder $record): string => 'Total da OS: R$ '.Money::formatCents($record->total_cents))
+                        ->schema([
+                            Forms\Components\Select::make('chart_of_account_id')
+                                ->label('Conta de receita')
+                                ->options(fn (): array => ChartOfAccount::query()
+                                    ->where('company_id', Filament::getTenant()?->getKey())
+                                    ->where('is_active', true)
+                                    ->where('allows_posting', true)
+                                    ->where('type', AccountType::Income->value)
+                                    ->orderBy('code')
+                                    ->get()
+                                    ->mapWithKeys(fn (ChartOfAccount $account): array => [
+                                        $account->getKey() => "{$account->code} — {$account->name}",
+                                    ])
+                                    ->all())
+                                ->searchable()
+                                ->required()
+                                ->native(false),
+                            Forms\Components\DatePicker::make('due_date')
+                                ->label('Vencimento')
+                                ->default(fn (): string => today()->addDays(30)->toDateString())
+                                ->required(),
+                            Forms\Components\TextInput::make('description')
+                                ->label('Descrição')
+                                ->maxLength(255)
+                                ->helperText('Opcional. Se vazio, usa “OS #número — cliente”.'),
+                            Forms\Components\TextInput::make('document_number')
+                                ->label('Número do documento')
+                                ->maxLength(60),
+                            Forms\Components\Textarea::make('notes')
+                                ->label('Observações')
+                                ->rows(2),
+                        ])
+                        ->action(function (ServiceOrder $record, array $data): void {
+                            abort_unless((bool) auth()->user()?->can('bill', $record), 403);
 
-                        app(ServiceOrderService::class)->bill($record, $data, auth()->user());
+                            app(ServiceOrderService::class)->bill($record, $data, auth()->user());
 
-                        Notification::make()
-                            ->title('Conta a receber gerada')
-                            ->success()
-                            ->send();
-                    }),
-                DeleteAction::make(),
-                RestoreAction::make(),
-                ForceDeleteAction::make(),
+                            Notification::make()
+                                ->title('Conta a receber gerada')
+                                ->success()
+                                ->send();
+                        }),
+                    DeleteAction::make(),
+                    RestoreAction::make(),
+                    ForceDeleteAction::make(),
+                ])
+                    ->label('Mais ações')
+                    ->icon('heroicon-m-ellipsis-horizontal')
+                    ->iconButton()
+                    ->tooltip('Mais ações')
+                    ->visible(fn (ServiceOrder $record): bool => (bool) auth()->user()?->can('update', $record)
+                        || (bool) auth()->user()?->can('delete', $record)
+                        || (bool) auth()->user()?->can('bill', $record)
+                        || $record->trashed()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -287,7 +305,10 @@ class ServiceOrderResource extends Resource
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->emptyStateIcon('heroicon-o-wrench-screwdriver')
+            ->emptyStateHeading('Nenhuma ordem de serviço registrada')
+            ->emptyStateDescription('Crie uma OS ou converta um chamado para iniciar o atendimento técnico.');
     }
 
     public static function getRelations(): array
