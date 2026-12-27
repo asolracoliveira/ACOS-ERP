@@ -3,10 +3,13 @@
 namespace App\Modules\Vendas\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Filament\Resources\SaleResource\Pages;
 use App\Modules\Vendas\Models\Sale;
 use Filament\Actions\ViewAction;
+use Filament\Facades\Filament;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -178,7 +181,9 @@ class SaleResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('payment_method_id')
                     ->label('Forma de pagamento')
-                    ->relationship('paymentMethod', 'name'),
+                    ->options(fn (): array => Filament::getTenant() instanceof Company
+                        ? PaymentMethod::orderedOptions(Filament::getTenant(), onlyActive: false)
+                        : []),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->recordActions([

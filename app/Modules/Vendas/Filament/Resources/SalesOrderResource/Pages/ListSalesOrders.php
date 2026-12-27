@@ -137,12 +137,7 @@ class ListSalesOrders extends ListRecords
             ->values()
             ->all();
 
-        $paymentOptions = ['' => 'Todas'] + PaymentMethod::query()
-            ->where('company_id', $company->getKey())
-            ->orderBy('position')
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+        $paymentOptions = ['' => 'Todas'] + PaymentMethod::orderedOptions($company, onlyActive: false);
 
         $filters = [
             [

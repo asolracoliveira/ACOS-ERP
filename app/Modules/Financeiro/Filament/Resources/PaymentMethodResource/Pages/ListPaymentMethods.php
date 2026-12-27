@@ -50,73 +50,6 @@ class ListPaymentMethods extends ListRecords
         $this->deselectAllTableRecords();
     }
 
-    public function toggleCadastroColumn(string $name): void
-    {
-        foreach ($this->tableColumns as $index => $column) {
-            if (
-                ($column['type'] ?? null) === 'column'
-                && ($column['name'] ?? null) === $name
-                && ($column['isToggleable'] ?? false)
-            ) {
-                $this->tableColumns[$index]['isToggled'] = ! ($column['isToggled'] ?? false);
-
-                break;
-            }
-        }
-
-        $this->applyTableColumnManager();
-    }
-
-    /**
-     * @param  array<int, string>  $ids
-     */
-    public function reorderCadastroColumns(array $ids): void
-    {
-        $names = [];
-
-        foreach ($ids as $id) {
-            if (! is_string($id) || trim($id) === '') {
-                continue;
-            }
-
-            $names[] = str_contains($id, '::') ? explode('::', $id, 2)[1] : $id;
-        }
-
-        $this->applyPaymentColumnOrder($names);
-    }
-
-    public function moveCadastroColumn(string $name, string $direction): void
-    {
-        $columns = $this->tableColumns;
-
-        $index = collect($columns)->search(
-            fn (array $column): bool => ($column['type'] ?? null) === 'column'
-                && ($column['name'] ?? null) === $name,
-        );
-
-        if ($index === false) {
-            return;
-        }
-
-        $target = $direction === 'up' ? $index - 1 : $index + 1;
-
-        if ($target < 0 || $target >= count($columns)) {
-            return;
-        }
-
-        [$columns[$index], $columns[$target]] = [$columns[$target], $columns[$index]];
-
-        $this->applyPaymentColumnOrder(array_map(
-            fn (array $column): string => (string) ($column['name'] ?? ''),
-            $columns,
-        ));
-    }
-
-    public function resetCadastroColumns(): void
-    {
-        $this->resetTableColumnManager();
-    }
-
     public function getHeader(): ?View
     {
         $company = Filament::getTenant();
@@ -133,19 +66,6 @@ class ListPaymentMethods extends ListRecords
         if ($term !== '') {
             $this->applyPaymentSearch($summaryQuery, $term);
         }
-
-        $columnConfig = collect($this->tableColumns)
-            ->filter(fn (array $column): bool => ($column['type'] ?? null) === 'column'
-                && filled($column['label'] ?? null)
-                && ! ($column['isHidden'] ?? false))
-            ->map(fn (array $column): array => [
-                'name' => (string) $column['name'],
-                'label' => (string) $column['label'],
-                'isToggled' => (bool) ($column['isToggled'] ?? false),
-                'isToggleable' => (bool) ($column['isToggleable'] ?? false),
-            ])
-            ->values()
-            ->all();
 
         $filters = [
             [
@@ -195,7 +115,7 @@ class ListPaymentMethods extends ListRecords
             'tableSearch' => (string) $this->tableSearch,
             'filters' => $filters,
             'activeFilterCount' => $activeFilterCount,
-            'columnConfig' => $columnConfig,
+            'showColumnManager' => false,
             'reorderable' => PaymentMethodResource::canReorderPaymentMethods(),
             'isReordering' => $this->isTableReordering(),
         ]);
@@ -258,40 +178,5 @@ class ListPaymentMethods extends ListRecords
                 $query->orWhereIn('type', $matchingTypes);
             }
         });
-    }
-
-    /**
-     * @param  list<string>  $names
-     */
-    protected function applyPaymentColumnOrder(array $names): void
-    {
-        $columnsByKey = [];
-
-        foreach ($this->tableColumns as $column) {
-            $type = (string) ($column['type'] ?? 'column');
-            $name = (string) ($column['name'] ?? '');
-
-            if ($name !== '') {
-                $columnsByKey[$type.'::'.$name] = $column;
-            }
-        }
-
-        $ordered = [];
-
-        foreach ($names as $name) {
-            $key = 'column::'.$name;
-
-            if (isset($columnsByKey[$key])) {
-                $ordered[] = $columnsByKey[$key];
-                unset($columnsByKey[$key]);
-            }
-        }
-
-        foreach ($columnsByKey as $column) {
-            $ordered[] = $column;
-        }
-
-        $this->tableColumns = array_values($ordered);
-        $this->applyTableColumnManager($this->tableColumns, wasReordered: true);
     }
 }

@@ -78,8 +78,9 @@ class FinanceiroTest extends TestCase
             ->assertSeeText('Meios de pagamento')
             ->assertSeeText('Novo meio de pagamento')
             ->assertSeeText('Filtrar')
-            ->assertSeeText('Alternar colunas')
-            ->assertSeeText('Restaurar padrão')
+            ->assertSeeText('Reordenar')
+            ->assertDontSeeText('Alternar colunas')
+            ->assertDontSeeText('Restaurar padrão')
             ->assertSeeText('Crediário')
             ->assertSee('acos-list-breadcrumbs', false)
             ->assertSee('data-summary="total"', false);
@@ -117,11 +118,7 @@ class FinanceiroTest extends TestCase
         $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $filteredHtml);
 
         $component->call('resetCadastroFilters')
-            ->assertSet('typeFilter', '')
-            ->call('toggleCadastroColumn', 'type')
-            ->call('reorderCadastroColumns', ['column::type', 'column::name'])
-            ->call('moveCadastroColumn', 'type', 'down')
-            ->call('resetCadastroColumns');
+            ->assertSet('typeFilter', '');
 
         $component
             ->assertTableBulkActionVisible('activate')
@@ -168,6 +165,29 @@ class FinanceiroTest extends TestCase
         $reader = User::factory()->withCompany($company, CompanyRole::Leitura)->create();
         $this->actingAs($reader);
         $this->assertFalse(PaymentMethodResource::canReorderPaymentMethods());
+    }
+
+    public function test_payment_method_options_respect_configured_position_order(): void
+    {
+        $company = Company::factory()->create();
+        $cash = $company->paymentMethods()->create(['name' => 'Dinheiro', 'type' => PaymentMethodType::Cash->value]);
+        $pix = $company->paymentMethods()->create(['name' => 'PIX', 'type' => PaymentMethodType::Pix->value]);
+        $boleto = $company->paymentMethods()->create(['name' => 'Boleto', 'type' => PaymentMethodType::Boleto->value]);
+        $inactive = $company->paymentMethods()->create(['name' => 'Inativo', 'type' => PaymentMethodType::Other->value, 'is_active' => false]);
+
+        $pix->update(['position' => 1]);
+        $boleto->update(['position' => 2]);
+        $cash->update(['position' => 3]);
+        $inactive->update(['position' => 0]);
+
+        $this->assertSame(
+            [$pix->id, $boleto->id, $cash->id],
+            array_keys(PaymentMethod::orderedOptions($company)),
+        );
+        $this->assertSame(
+            [$inactive->id, $pix->id, $boleto->id, $cash->id],
+            array_keys(PaymentMethod::orderedOptions($company, onlyActive: false)),
+        );
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

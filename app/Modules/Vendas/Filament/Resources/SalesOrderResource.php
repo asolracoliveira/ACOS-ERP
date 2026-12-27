@@ -4,6 +4,7 @@ namespace App\Modules\Vendas\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
+use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Financeiro\Models\PaymentMethod;
@@ -92,13 +93,9 @@ class SalesOrderResource extends Resource
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Select::make('payment_method_id')
                             ->label('Forma de pagamento')
-                            ->options(fn (): array => PaymentMethod::query()
-                                ->where('company_id', Filament::getTenant()?->getKey())
-                                ->where('is_active', true)
-                                ->orderBy('position')
-                                ->orderBy('name')
-                                ->pluck('name', 'id')
-                                ->all())
+                            ->options(fn (): array => Filament::getTenant() instanceof Company
+                                ? PaymentMethod::orderedOptions(Filament::getTenant())
+                                : [])
                             ->searchable()
                             ->nullable()
                             ->native(false)

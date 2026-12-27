@@ -87,7 +87,6 @@ class PaymentMethodResource extends Resource
         return $table
             ->searchable(false)
             ->columnManager(false)
-            ->reorderableColumns()
             ->defaultSort('position')
             ->reorderable(
                 'position',

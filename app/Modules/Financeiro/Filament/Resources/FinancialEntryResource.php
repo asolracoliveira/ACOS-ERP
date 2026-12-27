@@ -4,6 +4,7 @@ namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
+use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Supplier;
 use App\Modules\Financeiro\Enums\AccountType;
@@ -267,12 +268,9 @@ class FinancialEntryResource extends Resource
                             ->required(),
                         Forms\Components\Select::make('payment_method_id')
                             ->label('Meio de pagamento')
-                            ->options(fn (): array => PaymentMethod::query()
-                                ->where('company_id', Filament::getTenant()?->getKey())
-                                ->where('is_active', true)
-                                ->orderBy('name')
-                                ->pluck('name', 'id')
-                                ->all())
+                            ->options(fn (): array => Filament::getTenant() instanceof Company
+                                ? PaymentMethod::orderedOptions(Filament::getTenant())
+                                : [])
                             ->searchable()
                             ->required()
                             ->native(false),
