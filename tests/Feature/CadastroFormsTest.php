@@ -1,0 +1,245 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Core\Enums\CompanyRole;
+use App\Modules\Core\Enums\Gender;
+use App\Modules\Core\Enums\PersonType;
+use App\Modules\Core\Enums\SupplyType;
+use App\Modules\Core\Enums\TaxpayerStatus;
+use App\Modules\Core\Models\Company;
+use App\Modules\Core\Services\LocationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class CadastroFormsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_cadastros_generate_sequential_codes_per_company_and_prefix(): void
+    {
+        $companyA = Company::factory()->create();
+        $companyB = Company::factory()->create();
+
+        $customer1 = $companyA->customers()->create(['name' => 'Cliente 1']);
+        $customer2 = $companyA->customers()->create(['name' => 'Cliente 2']);
+        $manual = $companyA->customers()->create(['name' => 'Cliente manual', 'code' => 'ESPECIAL-9']);
+        $customerB = $companyB->customers()->create(['name' => 'Cliente B']);
+
+        $this->assertSame('CLI-0001', $customer1->fresh()->code);
+        $this->assertSame('CLI-0002', $customer2->fresh()->code);
+        $this->assertSame('ESPECIAL-9', $manual->fresh()->code);
+        $this->assertSame('CLI-0001', $customerB->fresh()->code);
+
+        $this->assertSame('FOR-0001', $companyA->suppliers()->create(['name' => 'Fornecedor'])->fresh()->code);
+        $this->assertSame('VEN-0001', $companyA->sellers()->create(['name' => 'Vendedor'])->fresh()->code);
+        $this->assertSame('TRA-0001', $companyA->carriers()->create(['name' => 'Transportadora'])->fresh()->code);
+        $this->assertSame('FUN-0001', $companyA->employees()->create(['name' => 'Funcionário'])->fresh()->code);
+    }
+
+    public function test_new_party_and_employee_fields_are_persisted_with_casts(): void
+    {
+        $company = Company::factory()->create();
+
+        $customer = $company->customers()->create([
+            'person_type' => PersonType::LegalEntity->value,
+            'name' => 'Cliente PJ Ltda',
+            'trade_name' => 'Cliente PJ',
+            'document' => '12.345.678/0001-99',
+            'rg' => '1234567',
+            'birth_date' => '1990-05-10',
+            'gender' => Gender::Female->value,
+            'opened_at' => '2020-01-15',
+            'state_registration' => '123456789',
+            'municipal_registration' => '987654',
+            'taxpayer' => TaxpayerStatus::Yes->value,
+            'phone' => '1133334444',
+            'mobile' => '11999990000',
+            'whatsapp' => '11999990000',
+            'address_postal_code' => '01001000',
+            'address_street' => 'Praça da Sé',
+            'address_number' => '100',
+            'address_complement' => 'Centro',
+            'address_district' => 'Sé',
+            'address_city' => 'São Paulo',
+            'address_state' => 'SP',
+            'is_active' => true,
+        ]);
+
+        $freshCustomer = $customer->fresh();
+
+        $this->assertSame(PersonType::LegalEntity, $freshCustomer->person_type);
+        $this->assertSame(TaxpayerStatus::Yes, $freshCustomer->taxpayer);
+        $this->assertSame(Gender::Female, $freshCustomer->gender);
+        $this->assertSame('1990-05-10', $freshCustomer->birth_date->toDateString());
+        $this->assertSame('2020-01-15', $freshCustomer->opened_at->toDateString());
+        $this->assertSame('12345678000199', $freshCustomer->document);
+        $this->assertSame('11999990000', $freshCustomer->mobile);
+        $this->assertSame('SP', $freshCustomer->address_state);
+
+        $supplier = $company->suppliers()->create([
+            'name' => 'Fornecedor',
+            'supply_type' => SupplyType::Service->value,
+            'taxpayer' => TaxpayerStatus::Exempt->value,
+        ]);
+
+        $this->assertSame(SupplyType::Service, $supplier->fresh()->supply_type);
+        $this->assertSame(TaxpayerStatus::Exempt, $supplier->fresh()->taxpayer);
+
+        $seller = $company->sellers()->create([
+            'name' => 'Vendedor',
+            'commission_percent' => 12.5,
+            'coupon' => 'VENDEDOR10',
+        ]);
+
+        $this->assertSame('12.50', $seller->fresh()->commission_percent);
+        $this->assertSame('VENDEDOR10', $seller->fresh()->coupon);
+
+        $carrier = $company->carriers()->create([
+            'name' => 'Transportadora',
+            'gender' => Gender::Other->value,
+        ]);
+
+        $this->assertSame(Gender::Other, $carrier->fresh()->gender);
+
+        $employee = $company->employees()->create([
+            'name' => 'Funcionária',
+            'rg' => '7654321',
+            'birth_date' => '1988-03-20',
+            'gender' => Gender::Female->value,
+            'position' => 'Técnica',
+            'hired_at' => '2024-02-01',
+            'salary_cents' => 350000,
+            'mobile' => '11988887777',
+            'whatsapp' => '11988887777',
+        ]);
+
+        $freshEmployee = $employee->fresh();
+
+        $this->assertSame('7654321', $freshEmployee->rg);
+        $this->assertSame('1988-03-20', $freshEmployee->birth_date->toDateString());
+        $this->assertSame(Gender::Female, $freshEmployee->gender);
+        $this->assertSame(350000, $freshEmployee->salary_cents);
+        $this->assertSame('11988887777', $freshEmployee->mobile);
+    }
+
+    public function test_location_service_looks_up_cep_and_searches_cities_with_cache(): void
+    {
+        Cache::flush();
+
+        Http::fake([
+            'https://viacep.com.br/ws/01001000/json/' => Http::response([
+                'logradouro' => 'Praça da Sé',
+                'bairro' => 'Sé',
+                'localidade' => 'São Paulo',
+                'uf' => 'SP',
+            ]),
+            'https://servicodados.ibge.gov.br/api/v1/localidades/estados/SP/municipios' => Http::response([
+                ['nome' => 'São Paulo'],
+                ['nome' => 'Campinas'],
+                ['nome' => 'Santos'],
+            ]),
+        ]);
+
+        $service = app(LocationService::class);
+        $address = $service->lookupCep('01001-000');
+
+        $this->assertSame('Praça da Sé', $address['street']);
+        $this->assertSame('Sé', $address['district']);
+        $this->assertSame('São Paulo', $address['city']);
+        $this->assertSame('SP', $address['state']);
+        $this->assertNull($service->lookupCep('123'));
+
+        $this->assertSame(['Campinas' => 'Campinas'], $service->searchCities('SP', 'camp'));
+        $this->assertSame(['São Paulo' => 'São Paulo'], $service->searchCities('SP', 'sao'));
+        $this->assertCount(3, $service->searchCities('SP'));
+        $this->assertSame([], $service->searchCities('XX'));
+        $this->assertArrayHasKey('SP', LocationService::states());
+        $this->assertSame('SP - São Paulo', LocationService::states()['SP']);
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_acosped_style_cadastro_forms_render_for_all_resources(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $customer = $company->customers()->create(['name' => 'Cliente', 'person_type' => PersonType::LegalEntity->value, 'taxpayer' => TaxpayerStatus::Yes->value]);
+        $supplier = $company->suppliers()->create(['name' => 'Fornecedor']);
+        $seller = $company->sellers()->create(['name' => 'Vendedor']);
+        $carrier = $company->carriers()->create(['name' => 'Transportadora']);
+        $employee = $company->employees()->create(['name' => 'Funcionário']);
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/customers/create")
+            ->assertOk()
+            ->assertSeeText('Identificação do cliente')
+            ->assertSeeText('Código')
+            ->assertSeeText('Tipo de cliente')
+            ->assertSeeText('CPF/CNPJ')
+            ->assertSeeText('Nome')
+            ->assertSeeText('Data de nascimento')
+            ->assertSeeText('Gênero')
+            ->assertSeeText('Telefone fixo')
+            ->assertSeeText('Celular/WhatsApp')
+            ->assertSeeText('CEP')
+            ->assertSeeText('UF')
+            ->assertSeeText('Município')
+            ->assertSeeText('Observações');
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/suppliers/create")
+            ->assertOk()
+            ->assertSeeText('Identificação do fornecedor')
+            ->assertSeeText('Tipo de fornecimento');
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/sellers/create")
+            ->assertOk()
+            ->assertSeeText('Identificação do vendedor')
+            ->assertSeeText('Comissão')
+            ->assertSeeText('Cupom');
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/carriers/create")
+            ->assertOk()
+            ->assertSeeText('Identificação da transportadora');
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/employees/create")
+            ->assertOk()
+            ->assertSeeText('Identificação do funcionário')
+            ->assertSeeText('Admissão')
+            ->assertSeeText('Salário')
+            ->assertSeeText('Demissão');
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/customers/{$customer->id}/edit")
+            ->assertOk()
+            ->assertSeeText('Identificação do cliente')
+            ->assertSeeText('Razão social')
+            ->assertSeeText('Nome fantasia')
+            ->assertSeeText('Contribuinte')
+            ->assertSeeText('Data de abertura')
+            ->assertSeeText('Inscrição estadual')
+            ->assertSeeText('Inscrição municipal');
+
+        foreach ([
+            ["/admin/{$company->id}/customers/{$customer->id}/edit", 'Identificação do cliente'],
+            ["/admin/{$company->id}/suppliers/{$supplier->id}/edit", 'Identificação do fornecedor'],
+            ["/admin/{$company->id}/sellers/{$seller->id}/edit", 'Identificação do vendedor'],
+            ["/admin/{$company->id}/carriers/{$carrier->id}/edit", 'Identificação da transportadora'],
+            ["/admin/{$company->id}/employees/{$employee->id}/edit", 'Identificação do funcionário'],
+        ] as [$url, $heading]) {
+            $this->actingAs($admin)
+                ->get($url)
+                ->assertOk()
+                ->assertSeeText($heading)
+                ->assertSeeText('Código');
+        }
+    }
+}
