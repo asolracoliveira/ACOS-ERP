@@ -5,7 +5,6 @@ namespace App\Modules\Financeiro\Models;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Company;
-use App\Modules\Financeiro\Enums\PaymentMethodType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -31,13 +30,30 @@ class PaymentMethod extends Model
      * @var list<array{name: string, type: string, position: int}>
      */
     public const SYSTEM_DEFAULTS = [
-        ['name' => 'Dinheiro', 'type' => PaymentMethodType::Cash->value, 'position' => 1],
-        ['name' => 'Cartão de Crédito', 'type' => PaymentMethodType::CreditCard->value, 'position' => 2],
-        ['name' => 'Cartão de Débito', 'type' => PaymentMethodType::DebitCard->value, 'position' => 3],
-        ['name' => 'PIX', 'type' => PaymentMethodType::Pix->value, 'position' => 4],
-        ['name' => 'Crediário', 'type' => PaymentMethodType::Other->value, 'position' => 5],
-        ['name' => 'Boleto', 'type' => PaymentMethodType::Boleto->value, 'position' => 6],
-        ['name' => 'Transferência Bancária', 'type' => PaymentMethodType::BankTransfer->value, 'position' => 7],
+        ['name' => 'Dinheiro', 'type' => 'Dinheiro', 'position' => 1],
+        ['name' => 'Cartão de Crédito', 'type' => 'Cartão de Crédito', 'position' => 2],
+        ['name' => 'Cartão de Débito', 'type' => 'Cartão de Débito', 'position' => 3],
+        ['name' => 'PIX', 'type' => 'PIX', 'position' => 4],
+        ['name' => 'Crediário', 'type' => 'Crediário', 'position' => 5],
+        ['name' => 'Boleto', 'type' => 'Boleto', 'position' => 6],
+        ['name' => 'Transferência Bancária', 'type' => 'Transferência Bancária', 'position' => 7],
+    ];
+
+    /**
+     * Tipos padrão sugeridos para os meios de pagamento.
+     *
+     * @var list<string>
+     */
+    public const DEFAULT_TYPES = [
+        'Dinheiro',
+        'PIX',
+        'Cartão de Crédito',
+        'Cartão de Débito',
+        'Transferência Bancária',
+        'Boleto',
+        'Crediário',
+        'Vale Refeição',
+        'Vale Alimentação',
     ];
 
     protected static function booted(): void
@@ -96,6 +112,34 @@ class PaymentMethod extends Model
     }
 
     /**
+     * Tipos sugeridos/filtrados: padrões + tipos já cadastrados pela empresa.
+     *
+     * @return array<string, string>
+     */
+    public static function typeOptions(Company $company): array
+    {
+        $existing = DB::table('payment_methods')
+            ->where('company_id', $company->getKey())
+            ->whereNotNull('type')
+            ->where('type', '!=', '')
+            ->distinct()
+            ->pluck('type')
+            ->all();
+
+        $custom = collect($existing)
+            ->reject(fn (string $type): bool => in_array($type, self::DEFAULT_TYPES, true))
+            ->sort()
+            ->values();
+
+        $types = collect(self::DEFAULT_TYPES)
+            ->merge($custom)
+            ->unique()
+            ->values();
+
+        return $types->mapWithKeys(fn (string $type): array => [$type => $type])->all();
+    }
+
+    /**
      * Opções de meios de pagamento ordenadas pela posição configurada na lista.
      *
      * @return array<string, string>
@@ -123,7 +167,6 @@ class PaymentMethod extends Model
     protected function casts(): array
     {
         return [
-            'type' => PaymentMethodType::class,
             'is_active' => 'boolean',
             'is_system' => 'boolean',
             'position' => 'integer',

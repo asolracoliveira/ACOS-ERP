@@ -6,7 +6,6 @@ use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Filament\Support\CadastroBulkActions;
 use App\Modules\Core\Models\Company;
-use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use Filament\Actions\Action;
@@ -64,12 +63,15 @@ class PaymentMethodResource extends Resource
                                 },
                             )
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
-                        Forms\Components\Select::make('type')
+                        Forms\Components\TextInput::make('type')
                             ->label('Tipo')
-                            ->options(PaymentMethodType::options())
-                            ->default(PaymentMethodType::Pix->value)
+                            ->placeholder('Selecione ou digite um tipo')
+                            ->datalist(fn (): array => Filament::getTenant() instanceof Company
+                                ? array_values(PaymentMethod::typeOptions(Filament::getTenant()))
+                                : [])
                             ->required()
-                            ->native(false)
+                            ->maxLength(50)
+                            ->dehydrateStateUsing(fn (?string $state): string => trim((string) $state))
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
@@ -101,7 +103,7 @@ class PaymentMethodResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
-                    ->formatStateUsing(fn (?PaymentMethodType $state): string => $state?->label() ?? '—')
+                    ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativo')

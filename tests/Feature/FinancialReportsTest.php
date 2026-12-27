@@ -9,7 +9,6 @@ use App\Modules\Financeiro\Enums\AccountType;
 use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
-use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Services\FinancialEntryService;
 use App\Modules\Financeiro\Services\FinancialReportService;
@@ -35,7 +34,7 @@ class FinancialReportsTest extends TestCase
         $expense = $this->chart($company, AccountType::Expense);
         $method = $company->paymentMethods()->create([
             'name' => 'PIX Loja',
-            'type' => PaymentMethodType::Pix->value,
+            'type' => 'PIX',
         ]);
         $account = $company->financialAccounts()->create([
             'name' => 'Caixa',

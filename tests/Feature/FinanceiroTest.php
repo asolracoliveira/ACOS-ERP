@@ -10,7 +10,6 @@ use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
-use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\ListPaymentMethods;
 use App\Modules\Financeiro\Models\ChartOfAccount;
@@ -38,14 +37,14 @@ class FinanceiroTest extends TestCase
         $company = Company::factory()->create();
         $old = $company->paymentMethods()->create([
             'name' => 'Vale Sodexo',
-            'type' => PaymentMethodType::MealVoucher->value,
+            'type' => 'Vale Refeição',
             'is_active' => true,
         ]);
         $old->delete();
 
         $new = $company->paymentMethods()->create([
             'name' => 'Vale Sodexo',
-            'type' => PaymentMethodType::MealVoucher->value,
+            'type' => 'Vale Refeição',
             'is_active' => true,
         ]);
 
@@ -54,22 +53,12 @@ class FinanceiroTest extends TestCase
         $this->assertSame(1, PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Vale Sodexo')->count());
     }
 
-    public function test_payment_method_type_labels_capitalize_credit_and_debit(): void
-    {
-        $this->assertSame('Cartão de Crédito', PaymentMethodType::CreditCard->label());
-        $this->assertSame('Cartão de Débito', PaymentMethodType::DebitCard->label());
-        $this->assertSame('Transferência Bancária', PaymentMethodType::BankTransfer->label());
-        $this->assertSame('Crediário', PaymentMethodType::Other->label());
-        $this->assertSame('Vale Refeição', PaymentMethodType::MealVoucher->label());
-        $this->assertSame('Vale Alimentação', PaymentMethodType::FoodVoucher->label());
-    }
-
     public function test_payment_method_list_and_create_follow_standard_layout(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
-        $sodexo = $company->paymentMethods()->create(['name' => 'Sodexo', 'type' => PaymentMethodType::MealVoucher->value, 'is_active' => true]);
-        $alelo = $company->paymentMethods()->create(['name' => 'Alelo', 'type' => PaymentMethodType::FoodVoucher->value, 'is_active' => false]);
+        $sodexo = $company->paymentMethods()->create(['name' => 'Sodexo', 'type' => 'Vale Refeição', 'is_active' => true]);
+        $alelo = $company->paymentMethods()->create(['name' => 'Alelo', 'type' => 'Vale Alimentação', 'is_active' => false]);
 
         $response = $this->actingAs($admin)->get("/admin/{$company->id}/payment-methods");
         $html = $response->getContent();
@@ -114,7 +103,7 @@ class FinanceiroTest extends TestCase
         $component = Livewire::test(ListPaymentMethods::class)
             ->assertSeeText('PIX')
             ->assertSeeText('Sodexo')
-            ->set('typeFilter', PaymentMethodType::Pix->value)
+            ->set('typeFilter', 'PIX')
             ->assertSeeText('PIX')
             ->assertDontSeeText('Sodexo');
         $filteredHtml = $component->html();
@@ -138,7 +127,7 @@ class FinanceiroTest extends TestCase
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
-        $custom = $company->paymentMethods()->create(['name' => 'Vale Sodexo', 'type' => PaymentMethodType::MealVoucher->value]);
+        $custom = $company->paymentMethods()->create(['name' => 'Vale Sodexo', 'type' => 'Vale Refeição']);
 
         $this->assertSame(8, $custom->position);
 
@@ -166,7 +155,7 @@ class FinanceiroTest extends TestCase
             PaymentMethod::query()->where('company_id', $company->id)->orderBy('position')->pluck('position')->all(),
         );
 
-        $secondCustom = $company->paymentMethods()->create(['name' => 'Vale VR', 'type' => PaymentMethodType::MealVoucher->value]);
+        $secondCustom = $company->paymentMethods()->create(['name' => 'Vale VR', 'type' => 'Vale Refeição']);
         $this->assertSame(9, $secondCustom->fresh()->position);
 
         $reader = User::factory()->withCompany($company, CompanyRole::Leitura)->create();
@@ -181,17 +170,17 @@ class FinanceiroTest extends TestCase
 
         $sodexo = $company->paymentMethods()->create([
             'name' => 'Sodexo',
-            'type' => PaymentMethodType::MealVoucher->value,
+            'type' => 'Vale Refeição',
             'position' => 2,
         ]);
         $vr = $company->paymentMethods()->create([
             'name' => 'VR',
-            'type' => PaymentMethodType::MealVoucher->value,
+            'type' => 'Vale Refeição',
             'position' => 3,
         ]);
         $inactive = $company->paymentMethods()->create([
             'name' => 'Vale Inativo',
-            'type' => PaymentMethodType::FoodVoucher->value,
+            'type' => 'Vale Alimentação',
             'is_active' => false,
             'position' => 1,
         ]);
@@ -226,11 +215,11 @@ class FinanceiroTest extends TestCase
         $this->assertFalse($pix->fresh()->is_active);
         $pix->update([
             'name' => 'PIX Loja',
-            'type' => PaymentMethodType::Cash->value,
+            'type' => 'Dinheiro',
             'is_active' => true,
         ]);
         $this->assertSame('PIX Loja', $pix->fresh()->name);
-        $this->assertSame(PaymentMethodType::Cash, $pix->fresh()->type);
+        $this->assertSame('Dinheiro', $pix->fresh()->type);
 
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
         $this->assertTrue($admin->can('update', $pix->fresh()));
@@ -244,15 +233,15 @@ class FinanceiroTest extends TestCase
         $this->assertDatabaseMissing('payment_methods', ['id' => $pix->id]);
 
         $customs = [
-            ['Sodexo', PaymentMethodType::MealVoucher],
-            ['VR', PaymentMethodType::MealVoucher],
-            ['Alelo', PaymentMethodType::FoodVoucher],
-            ['Pluxee', PaymentMethodType::FoodVoucher],
-            ['PIX Máquina', PaymentMethodType::Pix],
+            ['Sodexo', 'Vale Refeição'],
+            ['VR', 'Vale Refeição'],
+            ['Alelo', 'Vale Alimentação'],
+            ['Pluxee', 'Vale Alimentação'],
+            ['PIX Máquina', 'PIX'],
         ];
 
         foreach ($customs as [$name, $type]) {
-            $method = $company->paymentMethods()->create(['name' => $name, 'type' => $type->value])->refresh();
+            $method = $company->paymentMethods()->create(['name' => $name, 'type' => $type])->refresh();
             $this->assertFalse($method->is_system);
         }
 
@@ -267,6 +256,46 @@ class FinanceiroTest extends TestCase
         // Nova empresa continua recebendo os 7 padrões pré-cadastrados
         $otherCompany = Company::factory()->create();
         $this->assertSame(7, PaymentMethod::query()->where('company_id', $otherCompany->id)->count());
+    }
+
+    public function test_payment_method_accepts_free_custom_types_and_filters_by_them(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $machine = $company->paymentMethods()->create([
+            'name' => 'PIX Maquininha',
+            'type' => 'PIX Máquina',
+            'is_active' => true,
+        ]);
+        $company->paymentMethods()->create([
+            'name' => 'Cashback',
+            'type' => 'Carteira Digital',
+            'is_active' => true,
+        ]);
+
+        $this->assertSame('PIX Máquina', $machine->fresh()->type);
+        $types = PaymentMethod::typeOptions($company);
+        $this->assertArrayHasKey('PIX Máquina', $types);
+        $this->assertArrayHasKey('Carteira Digital', $types);
+        $this->assertArrayHasKey('Dinheiro', $types);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $component = Livewire::test(ListPaymentMethods::class)
+            ->set('typeFilter', 'PIX Máquina')
+            ->assertSeeText('PIX Maquininha')
+            ->assertDontSeeText('Cashback');
+
+        $html = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*1\s*</', $html);
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/payment-methods")
+            ->assertOk()
+            ->assertSeeText('PIX Maquininha')
+            ->assertSeeText('PIX Máquina');
     }
 
     public function test_money_helper_converts_and_formats_cents(): void
@@ -480,7 +509,7 @@ class FinanceiroTest extends TestCase
         $chart = $this->chartOfAccount($company, AccountType::Expense);
         $method = $company->paymentMethods()->create([
             'name' => 'PIX Loja',
-            'type' => PaymentMethodType::Pix->value,
+            'type' => 'PIX',
         ]);
         $account = $company->financialAccounts()->create([
             'name' => 'Caixa',
@@ -570,7 +599,7 @@ class FinanceiroTest extends TestCase
 
         $foreignMethod = $otherCompany->paymentMethods()->create([
             'name' => 'PIX Loja',
-            'type' => PaymentMethodType::Pix->value,
+            'type' => 'PIX',
         ]);
         $localAccount = $company->financialAccounts()->create([
             'name' => 'Caixa',
@@ -612,7 +641,7 @@ class FinanceiroTest extends TestCase
                 'amount_cents' => 100,
                 'payment_method_id' => $company->paymentMethods()->create([
                     'name' => 'Dinheiro Loja',
-                    'type' => PaymentMethodType::Cash->value,
+                    'type' => 'Dinheiro',
                 ])->id,
                 'financial_account_id' => $company->financialAccounts()->create([
                     'name' => 'Caixa',

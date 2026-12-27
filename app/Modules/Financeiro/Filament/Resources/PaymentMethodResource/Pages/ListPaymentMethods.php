@@ -3,7 +3,6 @@
 namespace App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 
 use App\Modules\Core\Models\Company;
-use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use Filament\Facades\Filament;
@@ -11,7 +10,6 @@ use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Str;
 
 class ListPaymentMethods extends ListRecords
 {
@@ -72,7 +70,7 @@ class ListPaymentMethods extends ListRecords
                 'id' => 'acos-filter-type',
                 'label' => 'Tipo',
                 'prop' => 'typeFilter',
-                'options' => ['' => 'Todos'] + PaymentMethodType::options(),
+                'options' => ['' => 'Todos'] + PaymentMethod::typeOptions($company),
             ],
             [
                 'id' => 'acos-filter-status',
@@ -165,18 +163,9 @@ class ListPaymentMethods extends ListRecords
 
     protected function applyPaymentSearch(Builder $query, string $term): void
     {
-        $matchingTypes = collect(PaymentMethodType::options())
-            ->filter(fn (string $label): bool => Str::contains(Str::lower($label), Str::lower($term)))
-            ->keys()
-            ->all();
-
-        $query->where(function (Builder $query) use ($term, $matchingTypes): void {
+        $query->where(function (Builder $query) use ($term): void {
             $query->where('name', 'like', "%{$term}%")
                 ->orWhere('type', 'like', "%{$term}%");
-
-            if ($matchingTypes !== []) {
-                $query->orWhereIn('type', $matchingTypes);
-            }
         });
     }
 }
