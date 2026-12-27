@@ -34,7 +34,7 @@ class FinancialReportsTest extends TestCase
         $income = $this->chart($company, AccountType::Income);
         $expense = $this->chart($company, AccountType::Expense);
         $method = $company->paymentMethods()->create([
-            'name' => 'PIX',
+            'name' => 'PIX Loja',
             'type' => PaymentMethodType::Pix->value,
         ]);
         $account = $company->financialAccounts()->create([

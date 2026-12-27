@@ -11,6 +11,8 @@ enum PaymentMethodType: string
     case BankTransfer = 'bank_transfer';
     case Boleto = 'boleto';
     case Other = 'other';
+    case MealVoucher = 'meal_voucher';
+    case FoodVoucher = 'food_voucher';
 
     public function label(): string
     {
@@ -22,6 +24,8 @@ enum PaymentMethodType: string
             self::BankTransfer => 'Transferência Bancária',
             self::Boleto => 'Boleto',
             self::Other => 'Crediário',
+            self::MealVoucher => 'Vale Refeição',
+            self::FoodVoucher => 'Vale Alimentação',
         };
     }
 

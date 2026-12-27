@@ -131,7 +131,7 @@ class VendasTest extends TestCase
         $companyB = Company::factory()->create();
         $customerA = $companyA->customers()->create(['name' => 'Cliente A']);
         $customerB = $companyB->customers()->create(['name' => 'Cliente B']);
-        $paymentMethodA = $companyA->paymentMethods()->create(['name' => 'PIX', 'type' => 'pix']);
+        $paymentMethodA = $companyA->paymentMethods()->create(['name' => 'PIX Loja', 'type' => 'pix']);
         $serviceLayer = app(SaleService::class);
 
         $order = $serviceLayer->createOrder($companyA, [

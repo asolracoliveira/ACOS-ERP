@@ -62,6 +62,10 @@ class FinanceiroServiceProvider extends ModuleServiceProvider
         Company::resolveRelationUsing('paymentMethods', fn (Company $company) => $company->hasMany(PaymentMethod::class));
         Company::resolveRelationUsing('financialEntries', fn (Company $company) => $company->hasMany(FinancialEntry::class));
         Company::resolveRelationUsing('financialSettlements', fn (Company $company) => $company->hasMany(FinancialSettlement::class));
+
+        Company::created(function (Company $company): void {
+            PaymentMethod::ensureSystemDefaults($company);
+        });
     }
 
     /**
