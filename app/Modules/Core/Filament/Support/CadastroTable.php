@@ -19,16 +19,6 @@ class CadastroTable
     {
         return [
             self::codeColumn(),
-            Tables\Columns\TextColumn::make('person_type')
-                ->label('Tipo')
-                ->badge()
-                ->toggleable()
-                ->formatStateUsing(fn (?PersonType $state): string => match ($state) {
-                    PersonType::Individual => 'PF',
-                    PersonType::LegalEntity => 'PJ',
-                    default => '—',
-                })
-                ->color(fn (?PersonType $state): string => $state === PersonType::LegalEntity ? 'info' : 'gray'),
             Tables\Columns\TextColumn::make('name')
                 ->label($nameLabel)
                 ->searchable(query: function (Builder $query, string $search): Builder {
@@ -44,6 +34,16 @@ class CadastroTable
                         ? (string) $record->getAttribute('trade_name')
                         : $state)
                 ->wrap(),
+            Tables\Columns\TextColumn::make('person_type')
+                ->label('Tipo')
+                ->badge()
+                ->toggleable()
+                ->formatStateUsing(fn (?PersonType $state): string => match ($state) {
+                    PersonType::Individual => 'PF',
+                    PersonType::LegalEntity => 'PJ',
+                    default => '—',
+                })
+                ->color(fn (?PersonType $state): string => $state === PersonType::LegalEntity ? 'info' : 'gray'),
             self::documentColumn('CPF/CNPJ'),
             self::contactPhoneColumn(),
             self::cityColumn(),

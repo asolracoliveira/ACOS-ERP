@@ -541,8 +541,8 @@ class CadastroFormsTest extends TestCase
 
         $defaultOrder = [
             'code',
-            'person_type',
             'name',
+            'person_type',
             'document',
             'contact_phone',
             'address_city',
@@ -555,10 +555,10 @@ class CadastroFormsTest extends TestCase
 
         $component->call('reorderCustomerColumns', [
             'column::code',
-            'column::name',
             'column::person_type',
-            'column::contact_phone',
+            'column::name',
             'column::document',
+            'column::contact_phone',
             'column::address_city',
             'column::email',
             'column::is_active',
@@ -567,10 +567,10 @@ class CadastroFormsTest extends TestCase
 
         $reordered = [
             'code',
-            'name',
             'person_type',
-            'contact_phone',
+            'name',
             'document',
+            'contact_phone',
             'address_city',
             'email',
             'is_active',
@@ -583,13 +583,13 @@ class CadastroFormsTest extends TestCase
         $this->assertFalse($component->instance()->isTableColumnToggledHidden('email'));
         $this->assertSame($reordered, $columnNames());
 
-        $component->call('moveCustomerColumn', 'person_type', 'down');
+        $component->call('moveCustomerColumn', 'name', 'down');
         $this->assertSame([
             'code',
-            'name',
-            'contact_phone',
             'person_type',
             'document',
+            'name',
+            'contact_phone',
             'address_city',
             'email',
             'is_active',
@@ -602,9 +602,9 @@ class CadastroFormsTest extends TestCase
 
         $component->call('moveCustomerColumn', 'code', 'down');
         $reorderedAgain = [
-            'person_type',
-            'code',
             'name',
+            'code',
+            'person_type',
             'document',
             'contact_phone',
             'address_city',
