@@ -207,6 +207,11 @@ Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equ
 - **Permissões:** qualquer papel da empresa visualiza; criar/editar/confirmar/cancelar pedidos apenas `admin`/`gestor`; venda apenas leitura para todos os papéis; isolamento por empresa (tenant) em todas as consultas e rotas.
 - **Integrações nesta entrega:** a venda usa Forma de pagamento do Financeiro e produtos/serviços do Estoque; não gera movimentação de estoque nem contas a receber automaticamente (dados da negociação prontos para integração futura).
 
+### 5.15 Meios de pagamento (Financeiro)
+- Lista no layout padrão: breadcrumb “Financeiro › Meios de pagamento”, título grande, cards Total/Ativos/Inativos integrados aos filtros (Tipo, busca e Registros; Status fora do resumo), card de busca “Buscar meio de pagamento por Nome ou Tipo”, **Filtrar** (Tipo — inclusindo Crediário —, Status e Registros), **Alternar colunas** com visibilidade e reordenação por arrastar/setas + “Restaurar padrão”, botão **Novo meio de pagamento**, tabela compacta (Nome, Tipo, Ativo, Criado em oculta opcional), ações em ícones e Ativar/Inativar em massa.
+- Formulário em cartão único “Identificação do meio de pagamento” (12 colunas densas: Nome, Tipo, Ativo); criação com breadcrumb “Financeiro › Meio de pagamento novo”, título “Novo Meio de Pagamento” e botões Cancelar / Salvar e inserir novo / Salvar.
+- Tipos (`PaymentMethodType`): Dinheiro, PIX, Cartão de Crédito, Cartão de Débito, Transferência Bancária, Boleto e **Crediário** (antigo “Outro”); nomes únicos apenas entre registros ativos (excluídos podem ser reutilizados).
+
 ## 6. Acessibilidade (checklist WCAG 2.2 AA)
 
 - [x] Contraste de texto ≥ 4,5:1 (pares validados na seção 2).

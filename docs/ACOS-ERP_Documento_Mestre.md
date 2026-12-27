@@ -5,8 +5,8 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Corrigido cadastro de meio de pagamento com nome de registro excluído (v2.42)** — PIX restaurado no banco local |
-| Versão | 2.42 |
+| Status | **Meios de pagamento no layout padrão, colunas reordenáveis e tipo “Crediário” (v2.43)** |
+| Versão | 2.43 |
 | Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
 | Próxima etapa | **Definir próxima frente**: CRUD administrativo empresas/usuários/papéis, Fiscal (estudo `sped-nfe`) ou deploy/Release 0 |
@@ -140,6 +140,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-071 | Capitalização dos rótulos de cartões em Meios de pagamento | `PaymentMethodType::label()` passa a exibir **Cartão de Crédito** e **Cartão de Débito** (primeira letra de Crédito/Débito em maiúscula), refletindo no formulário e na lista de Meios de pagamento | Apenas texto/UX; valores armazenados (`credit_card`, `debit_card`) inalterados. Cobertura: `FinanceiroTest` com verificação dos rótulos; suíte com 89 testes/1159 asserções |
 | D-072 | Capitalização de “Transferência Bancária” | `PaymentMethodType::BankTransfer->label()` passa a exibir **Transferência Bancária**; rótulos de meios de pagamento ficam: Dinheiro, PIX, Cartão de Crédito, Cartão de Débito, Transferência Bancária, Boleto e Outro | Apenas texto/UX; valor armazenado `bank_transfer` inalterado. Cobertura: `FinanceiroTest` com verificação do rótulo; suíte com 89 testes/1159 asserções |
 | D-073 | Permitir reutilizar nome de meio de pagamento após exclusão lógica | Causa do erro ao cadastrar PIX: existia um registro PIX excluído logicamente (`deleted_at`) e a constraint única `(company_id, name)` considerava também os excluídos. Migration `2026_12_27_000024` remove a constraint antiga e cria índice único parcial `payment_methods_company_id_name_active_unique ON payment_methods (company_id, name) WHERE deleted_at IS NULL` (compatível com PostgreSQL e SQLite); a validação `unique` do formulário passa a aplicar `whereNull('deleted_at')`. No banco local o PIX excluído foi restaurado/ativado e o nome “Carão de Crédito ” foi corrigido para “Cartão de Crédito” | Nomes continuam únicos entre meios de pagamento ativos; excluídos ficam no histórico/lixeira e podem ser restaurados. Cobertura: `FinanceiroTest` com teste de reutilização de nome após exclusão lógica; suíte com 90 testes/1163 asserções |
+| D-074 | Meios de pagamento no layout padrão e tipo “Crediário” | O tipo `PaymentMethodType::Other` passa a exibir o rótulo **Crediário** (valor `other` preservado). A lista de Meios de pagamento passa a usar o layout padrão: header próprio “Financeiro › Meios de pagamento” com cards Total/Ativos/Inativos integrados aos filtros, busca, Filtrar (Tipo/Status/Registros), Alternar colunas com reordenação por arrastar/setas e restaurar padrão, Novo meio de pagamento, tabela compacta com todas as colunas ocultáveis, ações em ícones e Ativar/Inativar em massa; removidos barra nativa e filtros nativos. Formulário em cartão único 12 colunas; criação com breadcrumb “Financeiro › Meio de pagamento novo”, título “Novo Meio de Pagamento”, ações Cancelar / Salvar e inserir novo / Salvar e sem subheading; edição com ações à direita | Layout compartilhado com Cadastro via view comum (variável de breadcrumb pai “Financeiro”). Sem migração de dados. Cobertura: `FinanceiroTest` com teste do layout/cards/filtros/colunas/bulk e do rótulo Crediário; suíte com 91 testes/1200 asserções |
 
 ---
 
@@ -1560,5 +1561,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 2.40 | 27/12/2026 | Rótulos de meios de pagamento ajustados para “Cartão de Crédito” e “Cartão de Débito” (decisão D-071); 89 testes/1159 asserções |
 | 2.41 | 27/12/2026 | Rótulo “Transferência Bancária” capitalizado nos meios de pagamento (decisão D-072); 89 testes/1159 asserções |
 | 2.42 | 27/12/2026 | Corrigida unicidade de meios de pagamento: índice único parcial ignora excluídos logicamente e validação do formulário idem; PIX restaurado no banco local (`189283c`); decisão D-073 registrada; 90 testes/1163 asserções |
+| 2.43 | 27/12/2026 | Meios de pagamento no layout padrão com cards, busca, filtros, colunas arrastáveis, bulk Ativar/Inativar e criação “Novo Meio de Pagamento”; tipo “Outro” renomeado para “Crediário” (`d64cc1d`); decisão D-074 registrada; 91 testes/1200 asserções |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
