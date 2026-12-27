@@ -180,6 +180,12 @@ Cada atalho: ícone 38px em quadrado de tom suave (sky/amber/emerald/zinc), tít
 ### 5.10 Login
 Tela dividida: painel esquerdo escuro (zinc-950) com marca, proposta de valor e bullets com pontos amber; painel direito claro com card branco (raio 20px, sombra `md`). Em < 1024px o painel esquerdo é ocultado e a marca aparece acima do formulário. Contrastes: textos claros zinc-300/400 sobre escuro; textos zinc-600/700 sobre claro; eyebrow amber-700. Formulário usa os mesmos tokens de input/botão do painel.
 
+### 5.12 Lista de Clientes — resumo, busca e ações em massa
+- Cabeçalho próprio da listagem com eyebrow “Cadastro”, título “Clientes”, descrição e **cards de resumo** à direita: **Total** (neutro), **Ativos** (verde suave) e **Inativos** (cinza suave), com contadores em tempo real da empresa ativa.
+- **Busca ampliada** em card próprio ocupando a largura: ícone de lupa, input de 46px com placeholder “Buscar cliente por Nome, Nome fantasia, Razão social, Telefone, CPF ou CNPJ”, botão de limpar quando preenchido e botão **Novo cliente** à direita.
+- Tabela abaixo em card “Lista de Clientes”, com filtros e gerenciador de colunas no topo e colunas Código, Tipo (PF/PJ), Cliente, CPF/CNPJ, Telefone, Município-UF e Ações.
+- Ações em massa no menu **Abrir ações**: **Ativar**, **Inativar**, Excluir selecionados, Restaurar e Excluir definitivamente. Ativar/Inativar visíveis apenas para `admin`/`gestor`, com autorização individual por registro e notificação de confirmação; os cards de resumo atualizam após a ação.
+
 ### 5.11 Impressão da OS
 Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equipamento, textos de atendimento, tabela de itens, totais, assinaturas e botão “Imprimir / Salvar PDF”; tema claro de alto contraste para papel.
 
