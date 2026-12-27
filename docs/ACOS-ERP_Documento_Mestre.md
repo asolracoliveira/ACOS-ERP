@@ -5,11 +5,11 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Financeiro completo no escopo atual (v2.3)** — núcleo de lançamentos/baixas + relatórios financeiros e resumo no dashboard entregues; próximas frentes a definir (Core admin, OS ou Fiscal) |
-| Versão | 2.3 |
+| Status | **Ordem de Serviço e Chamados entregues (v2.4)** — chamados com conversão em OS, numeração por empresa, itens, transições de status e geração de conta a receber; anexos/impressão ficam para refinamento |
+| Versão | 2.4 |
 | Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
-| Próxima etapa | **Definir próxima frente**: CRUD administrativo de empresas/usuários/papéis (backlog), módulo Ordem de Serviço/Chamados ou preparação de deploy/Release 0 |
+| Próxima etapa | **Definir próxima frente**: anexos/impressão da OS, CRUD administrativo empresas/usuários/papéis, Fiscal (estudo `sped-nfe`) ou deploy/Release 0 |
 
 > Este é o documento único de referência do projeto. Ele consolida, padroniza e substitui operacionalmente os dois documentos de origem, que permanecem apenas como histórico. Nenhuma implementação deve começar antes da conclusão da Fase 0 e da aprovação explícita das decisões pendentes.
 
@@ -59,7 +59,7 @@ O ACOS-ERP integra o **ecossistema ACOS** ao lado do **ACOSped**:
 
 O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog de fundação. A migração de UI do ACOSped e a integração entre os sistemas ficam para fases futuras.
 
-**Execução em 27/12/2026:** tema visual ACOS aplicado no painel Filament 5 (`0b43990`); cadastros de **clientes** e **fornecedores** implementados no Core (`d686b39`) e **produtos** já existente no Estoque; **núcleo do Financeiro** entregue (`3502be3`): plano de contas, contas financeiras, meios de pagamento, lançamentos e baixas; **relatórios financeiros e resumo no dashboard** entregues (`b942a1f`): indicadores de em aberto/vencidas, fluxo previsto mensal, receitas/despesas por plano de contas, resultado do período e detalhamento filtrável.
+**Execução em 27/12/2026:** tema visual ACOS aplicado no painel Filament 5 (`0b43990`); cadastros de **clientes** e **fornecedores** implementados no Core (`d686b39`) e **produtos** já existente no Estoque; **núcleo do Financeiro** entregue (`3502be3`): plano de contas, contas financeiras, meios de pagamento, lançamentos e baixas; **relatórios financeiros e resumo no dashboard** entregues (`b942a1f`); **Chamados e Ordem de Serviço** entregues (`a5a7bdf`): numeração por empresa, conversão de chamado em OS, itens com recálculo de totais, transições de status e geração confirmada de conta a receber.
 
 ---
 
@@ -100,6 +100,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-031 | Cadastros base | Clientes (`customers`) e fornecedores (`suppliers`) no Core: UUID, `company_id`, tipo de pessoa PF/PJ, documento/CPF-CNPJ normalizado, e-mail normalizado, endereço, contato, ativo e soft delete; auditoria e Policies (`admin`/`gestor` gerenciam; todos os papéis consultam; exclusão forçada só `admin`) | Produtos seguem no módulo Estoque já implementado; rotas Filament `/admin/{tenant}/customers` e `/suppliers`; testes de normalização, isolamento, papéis e auditoria |
 | D-032 | Financeiro (núcleo) | Tabelas `chart_of_accounts` (hierárquica, receita/despesa), `financial_accounts` (banco/caixa), `payment_methods`, `financial_entries` e `financial_settlements`; valores em centavos (`bigInteger`), UUID, `company_id`, soft delete/auditoria; status `open`, `partially_settled`, `settled`, `cancelled`; evento `one_time`, `recurring` (repete valor), `installment` (divide valor com arredondamento nos primeiros centavos); vencimentos mensais com `addMonthsNoOverflow`; baixa parcial/total em transação com bloqueio e limite de saldo; lançamento com baixa não pode ser excluído nem cancelado; cancelamento preserva histórico | Acesso financeiro: `admin`, `gestor`, `financeiro` gerenciam; `admin`, `gestor`, `financeiro`, `leitura` consultam; `tecnico` sem acesso; exclusão forçada só `admin`. Serviço de lançamento usa `service_order_id` UUID nullable sem FK até o módulo OS existir |
 | D-033 | Relatórios e dashboard financeiro | Página `Relatórios financeiros` (`/admin/{tenant}/financial-reports`) com filtros de período (datas), tipo e status; indicadores de a receber/pagar em aberto, vencidas, saldo previsto, recebido/pago e resultado; fluxo previsto mensal; receitas/despesas por plano de contas; detalhamento limitado a 500 linhas. Widget `Resumo financeiro` no dashboard. `FinancialReportService` centraliza as consultas | Visível para `admin`, `gestor`, `financeiro` e `leitura`; `tecnico` bloqueado; tabelas seguem o tema ACOS; datas inválidas/invertidas são tratadas com fallback/ordenação automática |
+| D-034 | Ordem de Serviço e Chamados | Tabelas `tickets`, `service_orders` e `service_order_items`; numeração sequencial **contínua por empresa** (Q-07 ainda permite reinício anual; ajuste localizado no serviço); chamado convertido em OS aberta; itens produto/serviço com descrição snapshots e recálculo de totais/desconto; transições de status controladas; ao concluir/entregar com valor > 0, ação confirmada gera **conta a receber** via `FinancialEntryService` vinculada por `service_order_id` e marca situação financeira como faturada; histórico via `audit_logs` (`Auditable`) | Acesso: todos os papéis consultam; `admin`, `gestor` e `tecnico` gerenciam chamados/OS/itens; faturar permitido a `admin`, `gestor` e `financeiro`. Itens ficam bloqueados após conclusão/entrega/cancelamento. Anexos e impressão/PDF da OS ainda não implementados |
 
 ---
 
@@ -1464,5 +1465,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 2.1 | 27/12/2026 | Tema visual ACOS (`0b43990`) e cadastros base de clientes/fornecedores (`d686b39`) entregues com migrations, Models, Policies, auditoria e telas Filament; produtos já no Estoque; decisão D-031 registrada; próxima frente: financeiro |
 | 2.2 | 27/12/2026 | Núcleo do Financeiro entregue (`3502be3`): plano de contas, contas financeiras/caixas, meios de pagamento, lançamentos eventual/recorrente/parcelado, baixas parciais/totais, cancelamento com histórico, Policies, auditoria e testes; decisão D-032 registrada; próxima frente: relatórios/dashboard financeiro |
 | 2.3 | 27/12/2026 | Relatórios e dashboard financeiro entregues (`b942a1f`): página de relatórios com filtros de período/tipo/status, indicadores, fluxo previsto, por plano de contas, detalhamento e widget de resumo no dashboard; testes de consolidação e acesso por papéis; decisão D-033 registrada |
+| 2.4 | 27/12/2026 | Ordem de Serviço e Chamados entregues (`a5a7bdf`): chamados, OS, itens, numeração por empresa, conversão, transições de status, Actions Filament, Policies, geração de conta a receber e testes; decisão D-034 registrada; anexos/impressão ficam pendentes |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
