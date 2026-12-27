@@ -37,7 +37,8 @@ class UiTest extends TestCase
             ->assertSeeText('Abrir chamado')
             ->assertSeeText('Nova ordem de serviço')
             ->assertSeeText('Novo cliente')
-            ->assertSeeText('Nova conta')
+            ->assertSeeText('Nova conta a pagar')
+            ->assertSeeText('Nova conta a receber')
             ->assertSeeText('Relatórios financeiros')
             ->assertSeeText('Catálogo de produtos')
             ->assertSeeText('Operação')
@@ -71,7 +72,8 @@ class UiTest extends TestCase
             ->assertSeeText('Catálogo de produtos')
             ->assertDontSeeText('Consultar chamados')
             ->assertDontSeeText('Novo cliente')
-            ->assertDontSeeText('Nova conta')
+            ->assertDontSeeText('Nova conta a pagar')
+            ->assertDontSeeText('Nova conta a receber')
             ->assertDontSeeText('Relatórios financeiros');
 
         $this->actingAs($financeiro)
@@ -79,7 +81,8 @@ class UiTest extends TestCase
             ->assertOk()
             ->assertSeeText('Consultar chamados')
             ->assertSeeText('Consultar ordens de serviço')
-            ->assertSeeText('Nova conta')
+            ->assertSeeText('Nova conta a pagar')
+            ->assertSeeText('Nova conta a receber')
             ->assertSeeText('Relatórios financeiros')
             ->assertDontSeeText('Abrir chamado')
             ->assertDontSeeText('Nova ordem de serviço')
@@ -93,7 +96,8 @@ class UiTest extends TestCase
             ->assertSeeText('Relatórios financeiros')
             ->assertSeeText('Catálogo de produtos')
             ->assertDontSeeText('Abrir chamado')
-            ->assertDontSeeText('Nova conta');
+            ->assertDontSeeText('Nova conta a pagar')
+            ->assertDontSeeText('Nova conta a receber');
     }
 
     public function test_operations_and_financial_cards_update_with_records(): void
@@ -141,11 +145,18 @@ class UiTest extends TestCase
             ->assertSeeText('Nenhum cliente cadastrado');
 
         $this->actingAs($admin)
-            ->get("/admin/{$company->id}/financial-entries")
+            ->get("/admin/{$company->id}/accounts-payable")
             ->assertOk()
-            ->assertSeeText('Contas a pagar e receber')
-            ->assertSeeText('Nenhuma conta a pagar ou a receber cadastrada')
-            ->assertDontSeeText('Lançamentos financeiros');
+            ->assertSeeText('Contas a pagar')
+            ->assertSeeText('Nenhuma conta a pagar cadastrada')
+            ->assertDontSeeText('Contas a pagar e receber');
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/accounts-receivable")
+            ->assertOk()
+            ->assertSeeText('Contas a receber')
+            ->assertSeeText('Nenhuma conta a receber cadastrada')
+            ->assertDontSeeText('Contas a pagar e receber');
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/tickets")

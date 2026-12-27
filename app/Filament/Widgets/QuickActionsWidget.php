@@ -7,7 +7,8 @@ use App\Modules\Core\Models\Customer;
 use App\Modules\Estoque\Filament\Resources\ProductResource;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Financeiro\Filament\Pages\FinancialReports;
-use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource;
+use App\Modules\Financeiro\Filament\Resources\PayableResource;
+use App\Modules\Financeiro\Filament\Resources\ReceivableResource;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource;
 use App\Modules\OrdemServico\Filament\Resources\TicketResource;
@@ -92,11 +93,19 @@ class QuickActionsWidget extends Widget
 
         if ($user->can('create', FinancialEntry::class)) {
             $tiles[] = $this->tile(
-                'Nova conta',
-                'Registre uma conta a receber ou a pagar.',
-                'heroicon-o-banknotes',
+                'Nova conta a pagar',
+                'Registre uma conta a pagar a fornecedores.',
+                'heroicon-o-arrow-up-tray',
+                'amber',
+                PayableResource::getUrl('create'),
+            );
+
+            $tiles[] = $this->tile(
+                'Nova conta a receber',
+                'Registre uma cobrança a receber de clientes.',
+                'heroicon-o-arrow-down-tray',
                 'emerald',
-                FinancialEntryResource::getUrl('create'),
+                ReceivableResource::getUrl('create'),
             );
         }
 

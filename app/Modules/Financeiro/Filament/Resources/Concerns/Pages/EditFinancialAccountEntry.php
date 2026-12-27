@@ -1,24 +1,20 @@
 <?php
 
-namespace App\Modules\Financeiro\Filament\Resources\FinancialEntryResource\Pages;
+namespace App\Modules\Financeiro\Filament\Resources\Concerns\Pages;
 
 use App\Filament\Concerns\HasCadastroFormLayout;
-use App\Modules\Financeiro\Enums\FinancialEntryDirection;
-use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
 
-class EditFinancialEntry extends EditRecord
+abstract class EditFinancialAccountEntry extends EditRecord
 {
     use HasCadastroFormLayout;
 
-    protected static string $resource = FinancialEntryResource::class;
-
     public function getTitle(): string|Htmlable
     {
-        return $this->getRecord()->type === FinancialEntryDirection::Receivable
+        return static::getResource()::isReceivable()
             ? 'Editar conta a receber'
             : 'Editar conta a pagar';
     }
@@ -34,8 +30,8 @@ class EditFinancialEntry extends EditRecord
     public function getBreadcrumbs(): array
     {
         return [
-            FinancialEntryResource::getUrl('index') => 'Financeiro',
-            $this->getRecord()->type === FinancialEntryDirection::Receivable ? 'Conta a receber' : 'Conta a pagar',
+            static::getResource()::getUrl('index') => 'Financeiro',
+            static::getResource()::isReceivable() ? 'Conta a receber' : 'Conta a pagar',
         ];
     }
 
@@ -50,7 +46,7 @@ class EditFinancialEntry extends EditRecord
     {
         return Action::make('cancel')
             ->label('Cancelar')
-            ->url(FinancialEntryResource::getUrl('index'))
+            ->url(static::getResource()::getUrl('index'))
             ->color('gray');
     }
 }

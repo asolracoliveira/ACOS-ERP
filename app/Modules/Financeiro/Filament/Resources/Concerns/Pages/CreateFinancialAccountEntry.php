@@ -1,11 +1,9 @@
 <?php
 
-namespace App\Modules\Financeiro\Filament\Resources\FinancialEntryResource\Pages;
+namespace App\Modules\Financeiro\Filament\Resources\Concerns\Pages;
 
 use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Core\Models\Company;
-use App\Modules\Financeiro\Enums\FinancialEntryDirection;
-use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource;
 use App\Modules\Financeiro\Services\FinancialEntryService;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -13,15 +11,13 @@ use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 
-class CreateFinancialEntry extends CreateRecord
+abstract class CreateFinancialAccountEntry extends CreateRecord
 {
     use HasCadastroFormLayout;
 
-    protected static string $resource = FinancialEntryResource::class;
-
     public function getTitle(): string|Htmlable
     {
-        return $this->isReceivableSelected()
+        return static::getResource()::isReceivable()
             ? 'Nova conta a receber'
             : 'Nova conta a pagar';
     }
@@ -32,21 +28,21 @@ class CreateFinancialEntry extends CreateRecord
     public function getBreadcrumbs(): array
     {
         return [
-            FinancialEntryResource::getUrl('index') => 'Financeiro',
-            $this->isReceivableSelected() ? 'Conta a receber' : 'Conta a pagar',
+            static::getResource()::getUrl('index') => 'Financeiro',
+            static::getResource()::isReceivable() ? 'Conta a receber' : 'Conta a pagar',
         ];
     }
 
     protected function getRedirectUrl(): string
     {
-        return FinancialEntryResource::getUrl('index');
+        return static::getResource()::getUrl('index');
     }
 
     protected function getCancelFormAction(): Action
     {
         return Action::make('cancel')
             ->label('Cancelar')
-            ->url(FinancialEntryResource::getUrl('index'))
+            ->url(static::getResource()::getUrl('index'))
             ->color('gray');
     }
 
@@ -61,13 +57,10 @@ class CreateFinancialEntry extends CreateRecord
 
         abort_unless($company instanceof Company, 403);
 
+        $data['type'] = static::getResource()::direction()->value;
+
         $entries = app(FinancialEntryService::class)->create($company, $data, auth()->user());
 
         return $entries->firstOrFail();
-    }
-
-    protected function isReceivableSelected(): bool
-    {
-        return ($this->data['type'] ?? null) === FinancialEntryDirection::Receivable->value;
     }
 }

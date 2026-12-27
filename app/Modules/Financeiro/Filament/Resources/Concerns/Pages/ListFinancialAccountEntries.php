@@ -1,11 +1,9 @@
 <?php
 
-namespace App\Modules\Financeiro\Filament\Resources\FinancialEntryResource\Pages;
+namespace App\Modules\Financeiro\Filament\Resources\Concerns\Pages;
 
 use App\Modules\Core\Models\Company;
-use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
-use App\Modules\Financeiro\Filament\Resources\FinancialEntryResource;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
@@ -13,23 +11,13 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-class ListFinancialEntries extends ListRecords
+abstract class ListFinancialAccountEntries extends ListRecords
 {
-    protected static string $resource = FinancialEntryResource::class;
-
-    public string $typeFilter = '';
-
     public string $statusFilter = '';
 
     public string $dueFilter = '';
 
     public string $trashedFilter = '';
-
-    public function updatedTypeFilter(): void
-    {
-        $this->resetPage();
-        $this->deselectAllTableRecords();
-    }
 
     public function updatedStatusFilter(): void
     {
@@ -51,7 +39,6 @@ class ListFinancialEntries extends ListRecords
 
     public function resetCadastroFilters(): void
     {
-        $this->typeFilter = '';
         $this->statusFilter = '';
         $this->dueFilter = '';
         $this->trashedFilter = '';
@@ -134,6 +121,10 @@ class ListFinancialEntries extends ListRecords
             return null;
         }
 
+        $resource = static::getResource();
+        $direction = $resource::direction();
+        $isReceivable = $resource::isReceivable();
+
         $columnConfig = collect($this->tableColumns)
             ->filter(fn (array $column): bool => ($column['type'] ?? null) === 'column'
                 && filled($column['label'] ?? null)
@@ -147,7 +138,9 @@ class ListFinancialEntries extends ListRecords
             ->values()
             ->all();
 
-        $summaryQuery = FinancialEntry::query()->where('company_id', $company->getKey());
+        $summaryQuery = FinancialEntry::query()
+            ->where('company_id', $company->getKey())
+            ->where('type', $direction->value);
         $this->applyFinancialFilters($summaryQuery, includeStatus: false);
         $this->applyFinancialSearch($summaryQuery, trim((string) $this->tableSearch));
 
@@ -164,12 +157,6 @@ class ListFinancialEntries extends ListRecords
             ->count();
 
         $filters = [
-            [
-                'id' => 'acos-filter-type',
-                'label' => 'Tipo',
-                'prop' => 'typeFilter',
-                'options' => ['' => 'Todos'] + FinancialEntryDirection::options(),
-            ],
             [
                 'id' => 'acos-filter-status',
                 'label' => 'Status',
@@ -200,24 +187,29 @@ class ListFinancialEntries extends ListRecords
             ],
         ];
 
-        $activeFilterCount = collect([$this->typeFilter, $this->statusFilter, $this->dueFilter, $this->trashedFilter])
+        $activeFilterCount = collect([$this->statusFilter, $this->dueFilter, $this->trashedFilter])
             ->filter(fn (string $value): bool => filled($value))
             ->count();
 
+        $title = $isReceivable ? 'Contas a receber' : 'Contas a pagar';
+        $slug = $isReceivable ? 'accounts-receivable' : 'accounts-payable';
+
         return view('filament.resources.cadastros.pages.list-header', [
             'parentLabel' => 'Financeiro',
-            'title' => 'Contas a pagar e receber',
-            'slug' => 'financial-entries',
-            'summaryAria' => 'Resumo de contas a pagar e receber',
+            'title' => $title,
+            'slug' => $slug,
+            'summaryAria' => 'Resumo de contas a receber e a pagar',
             'summaryCards' => [
                 ['key' => 'total', 'label' => 'Total', 'value' => $total, 'variant' => ''],
                 ['key' => 'open', 'label' => 'Em aberto', 'value' => $open, 'variant' => 'active'],
                 ['key' => 'overdue', 'label' => 'Vencidas', 'value' => $overdue, 'variant' => 'danger'],
             ],
-            'searchPlaceholder' => 'Buscar por Descrição, Cliente, Fornecedor ou Documento',
-            'searchAria' => 'Buscar contas a pagar e receber',
-            'createUrl' => FinancialEntryResource::getUrl('create'),
-            'createLabel' => 'Nova conta',
+            'searchPlaceholder' => $isReceivable
+                ? 'Buscar por Descrição, Cliente ou Documento'
+                : 'Buscar por Descrição, Fornecedor ou Documento',
+            'searchAria' => 'Buscar '.mb_strtolower($title),
+            'createUrl' => $resource::getUrl('create'),
+            'createLabel' => $isReceivable ? 'Nova conta a receber' : 'Nova conta a pagar',
             'tableSearch' => (string) $this->tableSearch,
             'filters' => $filters,
             'activeFilterCount' => $activeFilterCount,
@@ -241,9 +233,7 @@ class ListFinancialEntries extends ListRecords
 
     protected function applyFinancialFilters(Builder $query, bool $includeStatus = true): Builder
     {
-        if ($this->typeFilter !== '') {
-            $query->where('type', $this->typeFilter);
-        }
+        $query->where('type', static::getResource()::direction()->value);
 
         if ($includeStatus && $this->statusFilter !== '') {
             $query->where('status', $this->statusFilter);
@@ -291,16 +281,21 @@ class ListFinancialEntries extends ListRecords
         }
 
         $like = "%{$term}%";
+        $isReceivable = static::getResource()::isReceivable();
 
-        $query->where(function (Builder $query) use ($like): void {
+        $query->where(function (Builder $query) use ($like, $isReceivable): void {
             $query->where('description', 'like', $like)
                 ->orWhere('document_number', 'like', $like)
-                ->orWhereHas('customer', fn (Builder $customer) => $customer->where('name', 'like', $like))
-                ->orWhereHas('supplier', fn (Builder $supplier) => $supplier->where('name', 'like', $like))
                 ->orWhereHas('chartAccount', function (Builder $account) use ($like): void {
                     $account->where('name', 'like', $like)
                         ->orWhere('code', 'like', $like);
                 });
+
+            if ($isReceivable) {
+                $query->orWhereHas('customer', fn (Builder $customer) => $customer->where('name', 'like', $like));
+            } else {
+                $query->orWhereHas('supplier', fn (Builder $supplier) => $supplier->where('name', 'like', $like));
+            }
         });
     }
 
