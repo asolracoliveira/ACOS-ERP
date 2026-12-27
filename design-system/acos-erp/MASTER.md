@@ -139,10 +139,13 @@ Borda 1px zinc-200, raio 16px, sombra `sm`, fundo branco. Cabeçalho com padding
 - Estado vazio contextual: ícone em círculo zinc-100 (52px), título 15px/600, descrição 13px zinc-600 com orientação do próximo passo (ex.: “Cadastre clientes para vincular chamados…”).
 - Filtros e busca no topo do card; contagem “Exibindo X a Y de Z” e seletor de linhas por página.
 
-### 5.4 Formulários
-- Labels 13px peso 600 zinc-700; obrigatórios com asterisco rose; ajuda 12px zinc-600; erro 12px peso 500 rose-700 junto ao campo.
-- Inputs: raio 12px, altura ~42px (44px em toque), fundo branco, placeholder zinc-500; foco com anel visível; inválido em rose.
-- Seções agrupam campos relacionados (2 colunas); ações no rodapé com primária escura, secundária branca e cancelar.
+### 5.4 Formulários (cadastros no estilo ACOSped)
+- Inspirados nos formulários do projeto irmão ACOSped: **um cartão** com cabeçalho “Identificação do cliente/fornecedor/vendedor/transportadora/funcionário”, grade densa de **12 colunas** (`Section::columns(12)->dense()`), ocupando a largura total do conteúdo.
+- Labels 11px (0.6875rem) peso 600 zinc-600; obrigatórios com asterisco rose; ajuda 11px zinc-500; erro 11px peso 500 rose junto ao campo.
+- Inputs: raio 12px, altura ~38px (44px em toque), fundo branco, borda zinc-300, placeholder zinc-400/500; foco com anel zinc-600 visível; inválido em rose.
+- Campos do cadastro de pessoas: Código (vazio = automático: `CLI-0001`, `FOR-0001`, `VEN-0001`, `TRA-0001` ou manual único por empresa), Tipo de cliente/fornecedor com alternância PF/PJ ao vivo, Status (Ativo/Inativo), Nome/Razão social, Nome fantasia (PJ), CPF/CNPJ, RG, Data de nascimento, Gênero (PF), Contribuinte, Data de abertura, Inscrições estadual/municipal (PJ), Telefone fixo, E-mail, Celular, WhatsApp, CEP com preenchimento automático, Logradouro, Número, Complemento, Bairro, UF, Município pesquisável e Observações. Fornecedores incluem Tipo de fornecimento; vendedores incluem Comissão (%) e Cupom; funcionários incluem Cargo, Admissão, Salário e Demissão (regra demissão ≥ admissão).
+- **Localização:** `LocationService` consulta ViaCEP (CEP → logradouro/bairro/município/UF) ao sair do campo e o IBGE (municípios por UF) no Select pesquisável de Município, com cache (7 dias para CEP, 1 dia para municípios); UF limpa o município ao mudar.
+- Ações (`Cancelar`, `Salvar e criar outro`, `Criar/Salvar`) alinhadas à direita; subheading de orientação em criar/editar; primária escura, secundária branca.
 - Validação e mensagens vêm do Filament; o valor digitado é preservado após erro.
 
 ### 5.5 Botões e links
@@ -211,6 +214,10 @@ Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equ
 | `app/Modules/Financeiro/Filament/Widgets/FinancialOverviewWidget.php` | Resumo financeiro do mês |
 | `app/Modules/Financeiro/Filament/Pages/FinancialReports.php` + `resources/views/filament/pages/financial-reports.blade.php` | Relatórios financeiros |
 | `app/Filament/Concerns/UsesSentenceCaseLabels.php` | Rótulos em caixa de frase nos Resources |
+| `app/Modules/Core/Filament/Support/CadastroForm.php` | Formulário ACOSped compartilhado dos cadastros (12 colunas, CEP/UF/Município, PF/PJ) |
+| `app/Modules/Core/Services/LocationService.php` | ViaCEP + municípios IBGE com cache |
+| `app/Modules/Core/Concerns/HasAutoCode.php` | Código automático sequencial por empresa (`CLI-`, `FOR-`, `VEN-`, `TRA-`, `FUN-`) |
+| `app/Filament/Concerns/HasCadastroFormLayout.php` | Ações à direita e subheading nos formulários de cadastro |
 | `resources/views/filament/auth/login.blade.php` | Login ACOS |
 | `public/fonts/instrument-sans/` | Fonte auto-hospedada + licença OFL |
 | `public/favicon.svg` | Favicon ACOS |
