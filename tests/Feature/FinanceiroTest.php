@@ -28,6 +28,12 @@ class FinanceiroTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_payment_method_type_labels_capitalize_credit_and_debit(): void
+    {
+        $this->assertSame('Cartão de Crédito', PaymentMethodType::CreditCard->label());
+        $this->assertSame('Cartão de Débito', PaymentMethodType::DebitCard->label());
+    }
+
     public function test_money_helper_converts_and_formats_cents(): void
     {
         $this->assertSame(123456, Money::toCents('1.234,56'));

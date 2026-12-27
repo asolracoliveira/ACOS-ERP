@@ -17,8 +17,8 @@ enum PaymentMethodType: string
         return match ($this) {
             self::Cash => 'Dinheiro',
             self::Pix => 'PIX',
-            self::CreditCard => 'Cartão de crédito',
-            self::DebitCard => 'Cartão de débito',
+            self::CreditCard => 'Cartão de Crédito',
+            self::DebitCard => 'Cartão de Débito',
             self::BankTransfer => 'Transferência bancária',
             self::Boleto => 'Boleto',
             self::Other => 'Outro',
