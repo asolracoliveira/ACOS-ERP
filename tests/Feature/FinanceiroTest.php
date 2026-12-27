@@ -14,6 +14,7 @@ use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\FinancialSettlement;
+use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Policies\FinancialEntryPolicy;
 use App\Modules\Financeiro\Services\FinancialEntryService;
 use App\Modules\Financeiro\Services\FinancialSettlementService;
@@ -27,6 +28,27 @@ use Tests\TestCase;
 class FinanceiroTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_payment_method_name_can_be_reused_after_soft_delete(): void
+    {
+        $company = Company::factory()->create();
+        $old = $company->paymentMethods()->create([
+            'name' => 'PIX',
+            'type' => PaymentMethodType::Pix->value,
+            'is_active' => true,
+        ]);
+        $old->delete();
+
+        $new = $company->paymentMethods()->create([
+            'name' => 'PIX',
+            'type' => PaymentMethodType::Pix->value,
+            'is_active' => true,
+        ]);
+
+        $this->assertNotSame($old->id, $new->id);
+        $this->assertSame(2, PaymentMethod::withTrashed()->where('company_id', $company->id)->where('name', 'PIX')->count());
+        $this->assertSame(1, PaymentMethod::query()->where('company_id', $company->id)->where('name', 'PIX')->count());
+    }
 
     public function test_payment_method_type_labels_capitalize_credit_and_debit(): void
     {

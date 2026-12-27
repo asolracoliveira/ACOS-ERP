@@ -55,8 +55,8 @@ class PaymentMethodResource extends Resource
                                     $tenant = Filament::getTenant();
 
                                     return $tenant
-                                        ? $rule->where('company_id', $tenant->getKey())
-                                        : $rule;
+                                        ? $rule->where('company_id', $tenant->getKey())->whereNull('deleted_at')
+                                        : $rule->whereNull('deleted_at');
                                 },
                             ),
                         Forms\Components\Select::make('type')
