@@ -110,6 +110,26 @@
                     </div>
 
                     <div class="acos-filter-field">
+                        <label class="acos-filter-label" for="acos-filter-city">Município-UF</label>
+                        <select id="acos-filter-city" class="acos-filter-select" wire:model.live="cityFilter">
+                            <option value="">Todos</option>
+                            @foreach ($cityOptions as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="acos-filter-field">
+                        <label class="acos-filter-label" for="acos-filter-district">Bairro</label>
+                        <select id="acos-filter-district" class="acos-filter-select" wire:model.live="districtFilter">
+                            <option value="">Todos</option>
+                            @foreach ($districtOptions as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="acos-filter-field">
                         <label class="acos-filter-label" for="acos-filter-trashed">Registros</label>
                         <select id="acos-filter-trashed" class="acos-filter-select" wire:model.live="trashedFilter">
                             <option value="">Não excluídos</option>

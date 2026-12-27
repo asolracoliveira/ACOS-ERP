@@ -1993,6 +1993,8 @@
     top: calc(100% + 0.5rem);
     z-index: 50;
     width: min(17rem, calc(100vw - 2rem));
+    max-height: min(34rem, calc(100vh - 8rem));
+    overflow-y: auto;
     padding: 1rem;
     border: 1px solid var(--acos-border);
     border-radius: var(--acos-radius-lg);

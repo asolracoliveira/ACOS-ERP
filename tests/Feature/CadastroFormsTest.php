@@ -404,17 +404,26 @@ class CadastroFormsTest extends TestCase
             'name' => 'Alfa PF Ativo',
             'person_type' => PersonType::Individual->value,
             'is_active' => true,
+            'address_city' => 'São Paulo',
+            'address_state' => 'SP',
+            'address_district' => 'Centro',
         ]);
         $company->customers()->create([
             'name' => 'Beta PJ Ativo',
             'person_type' => PersonType::LegalEntity->value,
             'trade_name' => 'Beta PJ',
             'is_active' => true,
+            'address_city' => 'Curitiba',
+            'address_state' => 'PR',
+            'address_district' => 'Batel',
         ]);
         $company->customers()->create([
             'name' => 'Gama PF Inativo',
             'person_type' => PersonType::Individual->value,
             'is_active' => false,
+            'address_city' => 'São Paulo',
+            'address_state' => 'SP',
+            'address_district' => 'Moema',
         ]);
         $deleted = $company->customers()->create([
             'name' => 'Delta Excluido',
@@ -429,6 +438,12 @@ class CadastroFormsTest extends TestCase
         $response
             ->assertOk()
             ->assertSeeText('Filtrar')
+            ->assertSeeText('Município-UF')
+            ->assertSeeText('Bairro')
+            ->assertSeeText('São Paulo-SP')
+            ->assertSeeText('Curitiba-PR')
+            ->assertSeeText('Centro')
+            ->assertSeeText('Batel')
             ->assertDontSeeText('Delta Excluido');
 
         $searchPosition = strpos($html, 'acos-list-search-input');
@@ -460,12 +475,24 @@ class CadastroFormsTest extends TestCase
             ->assertDontSeeText('Alfa PF Ativo')
             ->assertDontSeeText('Gama PF Inativo')
             ->set('typeFilter', '')
+            ->set('cityFilter', 'São Paulo|SP')
+            ->assertSeeText('Alfa PF Ativo')
+            ->assertSeeText('Gama PF Inativo')
+            ->assertDontSeeText('Beta PJ')
+            ->set('districtFilter', 'Moema')
+            ->assertSeeText('Gama PF Inativo')
+            ->assertDontSeeText('Alfa PF Ativo')
+            ->assertDontSeeText('Beta PJ')
+            ->set('cityFilter', '')
+            ->set('districtFilter', '')
             ->set('trashedFilter', 'only')
             ->assertSeeText('Delta Excluido')
             ->assertDontSeeText('Alfa PF Ativo')
             ->call('resetCustomerFilters')
             ->assertSet('typeFilter', '')
             ->assertSet('statusFilter', '')
+            ->assertSet('cityFilter', '')
+            ->assertSet('districtFilter', '')
             ->assertSet('trashedFilter', '')
             ->assertSeeText('Alfa PF Ativo')
             ->assertDontSeeText('Delta Excluido');

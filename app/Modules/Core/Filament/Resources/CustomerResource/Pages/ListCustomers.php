@@ -19,6 +19,10 @@ class ListCustomers extends ListRecords
 
     public string $statusFilter = '';
 
+    public string $cityFilter = '';
+
+    public string $districtFilter = '';
+
     public string $trashedFilter = '';
 
     public function updatedTypeFilter(): void
@@ -28,6 +32,18 @@ class ListCustomers extends ListRecords
     }
 
     public function updatedStatusFilter(): void
+    {
+        $this->resetPage();
+        $this->deselectAllTableRecords();
+    }
+
+    public function updatedCityFilter(): void
+    {
+        $this->resetPage();
+        $this->deselectAllTableRecords();
+    }
+
+    public function updatedDistrictFilter(): void
     {
         $this->resetPage();
         $this->deselectAllTableRecords();
@@ -43,6 +59,8 @@ class ListCustomers extends ListRecords
     {
         $this->typeFilter = '';
         $this->statusFilter = '';
+        $this->cityFilter = '';
+        $this->districtFilter = '';
         $this->trashedFilter = '';
         $this->resetPage();
         $this->deselectAllTableRecords();
@@ -135,6 +153,32 @@ class ListCustomers extends ListRecords
             ->values()
             ->all();
 
+        $cityOptions = Customer::withTrashed()
+            ->where('company_id', $company->getKey())
+            ->whereNotNull('address_city')
+            ->where('address_city', '!=', '')
+            ->orderBy('address_city')
+            ->orderBy('address_state')
+            ->get(['address_city', 'address_state'])
+            ->unique(fn (Customer $customer): string => $customer->address_city.'|'.($customer->address_state ?? ''))
+            ->mapWithKeys(function (Customer $customer): array {
+                $city = (string) $customer->address_city;
+                $state = (string) ($customer->address_state ?? '');
+
+                return [$city.'|'.$state => $city.($state !== '' ? '-'.$state : '')];
+            })
+            ->all();
+
+        $districtOptions = Customer::withTrashed()
+            ->where('company_id', $company->getKey())
+            ->whereNotNull('address_district')
+            ->where('address_district', '!=', '')
+            ->orderBy('address_district')
+            ->distinct()
+            ->pluck('address_district')
+            ->mapWithKeys(fn (?string $district): array => [(string) $district => (string) $district])
+            ->all();
+
         return view('filament.resources.customers.pages.list-customers-header', [
             'total' => (clone $query)->count(),
             'active' => (clone $query)->where('is_active', true)->count(),
@@ -143,8 +187,12 @@ class ListCustomers extends ListRecords
             'tableSearch' => (string) $this->tableSearch,
             'typeFilter' => $this->typeFilter,
             'statusFilter' => $this->statusFilter,
+            'cityFilter' => $this->cityFilter,
+            'districtFilter' => $this->districtFilter,
+            'cityOptions' => $cityOptions,
+            'districtOptions' => $districtOptions,
             'trashedFilter' => $this->trashedFilter,
-            'activeFilterCount' => collect([$this->typeFilter, $this->statusFilter, $this->trashedFilter])
+            'activeFilterCount' => collect([$this->typeFilter, $this->statusFilter, $this->cityFilter, $this->districtFilter, $this->trashedFilter])
                 ->filter(fn (string $value): bool => filled($value))
                 ->count(),
             'columnConfig' => $columnConfig,
@@ -202,6 +250,20 @@ class ListCustomers extends ListRecords
             $query->where('is_active', true);
         } elseif ($this->statusFilter === 'inactive') {
             $query->where('is_active', false);
+        }
+
+        if ($this->cityFilter !== '') {
+            [$city, $state] = array_pad(explode('|', $this->cityFilter, 2), 2, '');
+
+            $query->where('address_city', $city);
+
+            if ($state !== '') {
+                $query->where('address_state', $state);
+            }
+        }
+
+        if ($this->districtFilter !== '') {
+            $query->where('address_district', $this->districtFilter);
         }
 
         if ($this->trashedFilter === 'only') {
