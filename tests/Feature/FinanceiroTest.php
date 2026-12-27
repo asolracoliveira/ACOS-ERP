@@ -11,6 +11,7 @@ use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\PaymentMethodType;
+use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\ListPaymentMethods;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\FinancialSettlement;
@@ -20,9 +21,11 @@ use App\Modules\Financeiro\Services\FinancialEntryService;
 use App\Modules\Financeiro\Services\FinancialSettlementService;
 use App\Support\Money;
 use DomainException;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class FinanceiroTest extends TestCase
@@ -55,6 +58,76 @@ class FinanceiroTest extends TestCase
         $this->assertSame('Cartão de Crédito', PaymentMethodType::CreditCard->label());
         $this->assertSame('Cartão de Débito', PaymentMethodType::DebitCard->label());
         $this->assertSame('Transferência Bancária', PaymentMethodType::BankTransfer->label());
+        $this->assertSame('Crediário', PaymentMethodType::Other->label());
+    }
+
+    public function test_payment_method_list_and_create_follow_standard_layout(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $pix = $company->paymentMethods()->create(['name' => 'PIX', 'type' => PaymentMethodType::Pix->value, 'is_active' => true]);
+        $company->paymentMethods()->create(['name' => 'Crediário Loja', 'type' => PaymentMethodType::Other->value, 'is_active' => false]);
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/payment-methods");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Meios de pagamento')
+            ->assertSeeText('Novo meio de pagamento')
+            ->assertSeeText('Filtrar')
+            ->assertSeeText('Alternar colunas')
+            ->assertSeeText('Restaurar padrão')
+            ->assertSeeText('Crediário')
+            ->assertSee('acos-list-breadcrumbs', false)
+            ->assertSee('data-summary="total"', false);
+
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*2\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*1\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*1\s*</', $html);
+
+        $createHtml = $this->actingAs($admin)
+            ->get("/admin/{$company->id}/payment-methods/create")
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Meio de pagamento novo')
+            ->assertSeeText('Novo Meio de Pagamento')
+            ->assertSeeText('Identificação do meio de pagamento')
+            ->assertSeeText('Salvar e inserir novo')
+            ->assertDontSeeText('Criar Meio de pagamento')
+            ->getContent();
+
+        $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $component = Livewire::test(ListPaymentMethods::class)
+            ->assertSeeText('PIX')
+            ->assertSeeText('Crediário Loja')
+            ->set('typeFilter', PaymentMethodType::Pix->value)
+            ->assertSeeText('PIX')
+            ->assertDontSeeText('Crediário Loja');
+        $filteredHtml = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*1\s*</', $filteredHtml);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*1\s*</', $filteredHtml);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $filteredHtml);
+
+        $component->call('resetCadastroFilters')
+            ->assertSet('typeFilter', '')
+            ->call('toggleCadastroColumn', 'type')
+            ->call('reorderCadastroColumns', ['column::type', 'column::name'])
+            ->call('moveCadastroColumn', 'type', 'down')
+            ->call('resetCadastroColumns');
+
+        $component
+            ->assertTableBulkActionVisible('activate')
+            ->callTableBulkAction('activate', collect([$pix->refresh()]))
+            ->assertHasNoTableBulkActionErrors();
+
+        $this->assertTrue($pix->fresh()->is_active);
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

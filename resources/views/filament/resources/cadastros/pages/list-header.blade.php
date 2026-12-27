@@ -4,7 +4,7 @@
             <nav class="fi-breadcrumbs acos-list-breadcrumbs" aria-label="Navegação estrutural">
                 <ol class="fi-breadcrumbs-list">
                     <li class="fi-breadcrumbs-item">
-                        <span class="acos-breadcrumb-parent">Cadastro</span>
+                        <span class="acos-breadcrumb-parent">{{ $parentLabel ?? 'Cadastro' }}</span>
                     </li>
                     <li class="fi-breadcrumbs-item">
                         <svg class="fi-icon fi-breadcrumbs-item-separator fi-ltr" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">

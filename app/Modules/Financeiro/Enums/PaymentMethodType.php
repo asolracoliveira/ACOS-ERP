@@ -21,7 +21,7 @@ enum PaymentMethodType: string
             self::DebitCard => 'Cartão de Débito',
             self::BankTransfer => 'Transferência Bancária',
             self::Boleto => 'Boleto',
-            self::Other => 'Outro',
+            self::Other => 'Crediário',
         };
     }
 

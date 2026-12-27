@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Core\Filament\Support\CadastroBulkActions;
 use App\Modules\Financeiro\Enums\PaymentMethodType;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages;
 use App\Modules\Financeiro\Models\PaymentMethod;
@@ -43,7 +44,7 @@ class PaymentMethodResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Meio de pagamento')
+                Section::make('Identificação do meio de pagamento')
                     ->schema([
                         Forms\Components\TextInput::make('name')
                             ->label('Nome')
@@ -58,52 +59,68 @@ class PaymentMethodResource extends Resource
                                         ? $rule->where('company_id', $tenant->getKey())->whereNull('deleted_at')
                                         : $rule->whereNull('deleted_at');
                                 },
-                            ),
+                            )
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\Select::make('type')
                             ->label('Tipo')
                             ->options(PaymentMethodType::options())
                             ->default(PaymentMethodType::Pix->value)
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
-                            ->default(true),
+                            ->default(true)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                     ])
-                    ->columns(2),
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
+            ->defaultSort('name')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
-                    ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
-                    ->formatStateUsing(fn (?PaymentMethodType $state): string => $state?->label() ?? '—'),
+                    ->formatStateUsing(fn (?PaymentMethodType $state): string => $state?->label() ?? '—')
+                    ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativo')
-                    ->boolean(),
+                    ->boolean()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Criado em')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('type')
-                    ->label('Tipo')
-                    ->options(PaymentMethodType::options()),
-                Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Ativo'),
-                Tables\Filters\TrashedFilter::make(),
-            ])
+            ->filters([])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-                RestoreAction::make(),
-                ForceDeleteAction::make(),
+                EditAction::make()
+                    ->iconButton()
+                    ->color('warning'),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton()
+                    ->color('success'),
+                ForceDeleteAction::make()
+                    ->iconButton(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    ...CadastroBulkActions::toggle('Meio de pagamento', 'Meios de pagamento'),
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
