@@ -4,6 +4,7 @@ namespace App\Modules\Core\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Filament\Resources\SupplierResource\Pages;
+use App\Modules\Core\Filament\Support\CadastroBulkActions;
 use App\Modules\Core\Filament\Support\CadastroForm;
 use App\Modules\Core\Filament\Support\CadastroTable;
 use App\Modules\Core\Models\Supplier;
@@ -17,7 +18,6 @@ use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Tables;
 use Filament\Tables\Table;
 
 class SupplierResource extends Resource
@@ -46,12 +46,10 @@ class SupplierResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
             ->columns(CadastroTable::partyColumns('Fornecedor'))
-            ->filters([
-                Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Ativo'),
-                Tables\Filters\TrashedFilter::make(),
-            ])
             ->recordActions([
                 EditAction::make()
                     ->iconButton()
@@ -66,6 +64,7 @@ class SupplierResource extends Resource
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    ...CadastroBulkActions::toggle('Fornecedor', 'Fornecedores'),
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),

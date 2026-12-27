@@ -66,11 +66,13 @@ class CadastroTable
                 ->label('Funcionário')
                 ->searchable()
                 ->sortable()
+                ->toggleable()
                 ->wrap(),
             self::documentColumn('CPF'),
             Tables\Columns\TextColumn::make('position')
                 ->label('Cargo')
                 ->searchable()
+                ->toggleable()
                 ->placeholder('—')
                 ->wrap(),
             self::contactPhoneColumn(),
@@ -78,6 +80,7 @@ class CadastroTable
             Tables\Columns\TextColumn::make('hired_at')
                 ->label('Admissão')
                 ->date('d/m/Y')
+                ->toggleable()
                 ->placeholder('—')
                 ->sortable(),
             Tables\Columns\TextColumn::make('department')
