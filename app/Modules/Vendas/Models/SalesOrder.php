@@ -100,6 +100,12 @@ class SalesOrder extends Model
     {
         return $this->status instanceof SalesOrderStatus
             ? $this->status->isEditable()
-            : $this->status === SalesOrderStatus::Draft->value;
+            : $this->status !== SalesOrderStatus::Finalizado->value
+                && $this->status !== SalesOrderStatus::Cancelado->value;
+    }
+
+    public function canEditItems(): bool
+    {
+        return $this->isEditable() && ! $this->sale()->exists();
     }
 }

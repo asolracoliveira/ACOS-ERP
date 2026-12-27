@@ -7,7 +7,9 @@ use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
+use App\Modules\Vendas\Filament\Resources\SalesOrderResource;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages\ListSalesOrders;
+use App\Modules\Vendas\Filament\Resources\SalesOrderResource\RelationManagers\ItemsRelationManager;
 use App\Modules\Vendas\Models\Sale;
 use App\Modules\Vendas\Models\SalesOrder;
 use App\Modules\Vendas\Services\SaleService;
@@ -47,7 +49,7 @@ class VendasTest extends TestCase
         ]);
 
         $this->assertSame(1, $order->number);
-        $this->assertSame(SalesOrderStatus::Draft, $order->status);
+        $this->assertSame(SalesOrderStatus::Orcamento, $order->status);
         $this->assertSame(0, $order->total_cents);
 
         $serviceLayer->addItem($order, [
@@ -96,7 +98,7 @@ class VendasTest extends TestCase
         $this->assertSame('Serviço de instalação', $sale->items->firstWhere('type', SaleItemType::Service)->description);
 
         $order->refresh();
-        $this->assertSame(SalesOrderStatus::Confirmed, $order->status);
+        $this->assertSame(SalesOrderStatus::Pedido, $order->status);
         $this->assertNotNull($order->confirmed_at);
         $this->assertTrue($order->sale->is($sale));
 
@@ -182,7 +184,7 @@ class VendasTest extends TestCase
             'issue_date' => '2026-12-27',
         ]);
         $cancelled = $serviceLayer->cancelOrder($draft, null);
-        $this->assertSame(SalesOrderStatus::Cancelled, $cancelled->status);
+        $this->assertSame(SalesOrderStatus::Cancelado, $cancelled->status);
         $this->assertValidationError(fn () => $serviceLayer->confirmOrder($cancelled, null), 'status');
 
         $orderC = $serviceLayer->createOrder($companyA, [
@@ -224,20 +226,51 @@ class VendasTest extends TestCase
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/sales-orders")
             ->assertOk()
+            ->assertSeeText('Vendas')
             ->assertSeeText('Pedidos de venda')
             ->assertSeeText('Novo pedido de venda')
+            ->assertSeeText('Filtrar')
+            ->assertSeeText('Alternar colunas')
+            ->assertSee('Buscar pedido por Número, Cliente, Vendedor ou Forma de pagamento', false)
+            ->assertDontSee('acos-summary-card', false)
             ->assertSeeText('Cliente Página Venda')
-            ->assertSeeText('Rascunho');
+            ->assertSeeText('Orçamento');
+
+        $createHtml = $this->actingAs($admin)
+            ->get("/admin/{$company->id}/sales-orders/create")
+            ->assertOk()
+            ->assertSeeText('Vendas')
+            ->assertSeeText('Pedido de venda novo')
+            ->assertSeeText('Novo Pedido de Venda')
+            ->assertDontSeeText('Criar Pedido de venda')
+            ->assertSeeText('Negociação do pedido')
+            ->assertSeeText('Status')
+            ->assertSeeText('Cancelar')
+            ->assertSeeText('Salvar e inserir novo')
+            ->getContent();
+
+        $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
+        $this->assertSame([
+            'Orçamento',
+            'Pedido',
+            'Aberto',
+            'Faturado',
+            'Em Andamento',
+            'Finalizado',
+            'Cancelado',
+            'Aguardando Peças',
+            'Aprovado',
+        ], array_values(SalesOrderStatus::options()));
 
         $this->assertContains(
-            \App\Modules\Vendas\Filament\Resources\SalesOrderResource\RelationManagers\ItemsRelationManager::class,
-            \App\Modules\Vendas\Filament\Resources\SalesOrderResource::getRelations(),
+            ItemsRelationManager::class,
+            SalesOrderResource::getRelations(),
         );
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/sales-orders/{$order->id}/edit")
             ->assertOk()
-            ->assertSeeText('Cliente e negociação')
+            ->assertSeeText('Negociação do pedido')
             ->assertSeeText('Confirmar pedido');
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -250,7 +283,7 @@ class VendasTest extends TestCase
             ->assertHasNoTableActionErrors();
 
         $sale = Sale::query()->where('sales_order_id', $order->id)->firstOrFail();
-        $this->assertSame(SalesOrderStatus::Confirmed, $order->refresh()->status);
+        $this->assertSame(SalesOrderStatus::Pedido, $order->refresh()->status);
 
         $this->actingAs($admin)
             ->get("/admin/{$company->id}/sales")
@@ -290,7 +323,7 @@ class VendasTest extends TestCase
         $this->assertTrue($reader->can('view', $order));
         $this->assertFalse($reader->can('confirm', $order));
         $this->assertFalse($admin->can('confirm', $order->refresh()));
-        $this->assertFalse($admin->can('update', $order->refresh()));
+        $this->assertTrue($admin->can('update', $order->refresh()));
         $this->assertTrue($reader->can('view', $sale));
         $this->assertFalse($admin->can('update', $sale));
         $this->assertSame(

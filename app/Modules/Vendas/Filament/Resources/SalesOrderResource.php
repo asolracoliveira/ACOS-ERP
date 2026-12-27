@@ -50,8 +50,15 @@ class SalesOrderResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Cliente e negociação')
+                Section::make('Negociação do pedido')
                     ->schema([
+                        Forms\Components\Select::make('status')
+                            ->label('Status')
+                            ->options(SalesOrderStatus::options())
+                            ->default(SalesOrderStatus::Orcamento->value)
+                            ->required()
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Select::make('customer_id')
                             ->label('Cliente')
                             ->options(fn (): array => Customer::query()
@@ -61,7 +68,8 @@ class SalesOrderResource extends Resource
                                 ->all())
                             ->searchable()
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\Select::make('seller_id')
                             ->label('Vendedor')
                             ->options(fn (): array => Seller::query()
@@ -71,14 +79,17 @@ class SalesOrderResource extends Resource
                                 ->all())
                             ->searchable()
                             ->nullable()
-                            ->native(false),
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('issue_date')
                             ->label('Data do pedido')
                             ->default(fn (): string => today()->toDateString())
-                            ->required(),
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('expected_delivery_date')
                             ->label('Prazo de entrega')
-                            ->nullable(),
+                            ->nullable()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Select::make('payment_method_id')
                             ->label('Forma de pagamento')
                             ->options(fn (): array => PaymentMethod::query()
@@ -89,11 +100,8 @@ class SalesOrderResource extends Resource
                                 ->all())
                             ->searchable()
                             ->nullable()
-                            ->native(false),
-                        Forms\Components\TextInput::make('payment_terms')
-                            ->label('Condições / prazos de pagamento')
-                            ->placeholder('Ex.: 30/60/90 dias')
-                            ->maxLength(255),
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('installments')
                             ->label('Parcelas')
                             ->numeric()
@@ -101,11 +109,18 @@ class SalesOrderResource extends Resource
                             ->minValue(1)
                             ->maxValue(120)
                             ->default(1)
-                            ->required(),
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('payment_terms')
+                            ->label('Condições / prazos de pagamento')
+                            ->placeholder('Ex.: 30/60/90 dias')
+                            ->maxLength(255)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\DatePicker::make('first_due_date')
                             ->label('1º vencimento')
                             ->default(fn (): string => today()->toDateString())
-                            ->nullable(),
+                            ->nullable()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('interval_days')
                             ->label('Intervalo entre parcelas (dias)')
                             ->numeric()
@@ -113,35 +128,39 @@ class SalesOrderResource extends Resource
                             ->minValue(1)
                             ->maxValue(365)
                             ->default(30)
-                            ->required(),
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        MoneyInput::make('discount_cents', 'Desconto')
+                            ->default(0)
+                            ->helperText('O total é recalculado a partir dos itens do pedido ao salvar.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Textarea::make('negotiation_notes')
                             ->label('Informações da negociação')
                             ->rows(3)
-                            ->columnSpanFull(),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 9]),
                     ])
-                    ->columns(3),
-                Section::make('Valores')
-                    ->schema([
-                        MoneyInput::make('discount_cents', 'Desconto')
-                            ->default(0)
-                            ->helperText('O total é recalculado a partir dos itens do pedido ao salvar.'),
-                    ]),
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
             ->defaultSort('number', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('number')
                     ->label('Nº')
                     ->formatStateUsing(fn (int|string $state): string => sprintf('#%04d', (int) $state))
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('customer.name')
                     ->label('Cliente')
-                    ->searchable()
-                    ->wrap(),
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('seller.name')
                     ->label('Vendedor')
                     ->placeholder('—')
@@ -150,21 +169,25 @@ class SalesOrderResource extends Resource
                     ->label('Status')
                     ->badge()
                     ->formatStateUsing(fn (?SalesOrderStatus $state): string => $state?->label() ?? '—')
-                    ->color(fn (?SalesOrderStatus $state): string => $state?->color() ?? 'gray'),
+                    ->color(fn (?SalesOrderStatus $state): string => $state?->color() ?? 'gray')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('issue_date')
                     ->label('Data')
                     ->date('d/m/Y')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('paymentMethod.name')
                     ->label('Forma de pagamento')
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('payment_terms')
                     ->label('Condições / prazos')
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('installments')
                     ->label('Parcelas')
-                    ->formatStateUsing(fn (int|string $state): string => ((int) $state).'x'),
+                    ->formatStateUsing(fn (int|string $state): string => ((int) $state).'x')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('first_due_date')
                     ->label('1º vencimento')
                     ->date('d/m/Y')
@@ -178,19 +201,15 @@ class SalesOrderResource extends Resource
                 Tables\Columns\TextColumn::make('total_cents')
                     ->label('Total')
                     ->money('BRL', divideBy: 100)
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('sale.number')
                     ->label('Venda')
                     ->formatStateUsing(fn (int|string|null $state): string => $state !== null ? sprintf('#%04d', (int) $state) : '—')
                     ->placeholder('—')
                     ->toggleable(),
             ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('status')
-                    ->label('Status')
-                    ->options(SalesOrderStatus::options()),
-                Tables\Filters\TrashedFilter::make(),
-            ])
+            ->filters([])
             ->recordActions([
                 EditAction::make()
                     ->iconButton()
@@ -202,7 +221,7 @@ class SalesOrderResource extends Resource
                     ->iconButton()
                     ->requiresConfirmation()
                     ->modalHeading('Confirmar pedido de venda')
-                    ->modalDescription(fn (SalesOrder $record): string => 'Ao confirmar, o pedido será convertido em venda com todos os itens, prazos e condições de pagamento.')
+                    ->modalDescription('Ao confirmar, o pedido será convertido em venda com todos os itens, prazos e condições de pagamento.')
                     ->visible(fn (SalesOrder $record): bool => (bool) auth()->user()?->can('confirm', $record))
                     ->action(function (SalesOrder $record): void {
                         abort_unless((bool) auth()->user()?->can('confirm', $record), 403);
@@ -222,7 +241,8 @@ class SalesOrderResource extends Resource
                     ->iconButton()
                     ->requiresConfirmation()
                     ->visible(fn (SalesOrder $record): bool => (bool) auth()->user()?->can('update', $record)
-                        && $record->status === SalesOrderStatus::Draft)
+                        && $record->status->isEditable()
+                        && ! $record->sale()->exists())
                     ->action(function (SalesOrder $record): void {
                         abort_unless((bool) auth()->user()?->can('update', $record), 403);
 

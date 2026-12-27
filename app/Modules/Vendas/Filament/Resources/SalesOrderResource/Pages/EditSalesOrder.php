@@ -2,7 +2,7 @@
 
 namespace App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages;
 
-use App\Modules\Vendas\Enums\SalesOrderStatus;
+use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Vendas\Filament\Resources\SaleResource;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource;
 use App\Modules\Vendas\Services\SaleService;
@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditSalesOrder extends EditRecord
 {
+    use HasCadastroFormLayout;
+
     protected static string $resource = SalesOrderResource::class;
 
     protected function getHeaderActions(): array
@@ -43,7 +45,8 @@ class EditSalesOrder extends EditRecord
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->requiresConfirmation()
-                ->visible(fn (): bool => $this->getRecord()->status === SalesOrderStatus::Draft
+                ->visible(fn (): bool => $this->getRecord()->status->isEditable()
+                    && ! $this->getRecord()->sale()->exists()
                     && (bool) auth()->user()?->can('update', $this->getRecord()))
                 ->action(function (): void {
                     app(SaleService::class)->cancelOrder($this->getRecord(), auth()->user());

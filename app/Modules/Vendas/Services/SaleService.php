@@ -39,16 +39,10 @@ class SaleService
             $paymentMethod = $this->resolvePaymentMethod($company, $data['payment_method_id'] ?? null);
             $status = $this->enumValue(
                 SalesOrderStatus::class,
-                $data['status'] ?? SalesOrderStatus::Draft->value,
+                $data['status'] ?? SalesOrderStatus::Orcamento->value,
                 'status',
                 'Status de pedido de venda inválido.',
             );
-
-            if ($status !== SalesOrderStatus::Draft) {
-                throw ValidationException::withMessages([
-                    'status' => 'Novos pedidos de venda devem ser criados como rascunho.',
-                ]);
-            }
 
             $issueDate = filled($data['issue_date'] ?? null)
                 ? $this->parseDate($data['issue_date'], 'issue_date')
@@ -179,9 +173,15 @@ class SaleService
         return DB::transaction(function () use ($order, $user): Sale {
             $locked = SalesOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($locked->status !== SalesOrderStatus::Draft) {
+            if (! $locked->status->isConfirmable()) {
                 throw ValidationException::withMessages([
-                    'status' => 'Somente pedidos em rascunho podem ser confirmados.',
+                    'status' => 'Pedidos finalizados ou cancelados não podem ser confirmados.',
+                ]);
+            }
+
+            if ($locked->sale()->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Este pedido já foi convertido em venda.',
                 ]);
             }
 
@@ -251,7 +251,7 @@ class SaleService
             }
 
             $locked->update([
-                'status' => SalesOrderStatus::Confirmed->value,
+                'status' => SalesOrderStatus::Pedido->value,
                 'confirmed_at' => $confirmedAt,
                 'updated_by' => $actorId,
             ]);
@@ -268,14 +268,20 @@ class SaleService
         return DB::transaction(function () use ($order, $user): SalesOrder {
             $locked = SalesOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($locked->status !== SalesOrderStatus::Draft) {
+            if (! $locked->status->isEditable()) {
                 throw ValidationException::withMessages([
-                    'status' => 'Somente pedidos em rascunho podem ser cancelados.',
+                    'status' => 'Pedidos finalizados ou cancelados não podem ser cancelados.',
+                ]);
+            }
+
+            if ($locked->sale()->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Este pedido já foi convertido em venda e não pode ser cancelado.',
                 ]);
             }
 
             $locked->update([
-                'status' => SalesOrderStatus::Cancelled->value,
+                'status' => SalesOrderStatus::Cancelado->value,
                 'updated_by' => $user?->getKey() ?? auth()->id(),
             ]);
 
@@ -372,9 +378,9 @@ class SaleService
      */
     protected function assertItemsEditable(SalesOrder $order): void
     {
-        if (! $order->isEditable()) {
+        if (! $order->canEditItems()) {
             throw ValidationException::withMessages([
-                'status' => 'Não é possível alterar itens de um pedido confirmado ou cancelado.',
+                'status' => 'Não é possível alterar itens de um pedido já convertido em venda, finalizado ou cancelado.',
             ]);
         }
     }

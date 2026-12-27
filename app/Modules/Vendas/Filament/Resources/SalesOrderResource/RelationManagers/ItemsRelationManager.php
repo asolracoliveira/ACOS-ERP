@@ -142,6 +142,6 @@ class ItemsRelationManager extends RelationManager
     {
         $order = $this->order();
 
-        return (bool) auth()->user()?->can('update', $order) && $order->isEditable();
+        return (bool) auth()->user()?->can('update', $order) && $order->canEditItems();
     }
 }
