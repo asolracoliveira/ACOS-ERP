@@ -138,7 +138,9 @@ class ListCustomers extends ListRecords
             return null;
         }
 
-        $query = Customer::query()->where('company_id', $company->getKey());
+        $summaryQuery = Customer::query()->where('company_id', $company->getKey());
+        $this->applyCustomerFilters($summaryQuery, includeStatus: false);
+        $this->applySearchToTableQuery($summaryQuery);
 
         $columnConfig = collect($this->tableColumns)
             ->filter(fn (array $column): bool => ($column['type'] ?? null) === 'column'
@@ -180,9 +182,9 @@ class ListCustomers extends ListRecords
             ->all();
 
         return view('filament.resources.customers.pages.list-customers-header', [
-            'total' => (clone $query)->count(),
-            'active' => (clone $query)->where('is_active', true)->count(),
-            'inactive' => (clone $query)->where('is_active', false)->count(),
+            'total' => (clone $summaryQuery)->count(),
+            'active' => (clone $summaryQuery)->where('is_active', true)->count(),
+            'inactive' => (clone $summaryQuery)->where('is_active', false)->count(),
             'createUrl' => CustomerResource::getUrl('create'),
             'tableSearch' => (string) $this->tableSearch,
             'typeFilter' => $this->typeFilter,
@@ -242,14 +244,21 @@ class ListCustomers extends ListRecords
             return $query;
         }
 
+        return $this->applyCustomerFilters($query);
+    }
+
+    protected function applyCustomerFilters(Builder $query, bool $includeStatus = true): Builder
+    {
         if ($this->typeFilter !== '') {
             $query->where('person_type', $this->typeFilter);
         }
 
-        if ($this->statusFilter === 'active') {
-            $query->where('is_active', true);
-        } elseif ($this->statusFilter === 'inactive') {
-            $query->where('is_active', false);
+        if ($includeStatus) {
+            if ($this->statusFilter === 'active') {
+                $query->where('is_active', true);
+            } elseif ($this->statusFilter === 'inactive') {
+                $query->where('is_active', false);
+            }
         }
 
         if ($this->cityFilter !== '') {

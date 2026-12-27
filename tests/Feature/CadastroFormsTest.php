@@ -669,4 +669,91 @@ class CadastroFormsTest extends TestCase
         );
         $this->assertSame($reorderedAgain, $secondOrder);
     }
+
+    public function test_customer_summary_cards_follow_type_and_other_filters(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $company->customers()->create([
+            'name' => 'PF Ativo São Paulo',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => true,
+            'address_city' => 'São Paulo',
+            'address_state' => 'SP',
+            'address_district' => 'Centro',
+        ]);
+        $company->customers()->create([
+            'name' => 'PF Inativo São Paulo',
+            'person_type' => PersonType::Individual->value,
+            'is_active' => false,
+            'address_city' => 'São Paulo',
+            'address_state' => 'SP',
+            'address_district' => 'Moema',
+        ]);
+        $company->customers()->create([
+            'name' => 'PJ Ativo Curitiba',
+            'person_type' => PersonType::LegalEntity->value,
+            'is_active' => true,
+            'address_city' => 'Curitiba',
+            'address_state' => 'PR',
+            'address_district' => 'Batel',
+        ]);
+        $company->customers()->create([
+            'name' => 'PJ Inativo Curitiba',
+            'person_type' => PersonType::LegalEntity->value,
+            'is_active' => false,
+            'address_city' => 'Curitiba',
+            'address_state' => 'PR',
+            'address_district' => 'Centro',
+        ]);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $component = Livewire::test(ListCustomers::class);
+        $assertSummary = function (int $total, int $active, int $inactive) use ($component): void {
+            $html = $component->html();
+
+            $this->assertMatchesRegularExpression('/data-summary="total">\s*'.$total.'\s*</', $html);
+            $this->assertMatchesRegularExpression('/data-summary="active">\s*'.$active.'\s*</', $html);
+            $this->assertMatchesRegularExpression('/data-summary="inactive">\s*'.$inactive.'\s*</', $html);
+        };
+
+        $assertSummary(4, 2, 2);
+
+        $component->set('typeFilter', 'individual');
+        $assertSummary(2, 1, 1);
+
+        $component->set('typeFilter', 'legal_entity');
+        $assertSummary(2, 1, 1);
+
+        $component->set('typeFilter', '');
+        $component->set('cityFilter', 'São Paulo|SP');
+        $assertSummary(2, 1, 1);
+
+        $component->set('districtFilter', 'Centro');
+        $assertSummary(1, 1, 0);
+
+        $component->set('districtFilter', '');
+        $component->set('cityFilter', '');
+        $component->set('statusFilter', 'active')
+            ->assertSeeText('PF Ativo São Paulo')
+            ->assertSeeText('PJ Ativo Curitiba')
+            ->assertDontSeeText('PF Inativo São Paulo');
+        $assertSummary(4, 2, 2);
+
+        $component->set('statusFilter', '')
+            ->set('tableSearch', 'PF')
+            ->assertSeeText('PF Ativo São Paulo')
+            ->assertDontSeeText('PJ Ativo Curitiba');
+        $assertSummary(2, 1, 1);
+
+        $component->call('resetCustomerFilters');
+        $assertSummary(2, 1, 1);
+
+        $component->set('tableSearch', '');
+        $assertSummary(4, 2, 2);
+    }
 }
