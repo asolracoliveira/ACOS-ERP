@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Modules\Financeiro\Enums;
+
+enum PaymentMethodType: string
+{
+    case Cash = 'cash';
+    case Pix = 'pix';
+    case CreditCard = 'credit_card';
+    case DebitCard = 'debit_card';
+    case BankTransfer = 'bank_transfer';
+    case Boleto = 'boleto';
+    case Other = 'other';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Cash => 'Dinheiro',
+            self::Pix => 'PIX',
+            self::CreditCard => 'Cartão de crédito',
+            self::DebitCard => 'Cartão de débito',
+            self::BankTransfer => 'Transferência bancária',
+            self::Boleto => 'Boleto',
+            self::Other => 'Outro',
+        };
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        $options = [];
+
+        foreach (self::cases() as $case) {
+            $options[$case->value] = $case->label();
+        }
+
+        return $options;
+    }
+}
