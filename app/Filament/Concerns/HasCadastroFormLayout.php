@@ -17,7 +17,7 @@ trait HasCadastroFormLayout
     public function getSubheading(): string|Htmlable|null
     {
         return $this instanceof CreateRecord
-            ? 'Preencha os dados e cadastre. Você pode editar depois.'
+            ? null
             : 'Atualize os dados cadastrais e salve as alterações.';
     }
 

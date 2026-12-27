@@ -211,6 +211,7 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('Cliente novo')
             ->assertSeeText('Novo Cliente')
             ->assertDontSeeText('Novo cliente')
+            ->assertDontSeeText('Preencha os dados e cadastre. Você pode editar depois.')
             ->assertDontSeeText('Criar Cliente')
             ->assertSeeText('Salvar e inserir novo')
             ->assertDontSeeText('Salvar e criar outro');
