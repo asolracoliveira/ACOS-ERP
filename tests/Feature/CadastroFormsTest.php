@@ -513,4 +513,112 @@ class CadastroFormsTest extends TestCase
         $this->assertTrue($component->instance()->isTableColumnToggledHidden('email'));
         $this->assertFalse($component->instance()->isTableColumnToggledHidden('code'));
     }
+
+    public function test_customer_list_can_reorder_columns_and_reset_order(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $company->customers()->create(['name' => 'Cliente Ordem']);
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/customers")
+            ->assertOk()
+            ->assertSeeText('Arraste pela alça ou use as setas para reordenar.')
+            ->assertSee('x-sortable', false)
+            ->assertSee('x-sortable-handle', false)
+            ->assertSee('moveCustomerColumn', false);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+        $this->actingAs($admin);
+
+        $component = Livewire::test(ListCustomers::class);
+
+        $columnNames = fn (): array => array_map(
+            fn ($column): string => $column->getName(),
+            array_values($component->instance()->getTable()->getColumns()),
+        );
+
+        $defaultOrder = [
+            'code',
+            'person_type',
+            'name',
+            'document',
+            'contact_phone',
+            'address_city',
+            'email',
+            'is_active',
+            'created_at',
+        ];
+
+        $this->assertSame($defaultOrder, $columnNames());
+
+        $component->call('reorderCustomerColumns', [
+            'column::code',
+            'column::name',
+            'column::person_type',
+            'column::contact_phone',
+            'column::document',
+            'column::address_city',
+            'column::email',
+            'column::is_active',
+            'column::created_at',
+        ]);
+
+        $reordered = [
+            'code',
+            'name',
+            'person_type',
+            'contact_phone',
+            'document',
+            'address_city',
+            'email',
+            'is_active',
+            'created_at',
+        ];
+
+        $this->assertSame($reordered, $columnNames());
+
+        $component->call('toggleCustomerColumn', 'email');
+        $this->assertFalse($component->instance()->isTableColumnToggledHidden('email'));
+        $this->assertSame($reordered, $columnNames());
+
+        $component->call('moveCustomerColumn', 'person_type', 'down');
+        $this->assertSame([
+            'code',
+            'name',
+            'contact_phone',
+            'person_type',
+            'document',
+            'address_city',
+            'email',
+            'is_active',
+            'created_at',
+        ], $columnNames());
+
+        $component->call('resetCustomerColumns');
+        $this->assertSame($defaultOrder, $columnNames());
+        $this->assertTrue($component->instance()->isTableColumnToggledHidden('email'));
+
+        $component->call('moveCustomerColumn', 'code', 'down');
+        $reorderedAgain = [
+            'person_type',
+            'code',
+            'name',
+            'document',
+            'contact_phone',
+            'address_city',
+            'email',
+            'is_active',
+            'created_at',
+        ];
+        $this->assertSame($reorderedAgain, $columnNames());
+
+        $second = Livewire::test(ListCustomers::class);
+        $secondOrder = array_map(
+            fn ($column): string => $column->getName(),
+            array_values($second->instance()->getTable()->getColumns()),
+        );
+        $this->assertSame($reorderedAgain, $secondOrder);
+    }
 }

@@ -139,19 +139,77 @@
                 </button>
 
                 <div id="acos-customer-columns" class="acos-filter-panel acos-columns-panel" x-show="open" x-cloak>
-                    <p class="acos-columns-title">Colunas visíveis</p>
+                    <p class="acos-columns-title">Colunas e ordem</p>
+                    <p class="acos-columns-hint">Arraste pela alça ou use as setas para reordenar.</p>
 
-                    <div class="acos-columns-list">
-                        @forelse ($toggleableColumns as $column)
-                            <label class="acos-column-option">
-                                <input
-                                    type="checkbox"
-                                    class="acos-column-checkbox"
-                                    @checked($column['isToggled'])
-                                    wire:click="toggleCustomerColumn('{{ $column['name'] }}')"
+                    <div
+                        class="acos-columns-list"
+                        x-sortable
+                        x-on:end.stop="$wire.reorderCustomerColumns($event.target.sortable.toArray())"
+                        data-sortable-animation-duration="180"
+                    >
+                        @forelse ($columnConfig as $column)
+                            <div
+                                class="acos-column-item"
+                                x-sortable-item="column::{{ $column['name'] }}"
+                                wire:key="acos-column-{{ $column['name'] }}"
+                            >
+                                <button
+                                    type="button"
+                                    class="acos-column-handle"
+                                    x-sortable-handle
+                                    aria-hidden="true"
+                                    tabindex="-1"
+                                    title="Arrastar para reordenar"
                                 >
-                                <span>{{ $column['label'] }}</span>
-                            </label>
+                                    <svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle cx="9" cy="6" r="1.4"/>
+                                        <circle cx="15" cy="6" r="1.4"/>
+                                        <circle cx="9" cy="12" r="1.4"/>
+                                        <circle cx="15" cy="12" r="1.4"/>
+                                        <circle cx="9" cy="18" r="1.4"/>
+                                        <circle cx="15" cy="18" r="1.4"/>
+                                    </svg>
+                                </button>
+
+                                <label class="acos-column-option">
+                                    <input
+                                        type="checkbox"
+                                        class="acos-column-checkbox"
+                                        @checked($column['isToggled'])
+                                        @disabled(! $column['isToggleable'])
+                                        wire:click="toggleCustomerColumn('{{ $column['name'] }}')"
+                                    >
+                                    <span>{{ $column['label'] }}</span>
+                                </label>
+
+                                <div class="acos-column-move">
+                                    <button
+                                        type="button"
+                                        class="acos-column-move-button"
+                                        wire:click="moveCustomerColumn('{{ $column['name'] }}', 'up')"
+                                        @disabled($loop->first)
+                                        aria-label="Mover {{ $column['label'] }} para cima"
+                                        title="Mover para cima"
+                                    >
+                                        <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5"/>
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="acos-column-move-button"
+                                        wire:click="moveCustomerColumn('{{ $column['name'] }}', 'down')"
+                                        @disabled($loop->last)
+                                        aria-label="Mover {{ $column['label'] }} para baixo"
+                                        title="Mover para baixo"
+                                    >
+                                        <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
                         @empty
                             <p class="acos-columns-empty">Nenhuma coluna configurável.</p>
                         @endforelse

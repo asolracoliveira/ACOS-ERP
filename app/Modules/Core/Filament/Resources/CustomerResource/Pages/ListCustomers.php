@@ -65,6 +65,48 @@ class ListCustomers extends ListRecords
         $this->applyTableColumnManager();
     }
 
+    public function reorderCustomerColumns(array $ids): void
+    {
+        $names = [];
+
+        foreach ($ids as $id) {
+            if (! is_string($id) || trim($id) === '') {
+                continue;
+            }
+
+            $names[] = str_contains($id, '::') ? explode('::', $id, 2)[1] : $id;
+        }
+
+        $this->applyCustomerColumnOrder($names);
+    }
+
+    public function moveCustomerColumn(string $name, string $direction): void
+    {
+        $columns = $this->tableColumns;
+
+        $index = collect($columns)->search(
+            fn (array $column): bool => ($column['type'] ?? null) === 'column'
+                && ($column['name'] ?? null) === $name,
+        );
+
+        if ($index === false) {
+            return;
+        }
+
+        $target = $direction === 'up' ? $index - 1 : $index + 1;
+
+        if ($target < 0 || $target >= count($columns)) {
+            return;
+        }
+
+        [$columns[$index], $columns[$target]] = [$columns[$target], $columns[$index]];
+
+        $this->applyCustomerColumnOrder(array_map(
+            fn (array $column): string => (string) ($column['name'] ?? ''),
+            $columns,
+        ));
+    }
+
     public function resetCustomerColumns(): void
     {
         $this->resetTableColumnManager();
@@ -80,14 +122,15 @@ class ListCustomers extends ListRecords
 
         $query = Customer::query()->where('company_id', $company->getKey());
 
-        $toggleableColumns = collect($this->tableColumns)
+        $columnConfig = collect($this->tableColumns)
             ->filter(fn (array $column): bool => ($column['type'] ?? null) === 'column'
-                && ($column['isToggleable'] ?? false)
+                && filled($column['label'] ?? null)
                 && ! ($column['isHidden'] ?? false))
             ->map(fn (array $column): array => [
                 'name' => (string) $column['name'],
                 'label' => (string) $column['label'],
                 'isToggled' => (bool) ($column['isToggled'] ?? false),
+                'isToggleable' => (bool) ($column['isToggleable'] ?? false),
             ])
             ->values()
             ->all();
@@ -104,8 +147,43 @@ class ListCustomers extends ListRecords
             'activeFilterCount' => collect([$this->typeFilter, $this->statusFilter, $this->trashedFilter])
                 ->filter(fn (string $value): bool => filled($value))
                 ->count(),
-            'toggleableColumns' => $toggleableColumns,
+            'columnConfig' => $columnConfig,
         ]);
+    }
+
+    /**
+     * @param  list<string>  $names
+     */
+    protected function applyCustomerColumnOrder(array $names): void
+    {
+        $columnsByKey = [];
+
+        foreach ($this->tableColumns as $column) {
+            $type = (string) ($column['type'] ?? 'column');
+            $name = (string) ($column['name'] ?? '');
+
+            if ($name !== '') {
+                $columnsByKey[$type.'::'.$name] = $column;
+            }
+        }
+
+        $ordered = [];
+
+        foreach ($names as $name) {
+            $key = 'column::'.$name;
+
+            if (isset($columnsByKey[$key])) {
+                $ordered[] = $columnsByKey[$key];
+                unset($columnsByKey[$key]);
+            }
+        }
+
+        foreach ($columnsByKey as $column) {
+            $ordered[] = $column;
+        }
+
+        $this->tableColumns = array_values($ordered);
+        $this->applyTableColumnManager($this->tableColumns, wasReordered: true);
     }
 
     protected function getTableQuery(): Builder|Relation|null
