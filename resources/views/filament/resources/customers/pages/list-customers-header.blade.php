@@ -3,7 +3,6 @@
         <div class="acos-list-heading">
             <p class="acos-eyebrow">Cadastro</p>
             <h1 class="acos-page-title">Clientes</h1>
-            <p class="acos-page-description">Consulte e gerencie os clientes da empresa.</p>
         </div>
 
         <div class="acos-summary-cards" aria-label="Resumo de clientes">

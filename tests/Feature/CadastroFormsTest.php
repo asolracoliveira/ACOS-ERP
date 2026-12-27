@@ -342,6 +342,7 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('Ativos')
             ->assertSeeText('Inativos')
             ->assertSeeText('Lista de Clientes')
+            ->assertDontSeeText('Consulte e gerencie os clientes da empresa.')
             ->assertSee('Novo cliente')
             ->assertSee('Buscar cliente por Nome, Nome fantasia, Razão social, Telefone, CPF ou CNPJ', false);
 
