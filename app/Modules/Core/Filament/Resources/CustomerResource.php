@@ -9,6 +9,7 @@ use App\Modules\Core\Filament\Support\CadastroForm;
 use App\Modules\Core\Filament\Support\CadastroTable;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -56,6 +57,13 @@ class CustomerResource extends Resource
             ->reorderableColumns()
             ->columns(CadastroTable::partyColumns('Cliente'))
             ->recordActions([
+                Action::make('print')
+                    ->label('Imprimir / PDF')
+                    ->icon('heroicon-o-printer')
+                    ->iconButton()
+                    ->url(fn (Customer $record): string => route('customers.print', $record))
+                    ->openUrlInNewTab()
+                    ->visible(fn (Customer $record): bool => ! $record->trashed() && (bool) auth()->user()?->can('view', $record)),
                 EditAction::make()
                     ->iconButton()
                     ->color('warning'),
