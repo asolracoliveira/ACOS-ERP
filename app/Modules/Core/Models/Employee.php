@@ -43,8 +43,6 @@ class Employee extends Model
 {
     use Auditable, BelongsToCompany, HasAutoCode, HasPartyAttributes, HasUuids, SoftDeletes;
 
-    public const AUTO_CODE_PREFIX = 'FUN';
-
     /**
      * Get the attributes that should be cast.
      *

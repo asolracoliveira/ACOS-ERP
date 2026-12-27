@@ -19,12 +19,12 @@ class EstoqueTest extends TestCase
         $companyB = Company::factory()->create();
 
         $productA = $companyA->products()->create([
-            'sku' => 'SKU-A',
+            'sku' => '0001',
             'name' => 'Produto A',
         ]);
 
         $companyB->products()->create([
-            'sku' => 'SKU-B',
+            'sku' => '0001',
             'name' => 'Produto B',
         ]);
 

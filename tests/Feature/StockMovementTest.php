@@ -137,7 +137,7 @@ class StockMovementTest extends TestCase
         ]);
 
         $product = $company->products()->create(array_merge([
-            'sku' => 'SKU-1',
+            'sku' => '0001',
             'name' => 'Produto teste',
             'unit' => 'un',
         ], $productOverrides));

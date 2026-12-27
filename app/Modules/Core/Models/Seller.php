@@ -48,8 +48,6 @@ class Seller extends Model
 {
     use Auditable, BelongsToCompany, HasAutoCode, HasPartyAttributes, HasUuids, SoftDeletes;
 
-    public const AUTO_CODE_PREFIX = 'VEN';
-
     /**
      * Get the attributes that should be cast.
      *

@@ -48,8 +48,6 @@ class Supplier extends Model
 {
     use Auditable, BelongsToCompany, HasAutoCode, HasPartyAttributes, HasUuids, SoftDeletes;
 
-    public const AUTO_CODE_PREFIX = 'FOR';
-
     /**
      * Get the attributes that should be cast.
      *

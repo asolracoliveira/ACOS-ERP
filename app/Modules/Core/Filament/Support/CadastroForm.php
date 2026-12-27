@@ -28,10 +28,9 @@ class CadastroForm
         string $entityLabel,
         bool $withSupplyType = false,
         bool $withSellerFields = false,
-        bool $numericCode = false,
     ): Section {
         $fields = [
-            self::codeField($numericCode),
+            self::codeField(),
             self::personTypeField($entityLabel),
             self::statusField(),
             self::nameField(),
@@ -134,12 +133,16 @@ class CadastroForm
         return ['default' => 12, 'sm' => $sm, 'lg' => $lg];
     }
 
-    private static function codeField(bool $numericCode = false): Forms\Components\TextInput
+    private static function codeField(): Forms\Components\TextInput
     {
-        $field = Forms\Components\TextInput::make('code')
+        return Forms\Components\TextInput::make('code')
             ->label('Código')
-            ->placeholder($numericCode ? 'Automático (ex.: 0001)' : 'Automático')
+            ->placeholder('Automático (ex.: 0001)')
             ->maxLength(30)
+            ->regex('/^\d{4,}$/')
+            ->validationMessages([
+                'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
+            ])
             ->unique(
                 ignoreRecord: true,
                 modifyRuleUsing: function (Unique $rule): Unique {
@@ -149,16 +152,6 @@ class CadastroForm
                 },
             )
             ->columnSpan(self::span(3));
-
-        if ($numericCode) {
-            $field
-                ->regex('/^\d{4,}$/')
-                ->validationMessages([
-                    'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
-                ]);
-        }
-
-        return $field;
     }
 
     private static function personTypeField(string $entityLabel): Forms\Components\Select

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Concerns;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 trait HasAutoCode
@@ -13,7 +14,6 @@ trait HasAutoCode
                 return;
             }
 
-            $prefix = static::AUTO_CODE_PREFIX;
             $companyId = $model->getAttribute('company_id');
 
             $query = static::withTrashed()
@@ -25,27 +25,35 @@ trait HasAutoCode
 
             $max = 0;
 
-            if ($prefix === '') {
-                foreach ($query->pluck('code') as $code) {
-                    if (ctype_digit((string) $code)) {
-                        $max = max($max, (int) $code);
-                    }
-                }
-
-                $model->setAttribute('code', sprintf('%04d', $max + 1));
-
-                return;
-            }
-
-            $query->where('code', 'like', $prefix.'-%');
-
             foreach ($query->pluck('code') as $code) {
-                if (preg_match('/^'.preg_quote($prefix, '/').'-(\d+)$/', (string) $code, $matches) === 1) {
-                    $max = max($max, (int) $matches[1]);
+                if (ctype_digit((string) $code)) {
+                    $max = max($max, (int) $code);
                 }
             }
 
-            $model->setAttribute('code', sprintf('%s-%04d', $prefix, $max + 1));
+            $model->setAttribute('code', sprintf('%04d', $max + 1));
         });
+    }
+
+    /**
+     * Normaliza o código para somente dígitos, no padrão 0001.
+     */
+    protected function code(): Attribute
+    {
+        return Attribute::make(
+            set: function (?string $value): ?string {
+                if (blank($value)) {
+                    return null;
+                }
+
+                $digits = preg_replace('/\D+/', '', $value) ?? '';
+
+                if ($digits === '') {
+                    return null;
+                }
+
+                return str_pad(ltrim($digits, '0') ?: '0', 4, '0', STR_PAD_LEFT);
+            },
+        );
     }
 }

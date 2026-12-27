@@ -13,6 +13,7 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -21,6 +22,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Validation\Rules\Unique;
 
 class ProductResource extends Resource
 {
@@ -46,8 +48,20 @@ class ProductResource extends Resource
                     ->schema([
                         Forms\Components\TextInput::make('sku')
                             ->label('SKU')
-                            ->required()
-                            ->maxLength(255),
+                            ->placeholder('Automático (ex.: 0001)')
+                            ->maxLength(30)
+                            ->regex('/^\d{4,}$/')
+                            ->validationMessages([
+                                'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
+                            ])
+                            ->unique(
+                                ignoreRecord: true,
+                                modifyRuleUsing: function (Unique $rule): Unique {
+                                    $tenant = Filament::getTenant();
+
+                                    return $tenant ? $rule->where('company_id', $tenant->getKey()) : $rule;
+                                },
+                            ),
                         Forms\Components\TextInput::make('name')
                             ->label('Nome')
                             ->required()

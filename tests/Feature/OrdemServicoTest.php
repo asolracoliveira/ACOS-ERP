@@ -131,8 +131,8 @@ class OrdemServicoTest extends TestCase
         $company = Company::factory()->create();
         $otherCompany = Company::factory()->create();
         $customer = $company->customers()->create(['name' => 'Cliente']);
-        $product = $company->products()->create(['sku' => 'P-1', 'name' => 'Peça', 'price_cents' => 10]);
-        $foreignProduct = $otherCompany->products()->create(['sku' => 'P-2', 'name' => 'Outra', 'price_cents' => 10]);
+        $product = $company->products()->create(['sku' => '0001', 'name' => 'Peça', 'price_cents' => 10]);
+        $foreignProduct = $otherCompany->products()->create(['sku' => '0001', 'name' => 'Outra', 'price_cents' => 10]);
         $service = app(ServiceOrderService::class);
 
         $order = $service->createServiceOrder($company, [

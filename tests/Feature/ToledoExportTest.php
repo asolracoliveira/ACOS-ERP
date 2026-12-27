@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Core\Models\Company;
 use App\Modules\Estoque\Services\Balanca\TxtItensExporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -55,16 +56,25 @@ class ToledoExportTest extends TestCase
     {
         $company = Company::factory()->create();
 
-        $company->products()->create([
-            'sku' => 'SKU-A',
-            'name' => 'Produto A',
-            'unit' => 'kg',
-        ]);
-
-        $company->products()->create([
-            'sku' => 'KS-42',
-            'name' => 'Produto B',
-            'unit' => 'un',
+        DB::table('products')->insert([
+            [
+                'id' => (string) Str::uuid(),
+                'company_id' => $company->id,
+                'sku' => 'SKU-A',
+                'name' => 'Produto A',
+                'unit' => 'kg',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'id' => (string) Str::uuid(),
+                'company_id' => $company->id,
+                'sku' => 'KS-42',
+                'name' => 'Produto B',
+                'unit' => 'un',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
         ]);
 
         $result = app(TxtItensExporter::class)->build($company);

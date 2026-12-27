@@ -136,7 +136,7 @@ class CoreFoundationTest extends TestCase
         $this->actingAs($user);
 
         $product = $company->products()->create([
-            'sku' => 'SKU-1',
+            'sku' => '0042',
             'name' => 'Produto',
         ]);
 
@@ -148,7 +148,7 @@ class CoreFoundationTest extends TestCase
         $this->assertNotNull($created);
         $this->assertSame($company->id, $created->company_id);
         $this->assertSame($user->id, $created->user_id);
-        $this->assertSame('SKU-1', $created->changes['new']['sku']);
+        $this->assertSame('0042', $created->changes['new']['sku']);
 
         $product->update(['name' => 'Produto Atualizado']);
 

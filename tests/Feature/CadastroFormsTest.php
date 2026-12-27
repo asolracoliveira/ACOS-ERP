@@ -42,10 +42,39 @@ class CadastroFormsTest extends TestCase
         $this->assertSame('0009', $manual->fresh()->code);
         $this->assertSame('0001', $customerB->fresh()->code);
 
-        $this->assertSame('FOR-0001', $companyA->suppliers()->create(['name' => 'Fornecedor'])->fresh()->code);
-        $this->assertSame('VEN-0001', $companyA->sellers()->create(['name' => 'Vendedor'])->fresh()->code);
-        $this->assertSame('TRA-0001', $companyA->carriers()->create(['name' => 'Transportadora'])->fresh()->code);
-        $this->assertSame('FUN-0001', $companyA->employees()->create(['name' => 'Funcionário'])->fresh()->code);
+        $this->assertSame('0001', $companyA->suppliers()->create(['name' => 'Fornecedor'])->fresh()->code);
+        $this->assertSame('0001', $companyA->sellers()->create(['name' => 'Vendedor'])->fresh()->code);
+        $this->assertSame('0001', $companyA->carriers()->create(['name' => 'Transportadora'])->fresh()->code);
+        $this->assertSame('0001', $companyA->employees()->create(['name' => 'Funcionário'])->fresh()->code);
+    }
+
+    public function test_all_cadastros_and_products_codes_are_numeric_only(): void
+    {
+        $company = Company::factory()->create();
+
+        $supplierFirst = $company->suppliers()->create(['name' => 'Fornecedor A']);
+        $supplierManual = $company->suppliers()->create(['name' => 'Fornecedor B', 'code' => 'FOR-ABC-7']);
+        $supplierNext = $company->suppliers()->create(['name' => 'Fornecedor C']);
+
+        $this->assertSame('0001', $supplierFirst->fresh()->code);
+        $this->assertSame('0007', $supplierManual->fresh()->code);
+        $this->assertSame('0008', $supplierNext->fresh()->code);
+
+        $seller = $company->sellers()->create(['name' => 'Vendedor', 'code' => 'VEN-42']);
+        $carrier = $company->carriers()->create(['name' => 'Transportadora']);
+        $employee = $company->employees()->create(['name' => 'Funcionário', 'code' => 'FUN-9']);
+
+        $this->assertSame('0042', $seller->fresh()->code);
+        $this->assertSame('0001', $carrier->fresh()->code);
+        $this->assertSame('0009', $employee->fresh()->code);
+
+        $productFirst = $company->products()->create(['name' => 'Produto A']);
+        $productManual = $company->products()->create(['name' => 'Produto B', 'sku' => 'ELET-42']);
+        $productNext = $company->products()->create(['name' => 'Produto C']);
+
+        $this->assertSame('0001', $productFirst->fresh()->sku);
+        $this->assertSame('0042', $productManual->fresh()->sku);
+        $this->assertSame('0043', $productNext->fresh()->sku);
     }
 
     public function test_customer_code_is_numeric_only_and_uses_zero_padded_pattern(): void

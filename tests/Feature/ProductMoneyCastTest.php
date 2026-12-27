@@ -15,7 +15,7 @@ class ProductMoneyCastTest extends TestCase
         $company = Company::factory()->create();
 
         $product = $company->products()->create([
-            'sku' => 'SKU-1',
+            'sku' => '0001',
             'name' => 'Produto',
             'price_cents' => 850.90,
             'cost_cents' => 540.35,
