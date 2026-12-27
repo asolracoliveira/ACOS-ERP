@@ -43,11 +43,6 @@
         .doc-title { text-align: right; }
         .doc-title h1 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
         .doc-title p { margin: 2px 0 0; color: #71717a; font-size: 12px; }
-        .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-        .badge {
-            display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
-            font-size: 11px; font-weight: 600; background: #f4f4f5; color: #3f3f46;
-        }
         .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin-bottom: 4px; }
         .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px; margin-bottom: 4px; }
         .span-2 { grid-column: span 2; }
@@ -71,7 +66,6 @@
             body { background: #fff; padding: 0; font-size: 11.5px; }
             .toolbar { display: none !important; }
             .sheet { max-width: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
-            .badge { border: 1px solid #d4d4d8; background: #fff; }
         }
         @media (max-width: 640px) {
             .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -126,16 +120,7 @@
         </div>
     </div>
 
-    <div class="badges">
-        <span class="badge">Tipo: {{ $personType }}</span>
-        <span class="badge">Situação: {{ $customer->is_active ? 'Ativo' : 'Inativo' }}</span>
-        @if ($taxpayer)
-            <span class="badge">Contribuinte: {{ $taxpayer }}</span>
-        @endif
-    </div>
-
     <div class="section">
-        <h2>Identificação</h2>
         <div class="grid-3">
             <div>
                 <span class="field-label">Código</span>
