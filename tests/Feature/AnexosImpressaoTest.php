@@ -8,11 +8,15 @@ use App\Modules\Core\Models\Attachment;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Services\AttachmentService;
 use App\Modules\OrdemServico\Enums\ServiceOrderItemType;
+use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\Pages\EditServiceOrder;
+use App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\RelationManagers\AttachmentsRelationManager;
 use App\Modules\OrdemServico\Services\ServiceOrderService;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class AnexosImpressaoTest extends TestCase
@@ -59,6 +63,40 @@ class AnexosImpressaoTest extends TestCase
         app(AttachmentService::class)->delete($attachment);
         Storage::disk('local')->assertMissing($attachment->path);
         $this->assertDatabaseMissing('attachments', ['id' => $attachment->id]);
+    }
+
+    public function test_service_order_attachment_upload_action_works_through_relation_manager(): void
+    {
+        Storage::fake('local');
+
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $customer = $company->customers()->create(['name' => 'Cliente']);
+        $this->actingAs($admin);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $order = app(ServiceOrderService::class)->createServiceOrder($company, [
+            'customer_id' => $customer->id,
+        ], $admin);
+
+        Livewire::test(AttachmentsRelationManager::class, [
+            'ownerRecord' => $order,
+            'pageClass' => EditServiceOrder::class,
+        ])
+            ->callTableAction('upload', data: [
+                'path' => [UploadedFile::fake()->createWithContent('laudo.pdf', "%PDF-1.4\n%fake-pdf\n")],
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $attachment = Attachment::query()->first();
+
+        $this->assertNotNull($attachment);
+        $this->assertSame($order->id, $attachment->attachable_id);
+        $this->assertSame('laudo.pdf', $attachment->original_name);
+        $this->assertStringStartsWith("attachments/{$company->id}/service-orders/{$order->id}/", $attachment->path);
+        Storage::disk('local')->assertExists($attachment->path);
     }
 
     public function test_attachment_service_rejects_disallowed_files_and_paths_outside_company(): void

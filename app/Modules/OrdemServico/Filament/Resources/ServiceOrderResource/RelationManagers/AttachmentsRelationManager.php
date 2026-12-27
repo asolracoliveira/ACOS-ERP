@@ -68,7 +68,7 @@ class AttachmentsRelationManager extends RelationManager
             ->headerActions([
                 Action::make('upload')
                     ->label('Anexar arquivo')
-                    ->icon('heroicon-o-paperclip')
+                    ->icon('heroicon-o-paper-clip')
                     ->visible(fn (): bool => $this->canManageAttachments())
                     ->schema([
                         Forms\Components\FileUpload::make('path')
