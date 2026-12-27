@@ -138,6 +138,7 @@ Borda 1px zinc-200, raio 16px, sombra `sm`, fundo branco. Cabeçalho com padding
 - Ações de linha: ícones com `aria-label`/tooltip (Editar, Imprimir, Excluir); ações de fluxo (status, faturar) agrupadas em menu “Mais ações” (`ActionGroup`). Ação de conversão de chamado permanece textual.
 - Estado vazio contextual: ícone em círculo zinc-100 (52px), título 15px/600, descrição 13px zinc-600 com orientação do próximo passo (ex.: “Cadastre clientes para vincular chamados…”).
 - Filtros e busca no topo do card; contagem “Exibindo X a Y de Z” e seletor de linhas por página.
+- **Lista de cadastros (padrão ACOSped):** botão de cabeçalho “Novo cliente/fornecedor/vendedor/transportadora/funcionário”; colunas visíveis **Código, Tipo (PF/PJ em badge), Cliente (nome fantasia para PJ), CPF/CNPJ formatado, Telefone formatado (celular/WhatsApp/fixo), Município-UF e Ações**; e-mail, ativo e data de criação ficam ocultos no gerenciador de colunas; ações de linha em ícones (editar âmbar, excluir rose; restaurar/excluir definitivamente quando aplicável). Funcionários: Código, Funcionário, CPF, Cargo, Telefone, Município-UF e Admissão.
 
 ### 5.4 Formulários (cadastros no estilo ACOSped)
 - Inspirados nos formulários do projeto irmão ACOSped: **um cartão** com cabeçalho “Identificação do cliente/fornecedor/vendedor/transportadora/funcionário”, grade densa de **12 colunas** (`Section::columns(12)->dense()`), ocupando a largura total do conteúdo.
