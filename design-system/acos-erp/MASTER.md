@@ -146,7 +146,7 @@ Borda 1px zinc-200, raio 16px, sombra `sm`, fundo branco. Cabeçalho com padding
 - Inputs: raio 12px, altura ~38px (44px em toque), fundo branco, borda zinc-300, placeholder zinc-400/500; foco com anel zinc-600 visível; inválido em rose.
 - Campos do cadastro de pessoas: Código (vazio = automático: cliente `0001` numérico com 4 dígitos; `FOR-0001`, `VEN-0001`, `TRA-0001` e `FUN-0001` para os demais; ou manual único por empresa — no cliente aceita somente números com 4+ dígitos, ex.: `0001`), Tipo de cliente/fornecedor com alternância PF/PJ ao vivo, Status (Ativo/Inativo), Nome/Razão social, Nome fantasia (PJ), CPF/CNPJ, RG, Data de nascimento, Gênero (PF), Contribuinte, Data de abertura, Inscrições estadual/municipal (PJ), Telefone fixo, E-mail, Celular, WhatsApp, CEP com preenchimento automático, Logradouro, Número, Complemento, Bairro, UF, Município pesquisável e Observações. Fornecedores incluem Tipo de fornecimento; vendedores incluem Comissão (%) e Cupom; funcionários incluem Cargo, Admissão, Salário e Demissão (regra demissão ≥ admissão).
 - **Localização:** `LocationService` consulta ViaCEP (CEP → logradouro/bairro/município/UF) ao sair do campo e o IBGE (municípios por UF) no Select pesquisável de Município, com cache (7 dias para CEP, 1 dia para municípios); UF limpa o município ao mudar.
-- Ações (`Cancelar`, `Salvar e criar outro`, `Criar/Salvar`) alinhadas à direita; subheading de orientação em criar/editar; primária escura, secundária branca.
+- Ações (`Cancelar`, `Salvar e criar outro`, `Salvar`) alinhadas à direita; breadcrumb da página de criação usa **Salvar** no lugar de “Criar” (via `HasCadastroFormLayout`), mantendo o título “Criar …”; subheading de orientação em criar/editar; primária escura, secundária branca.
 - Validação e mensagens vêm do Filament; o valor digitado é preservado após erro.
 
 ### 5.5 Botões e links
@@ -227,7 +227,7 @@ Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equ
 | `app/Modules/Core/Filament/Support/CadastroForm.php` | Formulário ACOSped compartilhado dos cadastros (12 colunas, CEP/UF/Município, PF/PJ) |
 | `app/Modules/Core/Services/LocationService.php` | ViaCEP + municípios IBGE com cache |
 | `app/Modules/Core/Concerns/HasAutoCode.php` | Código automático sequencial por empresa (`CLI-`, `FOR-`, `VEN-`, `TRA-`, `FUN-`) |
-| `app/Filament/Concerns/HasCadastroFormLayout.php` | Ações à direita e subheading nos formulários de cadastro |
+| `app/Filament/Concerns/HasCadastroFormLayout.php` | Ações à direita, subheading e breadcrumb/ação primária “Salvar” nos formulários de cadastro |
 | `resources/views/filament/auth/login.blade.php` | Login ACOS |
 | `public/fonts/instrument-sans/` | Fonte auto-hospedada + licença OFL |
 | `public/favicon.svg` | Favicon ACOS |
