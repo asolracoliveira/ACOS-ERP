@@ -342,7 +342,10 @@ class CadastroFormsTest extends TestCase
             ->assertSeeText('Ativos')
             ->assertSeeText('Inativos')
             ->assertSeeText('Lista de Clientes')
-            ->assertSeeText('Cadastro > Clientes')
+            ->assertSee('acos-list-breadcrumbs', false)
+            ->assertSee('acos-breadcrumb-parent', false)
+            ->assertSeeText('Cadastro')
+            ->assertSeeText('Clientes')
             ->assertDontSeeText('Consulte e gerencie os clientes da empresa.')
             ->assertSee('Novo cliente')
             ->assertSee('Buscar cliente por Nome, Nome fantasia, Razão social, Telefone, CPF ou CNPJ', false);

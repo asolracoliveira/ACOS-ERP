@@ -1700,6 +1700,15 @@
     margin-bottom: 0.25rem;
 }
 
+.acos-list-breadcrumbs.fi-breadcrumbs {
+    margin-bottom: 0.25rem;
+}
+
+.acos-breadcrumb-parent {
+    color: var(--acos-zinc-600);
+    transition: color var(--acos-duration) var(--acos-ease);
+}
+
 .acos-summary-cards {
     display: flex;
     flex-wrap: wrap;

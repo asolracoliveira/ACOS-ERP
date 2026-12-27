@@ -1,7 +1,20 @@
 <div class="acos-list-header">
     <div class="acos-list-top">
         <div class="acos-list-heading">
-            <h1 class="acos-page-title">Cadastro <span aria-hidden="true">&gt;</span> Clientes</h1>
+            <nav class="fi-breadcrumbs acos-list-breadcrumbs" aria-label="Navegação estrutural">
+                <ol class="fi-breadcrumbs-list">
+                    <li class="fi-breadcrumbs-item">
+                        <span class="acos-breadcrumb-parent">Cadastro</span>
+                    </li>
+                    <li class="fi-breadcrumbs-item">
+                        <svg class="fi-icon fi-breadcrumbs-item-separator fi-ltr" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/>
+                        </svg>
+                        <span class="fi-breadcrumbs-item-label" aria-current="page">Clientes</span>
+                    </li>
+                </ol>
+            </nav>
+            <h1 class="acos-page-title">Clientes</h1>
         </div>
 
         <div class="acos-summary-cards" aria-label="Resumo de clientes">
