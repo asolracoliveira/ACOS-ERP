@@ -11,6 +11,7 @@ use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
+use App\Modules\Financeiro\Filament\Resources\ChartOfAccountResource\Pages\ListChartOfAccounts;
 use App\Modules\Financeiro\Filament\Resources\PayableResource;
 use App\Modules\Financeiro\Filament\Resources\PayableResource\Pages\CreatePayable;
 use App\Modules\Financeiro\Filament\Resources\PayableResource\Pages\ListPayables;
@@ -1054,6 +1055,91 @@ class FinanceiroTest extends TestCase
             FinancialEntryDirection::Payable->allowedAccountTypes(),
         );
         $this->assertSame('dedução, custo ou despesa', FinancialEntryDirection::Payable->accountTypeLabel());
+    }
+
+    public function test_chart_of_accounts_list_and_form_follow_standard_layout_without_cards(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/chart-of-accounts");
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Plano de contas')
+            ->assertSeeText('Nova conta contábil')
+            ->assertSeeText('Filtrar')
+            ->assertSeeText('Alternar colunas')
+            ->assertSeeText('Conta pai')
+            ->assertSeeText('Aceita lançamentos')
+            ->assertSeeText('Ativa')
+            ->assertSee('Buscar por Código ou Nome', false)
+            ->assertSee('acos-list-breadcrumbs', false)
+            ->assertSee('acos-columns-panel', false)
+            ->assertSeeText('Caixa')
+            ->assertDontSeeText('Criar Conta contábil')
+            ->assertDontSee('acos-summary-cards', false)
+            ->assertDontSee('acos-summary-card', false);
+
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $component = Livewire::test(ListChartOfAccounts::class)
+            ->assertSeeText('Caixa')
+            ->set('typeFilter', AccountType::Deduction->value)
+            ->assertSeeText('ISS sobre serviços')
+            ->assertDontSeeText('Caixa');
+
+        $component->set('postingFilter', 'no')
+            ->assertDontSeeText('ISS sobre serviços');
+
+        $component->call('resetCadastroFilters')
+            ->assertSet('typeFilter', '')
+            ->assertSet('postingFilter', '')
+            ->set('tableSearch', '6.08.03.001')
+            ->assertSeeText('Taxas de cartão de crédito/débito')
+            ->assertDontSeeText('ISS sobre serviços')
+            ->call('resetCadastroFilters')
+            ->set('tableSearch', '')
+            ->set('statusFilter', 'active')
+            ->assertSeeText('Caixa');
+
+        $createHtml = $this->actingAs($admin)
+            ->get("/admin/{$company->id}/chart-of-accounts/create")
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Conta contábil nova')
+            ->assertSeeText('Nova conta contábil')
+            ->assertSeeText('Dados da conta contábil')
+            ->assertSeeText('Código')
+            ->assertSeeText('Nome')
+            ->assertSeeText('Tipo')
+            ->assertSeeText('Conta pai')
+            ->assertSeeText('Aceita lançamentos')
+            ->assertSeeText('Ativa')
+            ->assertSeeText('Cancelar')
+            ->assertSeeText('Salvar e inserir novo')
+            ->assertDontSeeText('Criar Conta contábil')
+            ->getContent();
+
+        $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
+
+        $account = ChartOfAccount::query()
+            ->where('company_id', $company->id)
+            ->where('code', '4.01.01.001')
+            ->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/chart-of-accounts/{$account->id}/edit")
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Editar conta contábil')
+            ->assertSeeText('Atualize os dados da conta contábil e salve as alterações.')
+            ->assertSeeText('Dados da conta contábil')
+            ->assertSeeText('Cancelar')
+            ->assertDontSeeText('Salvar e inserir novo');
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

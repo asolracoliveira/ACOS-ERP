@@ -17,21 +17,23 @@
             <h1 class="acos-page-title">{{ $title }}</h1>
         </div>
 
-        @php
-            $summaryCards = $summaryCards ?? [
-                ['key' => 'total', 'label' => 'Total', 'value' => $total ?? 0, 'variant' => ''],
-                ['key' => 'active', 'label' => 'Ativos', 'value' => $active ?? 0, 'variant' => 'active'],
-                ['key' => 'inactive', 'label' => 'Inativos', 'value' => $inactive ?? 0, 'variant' => 'inactive'],
-            ];
-        @endphp
-        <div class="acos-summary-cards" aria-label="{{ $summaryAria }}">
-            @foreach ($summaryCards as $card)
-                <div class="acos-summary-card{{ filled($card['variant'] ?? null) ? ' acos-summary-card--'.$card['variant'] : '' }}">
-                    <span class="acos-summary-label">{{ $card['label'] }}</span>
-                    <span class="acos-summary-value" data-summary="{{ $card['key'] }}">{{ $card['value'] }}</span>
-                </div>
-            @endforeach
-        </div>
+        @if ($showSummaryCards ?? true)
+            @php
+                $summaryCards = $summaryCards ?? [
+                    ['key' => 'total', 'label' => 'Total', 'value' => $total ?? 0, 'variant' => ''],
+                    ['key' => 'active', 'label' => 'Ativos', 'value' => $active ?? 0, 'variant' => 'active'],
+                    ['key' => 'inactive', 'label' => 'Inativos', 'value' => $inactive ?? 0, 'variant' => 'inactive'],
+                ];
+            @endphp
+            <div class="acos-summary-cards" aria-label="{{ $summaryAria }}">
+                @foreach ($summaryCards as $card)
+                    <div class="acos-summary-card{{ filled($card['variant'] ?? null) ? ' acos-summary-card--'.$card['variant'] : '' }}">
+                        <span class="acos-summary-label">{{ $card['label'] }}</span>
+                        <span class="acos-summary-value" data-summary="{{ $card['key'] }}">{{ $card['value'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     <div class="acos-list-search-card">

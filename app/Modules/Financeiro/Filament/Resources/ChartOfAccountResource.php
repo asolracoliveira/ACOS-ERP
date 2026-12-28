@@ -43,7 +43,7 @@ class ChartOfAccountResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Conta contábil')
+                Section::make('Dados da conta contábil')
                     ->schema([
                         Forms\Components\TextInput::make('code')
                             ->label('Código')
@@ -58,20 +58,22 @@ class ChartOfAccountResource extends Resource
                                         ? $rule->where('company_id', $tenant->getKey())
                                         : $rule;
                                 },
-                            ),
+                            )
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('name')
                             ->label('Nome')
                             ->required()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                         Forms\Components\Select::make('type')
                             ->label('Tipo')
                             ->options(AccountType::options())
                             ->default(AccountType::Expense->value)
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Select::make('parent_id')
                             ->label('Conta pai')
-                            ->helperText('Opcional. Use para montar a hierarquia do plano de contas.')
                             ->options(function (?ChartOfAccount $record = null): array {
                                 return ChartOfAccount::query()
                                     ->where('company_id', Filament::getTenant()?->getKey())
@@ -85,59 +87,75 @@ class ChartOfAccountResource extends Resource
                             })
                             ->searchable()
                             ->native(false)
-                            ->nullable(),
+                            ->nullable()
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                         Forms\Components\Toggle::make('allows_posting')
                             ->label('Aceita lançamentos')
-                            ->default(true),
+                            ->default(true)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativa')
-                            ->default(true),
+                            ->default(true)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                     ])
-                    ->columns(2),
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
+            ->defaultSort('code')
             ->columns([
                 Tables\Columns\TextColumn::make('code')
                     ->label('Código')
-                    ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
-                    ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
                     ->badge()
                     ->formatStateUsing(fn (?AccountType $state): string => $state?->label() ?? '—')
-                    ->color(fn (?AccountType $state): string => $state?->color() ?? 'gray'),
+                    ->color(fn (?AccountType $state): string => $state?->color() ?? 'gray')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('parent.code')
                     ->label('Conta pai')
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('allows_posting')
                     ->label('Aceita lançamentos')
-                    ->boolean(),
+                    ->boolean()
+                    ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativa')
-                    ->boolean(),
+                    ->boolean()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Criado em')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('type')
-                    ->label('Tipo')
-                    ->options(AccountType::options()),
-                Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Ativa'),
-                Tables\Filters\TrashedFilter::make(),
-            ])
+            ->filters([])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-                RestoreAction::make(),
-                ForceDeleteAction::make(),
+                EditAction::make()
+                    ->iconButton()
+                    ->color('warning'),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton()
+                    ->color('success'),
+                ForceDeleteAction::make()
+                    ->iconButton(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
