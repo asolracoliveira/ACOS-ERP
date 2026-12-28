@@ -65,6 +65,7 @@ class FinanceiroServiceProvider extends ModuleServiceProvider
 
         Company::created(function (Company $company): void {
             PaymentMethod::ensureSystemDefaults($company);
+            ChartOfAccount::ensureDefaultPlan($company);
         });
     }
 

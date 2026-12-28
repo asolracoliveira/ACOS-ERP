@@ -7,6 +7,7 @@ use App\Filament\Support\MoneyInput;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Supplier;
+use App\Modules\Financeiro\Enums\AccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
@@ -71,7 +72,10 @@ abstract class FinancialAccountResource extends Resource
     {
         $isEdit = fn (?FinancialEntry $record): bool => (bool) $record?->exists;
         $isReceivable = static::isReceivable();
-        $accountType = static::direction()->accountType();
+        $accountTypes = array_map(
+            fn (AccountType $type): string => $type->value,
+            static::direction()->allowedAccountTypes(),
+        );
 
         $partyOptions = $isReceivable
             ? fn (): array => Customer::query()
@@ -143,12 +147,12 @@ abstract class FinancialAccountResource extends Resource
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\Select::make('chart_of_account_id')
                             ->label('Conta do plano de contas')
-                            ->options(function () use ($accountType): array {
+                            ->options(function () use ($accountTypes): array {
                                 return ChartOfAccount::query()
                                     ->where('company_id', Filament::getTenant()?->getKey())
                                     ->where('is_active', true)
                                     ->where('allows_posting', true)
-                                    ->where('type', $accountType->value)
+                                    ->whereIn('type', $accountTypes)
                                     ->orderBy('code')
                                     ->get()
                                     ->mapWithKeys(fn (ChartOfAccount $account): array => [

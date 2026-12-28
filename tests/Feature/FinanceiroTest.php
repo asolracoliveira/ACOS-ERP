@@ -26,6 +26,7 @@ use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Policies\FinancialEntryPolicy;
 use App\Modules\Financeiro\Services\FinancialEntryService;
 use App\Modules\Financeiro\Services\FinancialSettlementService;
+use App\Modules\Financeiro\Support\DefaultChartOfAccounts;
 use App\Support\Money;
 use DomainException;
 use Filament\Facades\Filament;
@@ -904,6 +905,155 @@ class FinanceiroTest extends TestCase
             ->assertSeeText('Cancelar')
             ->assertDontSeeText('Salvar e inserir novo')
             ->assertDontSee('data.customer_id', false);
+    }
+
+    public function test_default_chart_of_accounts_is_seeded_with_model_b_structure(): void
+    {
+        $company = Company::factory()->create();
+        $expected = DefaultChartOfAccounts::all();
+        $accounts = ChartOfAccount::query()->where('company_id', $company->id)->get();
+
+        $this->assertCount(count($expected), $accounts);
+        $this->assertCount(count($expected), collect($expected)->pluck('code')->unique());
+        $this->assertCount(count($expected), ChartOfAccount::query()->where('company_id', $company->id)->pluck('code')->unique());
+
+        $byCode = $accounts->keyBy('code');
+
+        foreach ($expected as $row) {
+            $this->assertArrayHasKey($row['code'], $byCode->all());
+            $account = $byCode[$row['code']];
+
+            $this->assertSame($row['name'], $account->name);
+            $this->assertSame($row['type'], $account->type);
+            $this->assertSame($row['allows_posting'], $account->allows_posting);
+
+            if ($row['parent_code'] !== null) {
+                $this->assertNotNull($account->parent_id);
+                $this->assertSame($row['parent_code'], $account->parent?->code);
+            } else {
+                $this->assertNull($account->parent_id);
+            }
+        }
+
+        foreach (AccountType::cases() as $type) {
+            $this->assertTrue($accounts->contains(fn (ChartOfAccount $account): bool => $account->type === $type), "Tipo ausente: {$type->value}");
+        }
+
+        $this->assertFalse($byCode['4.01']->allows_posting);
+        $this->assertFalse($byCode['4.01.01']->allows_posting);
+        $this->assertTrue($byCode['4.01.01.001']->allows_posting);
+        $this->assertSame(AccountType::Income, $byCode['4.01.01.001']->type);
+        $this->assertSame(AccountType::Deduction, $byCode['4.02.08.002']->type);
+        $this->assertSame('DAS – MEI (SIMEI)', $byCode['4.02.08.002']->name);
+        $this->assertSame(AccountType::Cost, $byCode['5.02.02.001']->type);
+        $this->assertSame(AccountType::Expense, $byCode['6.08.03.001']->type);
+        $this->assertSame(AccountType::Asset, $byCode['1.01.01.001']->type);
+        $this->assertSame(AccountType::Liability, $byCode['2.01.03.007']->type);
+        $this->assertSame(AccountType::Equity, $byCode['3.03.02.001']->type);
+
+        foreach ([
+            '4.01.05.001' => 'Revenda de licenças de software (perpétuas)',
+            '4.01.02.005' => 'Locação de equipamentos',
+            '4.02.04.001' => 'IBS sobre vendas e serviços',
+            '4.02.05.001' => 'CBS sobre faturamento',
+            '4.02.08.001' => 'DAS – Simples Nacional',
+            '5.01.02.001' => 'Subcontratados e autônomos técnicos (PJ)',
+            '5.01.01.001' => 'Salários e proventos',
+            '6.01.02.001' => 'Serviços de terceiros PJ – administrativo',
+            '6.09.01.001' => 'IRPJ',
+        ] as $code => $name) {
+            $this->assertSame($name, $byCode[$code]->name);
+        }
+
+        // Idempotente e independente por empresa.
+        ChartOfAccount::ensureDefaultPlan($company);
+        $this->assertCount(count($expected), ChartOfAccount::query()->where('company_id', $company->id)->get());
+
+        $otherCompany = Company::factory()->create();
+        $this->assertCount(count($expected), ChartOfAccount::query()->where('company_id', $otherCompany->id)->get());
+        $this->assertNotSame($byCode['4.01.01.001']->id, ChartOfAccount::query()->where('company_id', $otherCompany->id)->where('code', '4.01.01.001')->value('id'));
+    }
+
+    public function test_financial_entries_accept_only_result_accounts_matching_direction(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $supplier = $company->suppliers()->create(['name' => 'Fornecedor']);
+        $customer = $company->customers()->create(['name' => 'Cliente']);
+
+        $accounts = ChartOfAccount::query()->where('company_id', $company->id)->get()->keyBy('code');
+        $income = $accounts['4.01.01.001'];
+        $deduction = $accounts['4.02.08.002'];
+        $cost = $accounts['5.01.03.001'];
+        $expense = $accounts['6.05.01.001'];
+        $asset = $accounts['1.01.01.001'];
+
+        $service = app(FinancialEntryService::class);
+
+        foreach ([[$deduction, 'Dedução'], [$cost, 'Custo'], [$expense, 'Despesa']] as [$account, $description]) {
+            $entry = $service->create($company, [
+                'type' => FinancialEntryDirection::Payable->value,
+                'chart_of_account_id' => $account->id,
+                'supplier_id' => $supplier->id,
+                'description' => "Conta a pagar – {$description}",
+                'issue_date' => '2027-01-01',
+                'due_date' => '2027-01-31',
+                'original_amount_cents' => 1000,
+            ], $admin)->first();
+
+            $this->assertSame($account->id, $entry->chart_of_account_id);
+        }
+
+        $basePayable = [
+            'type' => FinancialEntryDirection::Payable->value,
+            'supplier_id' => $supplier->id,
+            'description' => 'Conta inválida',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 1000,
+        ];
+
+        foreach ([$asset, $income] as $invalid) {
+            $this->assertValidationError(
+                fn () => $service->create($company, $basePayable + ['chart_of_account_id' => $invalid->id], $admin),
+                'chart_of_account_id',
+            );
+        }
+
+        $receivable = $service->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $income->id,
+            'customer_id' => $customer->id,
+            'description' => 'Conta a receber – receita',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 1000,
+        ], $admin)->first();
+
+        $this->assertSame($income->id, $receivable->chart_of_account_id);
+
+        $baseReceivable = [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'customer_id' => $customer->id,
+            'description' => 'Recebível inválido',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 1000,
+        ];
+
+        foreach ([$deduction, $cost, $expense] as $invalid) {
+            $this->assertValidationError(
+                fn () => $service->create($company, $baseReceivable + ['chart_of_account_id' => $invalid->id], $admin),
+                'chart_of_account_id',
+            );
+        }
+
+        $this->assertSame([AccountType::Income], FinancialEntryDirection::Receivable->allowedAccountTypes());
+        $this->assertSame(
+            [AccountType::Deduction, AccountType::Cost, AccountType::Expense],
+            FinancialEntryDirection::Payable->allowedAccountTypes(),
+        );
+        $this->assertSame('dedução, custo ou despesa', FinancialEntryDirection::Payable->accountTypeLabel());
     }
 
     public function test_money_helper_converts_and_formats_cents(): void

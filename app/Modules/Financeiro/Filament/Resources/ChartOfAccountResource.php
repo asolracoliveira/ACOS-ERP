@@ -113,7 +113,7 @@ class ChartOfAccountResource extends Resource
                     ->label('Tipo')
                     ->badge()
                     ->formatStateUsing(fn (?AccountType $state): string => $state?->label() ?? '—')
-                    ->color(fn (?AccountType $state): string => $state === AccountType::Income ? 'success' : 'danger'),
+                    ->color(fn (?AccountType $state): string => $state?->color() ?? 'gray'),
                 Tables\Columns\TextColumn::make('parent.code')
                     ->label('Conta pai')
                     ->placeholder('—')
@@ -148,7 +148,7 @@ class ChartOfAccountResource extends Resource
             ])
             ->emptyStateIcon('heroicon-o-list-bullet')
             ->emptyStateHeading('Nenhuma conta contábil cadastrada')
-            ->emptyStateDescription('Organize receitas e despesas criando o plano de contas da empresa.');
+            ->emptyStateDescription('Organize o plano de contas da empresa por grupos de ativo, passivo, patrimônio líquido, receitas, custos e despesas.');
     }
 
     public static function getPages(): array

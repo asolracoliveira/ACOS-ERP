@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Supplier;
-use App\Modules\Financeiro\Enums\AccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
@@ -115,11 +114,9 @@ class FinancialEntryService
             ]);
         }
 
-        if ($chartAccount->type !== $direction->accountType()) {
-            $expectedType = $direction->accountType() === AccountType::Income ? 'receita' : 'despesa';
-
+        if (! in_array($chartAccount->type, $direction->allowedAccountTypes(), true)) {
             throw ValidationException::withMessages([
-                'chart_of_account_id' => "A conta selecionada deve ser do tipo {$expectedType}.",
+                'chart_of_account_id' => "A conta selecionada deve ser do tipo {$direction->accountTypeLabel()}.",
             ]);
         }
 

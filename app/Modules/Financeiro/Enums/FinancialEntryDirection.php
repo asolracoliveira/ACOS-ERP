@@ -15,11 +15,24 @@ enum FinancialEntryDirection: string
         };
     }
 
-    public function accountType(): AccountType
+    /**
+     * Tipos de conta contábil aceitos na direção.
+     *
+     * @return list<AccountType>
+     */
+    public function allowedAccountTypes(): array
     {
         return match ($this) {
-            self::Payable => AccountType::Expense,
-            self::Receivable => AccountType::Income,
+            self::Payable => [AccountType::Deduction, AccountType::Cost, AccountType::Expense],
+            self::Receivable => [AccountType::Income],
+        };
+    }
+
+    public function accountTypeLabel(): string
+    {
+        return match ($this) {
+            self::Payable => 'dedução, custo ou despesa',
+            self::Receivable => 'receita',
         };
     }
 
