@@ -688,6 +688,22 @@
     line-height: 1.45;
 }
 
+.acos-bank-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    max-width: 100%;
+    vertical-align: middle;
+    text-align: left;
+}
+
+.acos-bank-cell-name {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .fi-ta-table .fi-ta-cell .fi-ta-text-description {
     color: var(--acos-zinc-500);
     font-size: 0.75rem;
@@ -1921,13 +1937,37 @@
 
     .acos-summary-card {
         flex: 1;
+        min-width: 0;
     }
 
     .acos-list-search-form {
         flex-wrap: wrap;
     }
 
+    .acos-list-search-field {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .acos-list-search-form > .acos-filter,
+    .acos-list-search-form > .acos-columns {
+        flex: 1 1 calc(50% - 0.375rem);
+        min-width: 0;
+    }
+
+    .acos-list-search-form > .acos-filter > .acos-filter-button,
+    .acos-list-search-form > .acos-columns > .acos-filter-button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .acos-list-search-form > .acos-filter .acos-filter-panel {
+        right: auto;
+        left: 0;
+    }
+
     .acos-new-button {
+        flex: 1 1 100%;
         width: 100%;
     }
 }

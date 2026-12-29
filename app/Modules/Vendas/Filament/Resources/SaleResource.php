@@ -132,6 +132,7 @@ class SaleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->defaultSort('number', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('number')
@@ -141,7 +142,8 @@ class SaleResource extends Resource
                 Tables\Columns\TextColumn::make('sales_order_number')
                     ->label('Pedido')
                     ->formatStateUsing(fn (int|string|null $state): string => $state !== null ? sprintf('#%04d', (int) $state) : '—')
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->visibleFrom('lg'),
                 Tables\Columns\TextColumn::make('customer.name')
                     ->label('Cliente')
                     ->searchable()
@@ -149,21 +151,29 @@ class SaleResource extends Resource
                 Tables\Columns\TextColumn::make('seller.name')
                     ->label('Vendedor')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('lg')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('issue_date')
                     ->label('Data')
                     ->date('d/m/Y')
-                    ->sortable(),
+                    ->sortable()
+                    ->visibleFrom('md'),
                 Tables\Columns\TextColumn::make('paymentMethod.name')
                     ->label('Forma de pagamento')
-                    ->placeholder('—'),
+                    ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('payment_terms')
                     ->label('Condições / prazos')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('installments')
                     ->label('Parcelas')
-                    ->formatStateUsing(fn (int|string $state): string => ((int) $state).'x'),
+                    ->formatStateUsing(fn (int|string $state): string => ((int) $state).'x')
+                    ->visibleFrom('md'),
                 Tables\Columns\TextColumn::make('first_due_date')
                     ->label('1º vencimento')
                     ->date('d/m/Y')

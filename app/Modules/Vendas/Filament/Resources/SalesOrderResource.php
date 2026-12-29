@@ -147,6 +147,7 @@ class SalesOrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
@@ -159,10 +160,13 @@ class SalesOrderResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('customer.name')
                     ->label('Cliente')
+                    ->wrap()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('seller.name')
                     ->label('Vendedor')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
@@ -174,18 +178,24 @@ class SalesOrderResource extends Resource
                     ->label('Data')
                     ->date('d/m/Y')
                     ->sortable()
+                    ->visibleFrom('md')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('paymentMethod.name')
                     ->label('Forma de pagamento')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('2xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('payment_terms')
                     ->label('Condições / prazos')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('2xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('installments')
                     ->label('Parcelas')
                     ->formatStateUsing(fn (int|string $state): string => ((int) $state).'x')
+                    ->visibleFrom('md')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('first_due_date')
                     ->label('1º vencimento')
@@ -206,6 +216,7 @@ class SalesOrderResource extends Resource
                     ->label('Venda')
                     ->formatStateUsing(fn (int|string|null $state): string => $state !== null ? sprintf('#%04d', (int) $state) : '—')
                     ->placeholder('—')
+                    ->visibleFrom('xl')
                     ->toggleable(),
             ])
             ->filters([])

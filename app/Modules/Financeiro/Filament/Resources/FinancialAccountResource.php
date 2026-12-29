@@ -135,6 +135,7 @@ class FinancialAccountResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
@@ -144,10 +145,11 @@ class FinancialAccountResource extends Resource
                     ->label('Nome')
                     ->formatStateUsing(fn (string $state, FinancialAccount $record): HtmlString => new HtmlString(
                         $record->bank !== null
-                            ? '<span style="display:inline-flex;align-items:center;gap:12px">'.$record->bank->logoHtml(50).'<span>'.e($state).'</span></span>'
+                            ? '<span class="acos-bank-cell">'.$record->bank->logoHtml(50).'<span class="acos-bank-cell-name">'.e($state).'</span></span>'
                             : e($state)
                     ))
                     ->html()
+                    ->wrap()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
@@ -155,11 +157,14 @@ class FinancialAccountResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (?FinancialAccountType $state): string => $state?->label() ?? '—')
                     ->color(fn (?FinancialAccountType $state): string => $state === FinancialAccountType::Bank ? 'info' : 'success')
+                    ->visibleFrom('md')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('bank_display')
                     ->label('Banco')
                     ->state(fn (FinancialAccount $record): ?string => $record->bank?->name ?? $record->bank_name)
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('agency')
                     ->label('Agência')
@@ -168,11 +173,13 @@ class FinancialAccountResource extends Resource
                 Tables\Columns\TextColumn::make('account_number')
                     ->label('Conta')
                     ->placeholder('—')
+                    ->visibleFrom('lg')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('initial_balance_cents')
                     ->label('Saldo inicial')
                     ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
                     ->sortable()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('current_balance_cents')
                     ->label('Saldo atual')

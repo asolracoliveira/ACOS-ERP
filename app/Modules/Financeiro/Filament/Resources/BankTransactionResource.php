@@ -43,6 +43,7 @@ class BankTransactionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
@@ -56,6 +57,7 @@ class BankTransactionResource extends Resource
                 Tables\Columns\TextColumn::make('financialAccount.name')
                     ->label('Conta financeira')
                     ->placeholder('—')
+                    ->visibleFrom('md')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('description')
                     ->label('Descrição')
@@ -66,6 +68,8 @@ class BankTransactionResource extends Resource
                 Tables\Columns\TextColumn::make('counterparty_name')
                     ->label('Contraparte')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('counterparty_document')
                     ->label('Documento')
@@ -74,6 +78,8 @@ class BankTransactionResource extends Resource
                 Tables\Columns\TextColumn::make('category')
                     ->label('Categoria')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('amount_cents')
                     ->label('Valor')

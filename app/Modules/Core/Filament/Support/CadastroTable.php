@@ -43,7 +43,8 @@ class CadastroTable
                     PersonType::LegalEntity => 'PJ',
                     default => '—',
                 })
-                ->color(fn (?PersonType $state): string => $state === PersonType::LegalEntity ? 'info' : 'gray'),
+                ->color(fn (?PersonType $state): string => $state === PersonType::LegalEntity ? 'info' : 'gray')
+                ->visibleFrom('sm'),
             self::documentColumn('CPF/CNPJ'),
             self::contactPhoneColumn(),
             self::cityColumn(),
@@ -74,7 +75,8 @@ class CadastroTable
                 ->searchable()
                 ->toggleable()
                 ->placeholder('—')
-                ->wrap(),
+                ->wrap()
+                ->visibleFrom('xl'),
             self::contactPhoneColumn(),
             self::cityColumn(),
             Tables\Columns\TextColumn::make('hired_at')
@@ -82,7 +84,8 @@ class CadastroTable
                 ->date('d/m/Y')
                 ->toggleable()
                 ->placeholder('—')
-                ->sortable(),
+                ->sortable()
+                ->visibleFrom('md'),
             Tables\Columns\TextColumn::make('department')
                 ->label('Setor')
                 ->placeholder('—')
@@ -134,6 +137,7 @@ class CadastroTable
         return Tables\Columns\TextColumn::make('contact_phone')
             ->label('Telefone')
             ->toggleable()
+            ->visibleFrom('xl')
             ->state(function (Model $record): ?string {
                 foreach (['mobile', 'whatsapp', 'phone'] as $attribute) {
                     $value = $record->getAttribute($attribute);
@@ -168,6 +172,7 @@ class CadastroTable
             ->searchable()
             ->sortable()
             ->toggleable()
+            ->visibleFrom('xl')
             ->formatStateUsing(fn (?string $state, Model $record): string => filled($state)
                 ? $state.(filled($record->getAttribute('address_state')) ? '-'.$record->getAttribute('address_state') : '')
                 : '—')

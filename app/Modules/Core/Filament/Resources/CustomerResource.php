@@ -52,6 +52,7 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()

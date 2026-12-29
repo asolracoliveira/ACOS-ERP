@@ -129,6 +129,7 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->columns([
                 Tables\Columns\TextColumn::make('sku')
                     ->label('SKU')
@@ -137,9 +138,11 @@ class ProductResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->wrap(),
                 Tables\Columns\TextColumn::make('unit')
-                    ->label('Unidade'),
+                    ->label('Unidade')
+                    ->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('price_cents')
                     ->label('Preço')
                     ->money('BRL')

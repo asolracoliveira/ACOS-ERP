@@ -125,12 +125,14 @@ class ProductSerialResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->columns([
                 Tables\Columns\TextColumn::make('serial_number')
                     ->label('Número de série')
                     ->searchable()
                     ->sortable()
-                    ->copyable(),
+                    ->copyable()
+                    ->wrap(),
                 Tables\Columns\TextColumn::make('product.sku')
                     ->label('SKU')
                     ->searchable()
@@ -142,6 +144,7 @@ class ProductSerialResource extends Resource
                 Tables\Columns\TextColumn::make('batch.code')
                     ->label('Lote')
                     ->placeholder('—')
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')

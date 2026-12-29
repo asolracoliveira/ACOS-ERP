@@ -118,6 +118,7 @@ class BankResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
@@ -126,14 +127,16 @@ class BankResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->label('Banco')
                     ->formatStateUsing(fn (string $state, Bank $record): HtmlString => new HtmlString(
-                        '<span style="display:inline-flex;align-items:center;gap:12px">'.$record->logoHtml(50).'<span>'.e($state).'</span></span>'
+                        '<span class="acos-bank-cell">'.$record->logoHtml(50).'<span class="acos-bank-cell-name">'.e($state).'</span></span>'
                     ))
                     ->html()
+                    ->wrap()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('code')
                     ->label('Código')
                     ->placeholder('—')
+                    ->visibleFrom('sm')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('ispb')
                     ->label('ISPB')
@@ -143,6 +146,7 @@ class BankResource extends Resource
                     ->label('Integração')
                     ->formatStateUsing(fn (mixed $state): string => $state?->label() ?? '—')
                     ->placeholder('—')
+                    ->visibleFrom('md')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativo')

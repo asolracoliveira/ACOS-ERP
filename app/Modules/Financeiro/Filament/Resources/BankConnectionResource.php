@@ -149,6 +149,7 @@ class BankConnectionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
@@ -156,6 +157,7 @@ class BankConnectionResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
+                    ->wrap()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('institution_label')
@@ -163,21 +165,26 @@ class BankConnectionResource extends Resource
                     ->state(function (BankConnection $record): HtmlString {
                         if ($record->bank !== null) {
                             return new HtmlString(
-                                '<span style="display:inline-flex;align-items:center;gap:12px">'.$record->bank->logoHtml(50).'<span>'.e($record->bank->name).'</span></span>'
+                                '<span class="acos-bank-cell">'.$record->bank->logoHtml(50).'<span class="acos-bank-cell-name">'.e($record->bank->name).'</span></span>'
                             );
                         }
 
                         return new HtmlString(e($record->institution?->label() ?? '—'));
                     })
                     ->html()
+                    ->wrap()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('provider')
                     ->label('Provedor')
                     ->formatStateUsing(fn (mixed $state): string => $state?->label() ?? '—')
+                    ->wrap()
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('financialAccount.name')
                     ->label('Conta financeira')
                     ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('md')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
@@ -188,11 +195,13 @@ class BankConnectionResource extends Resource
                 Tables\Columns\TextColumn::make('last_balance_cents')
                     ->label('Saldo no banco')
                     ->formatStateUsing(fn (mixed $state): string => $state === null ? '—' : 'R$ '.Money::formatCents((int) $state))
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('last_synced_at')
                     ->label('Última sincronização')
                     ->dateTime('d/m/Y H:i')
                     ->placeholder('—')
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Criado em')

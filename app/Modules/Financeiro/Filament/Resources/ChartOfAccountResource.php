@@ -107,6 +107,7 @@ class ChartOfAccountResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
@@ -118,6 +119,7 @@ class ChartOfAccountResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
+                    ->wrap()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
@@ -129,10 +131,12 @@ class ChartOfAccountResource extends Resource
                 Tables\Columns\TextColumn::make('parent.code')
                     ->label('Conta pai')
                     ->placeholder('—')
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('allows_posting')
                     ->label('Aceita lançamentos')
                     ->boolean()
+                    ->visibleFrom('lg')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativa')

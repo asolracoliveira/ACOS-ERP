@@ -143,6 +143,7 @@ class ServiceOrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->defaultSort('opened_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('number')

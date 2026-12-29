@@ -164,6 +164,7 @@ class StockMovementResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->stackedOnMobile()
             ->defaultSort('occurred_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('occurred_at')
@@ -178,7 +179,8 @@ class StockMovementResource extends Resource
                 Tables\Columns\TextColumn::make('product.sku')
                     ->label('SKU')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('product.name')
                     ->label('Produto')
                     ->searchable()
@@ -186,7 +188,8 @@ class StockMovementResource extends Resource
                 Tables\Columns\TextColumn::make('warehouse.name')
                     ->label('Armazém')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('quantity')
                     ->label('Quantidade')
                     ->numeric(decimalPlaces: 3)
@@ -194,11 +197,13 @@ class StockMovementResource extends Resource
                 Tables\Columns\TextColumn::make('serial.serial_number')
                     ->label('Série')
                     ->placeholder('—')
+                    ->visibleFrom('2xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('unit_cost_cents')
                     ->label('Custo unitário')
                     ->money('BRL', divideBy: 100)
                     ->placeholder('—')
+                    ->visibleFrom('xl')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('notes')
                     ->label('Observações')
