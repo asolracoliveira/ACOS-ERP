@@ -2342,3 +2342,86 @@
 .acos-reorder-button--active .acos-filter-button-icon {
     color: #fff;
 }
+
+/* --------------------------------------------------------------------------
+   Conciliação de cartões — células compostas, resumo e responsividade
+   -------------------------------------------------------------------------- */
+
+.acos-reconciliation-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    line-height: 1.35;
+    min-width: 0;
+}
+
+.acos-reconciliation-title {
+    color: var(--acos-zinc-900);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.acos-reconciliation-subtitle {
+    color: var(--acos-zinc-500);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.acos-list-header--card-reconciliations .acos-summary-card {
+    min-width: 7.5rem;
+}
+
+.acos-list-header--card-reconciliations .acos-summary-value {
+    font-size: 1.125rem;
+    white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+    .acos-list-header--card-reconciliations .acos-summary-cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .acos-list-header--card-reconciliations .acos-summary-card {
+        min-width: 0;
+    }
+}
+
+.fi-resource-card-reconciliations .fi-ta-table .acos-bank-cell-name {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+
+.fi-page:has(.acos-list-header--card-reconciliations) .fi-ta-header-toolbar .fi-ta-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+@media (max-width: 639px) {
+    .fi-page:has(.acos-list-header--card-reconciliations) .fi-ta-header-toolbar .fi-ta-actions > .fi-btn {
+        flex: 0 0 auto;
+    }
+}
+
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell,
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell,
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell:first-of-type,
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell:first-of-type,
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell:last-of-type,
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell:last-of-type {
+    padding-inline: 0.4rem;
+}
+
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell {
+    white-space: normal;
+    line-height: 1.2;
+    vertical-align: bottom;
+}
+
+.fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell-sort-btn {
+    white-space: normal;
+    line-height: 1.2;
+    text-align: left;
+}
+

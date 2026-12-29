@@ -1,0 +1,430 @@
+<?php
+
+namespace App\Modules\Financeiro\Filament\Resources;
+
+use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Filament\Support\MoneyInput;
+use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\CardPaymentMethod;
+use App\Modules\Financeiro\Enums\CardReconciliationStatus;
+use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages;
+use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardReconciliation;
+use App\Modules\Financeiro\Services\CardReconciliationImportService;
+use App\Modules\Financeiro\Services\CardReconciliationService;
+use App\Support\Money;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Facades\Filament;
+use Filament\Forms;
+use Filament\Forms\Components\Placeholder;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
+use Throwable;
+
+class CardReconciliationResource extends Resource
+{
+    use UsesSentenceCaseLabels;
+
+    protected static ?string $model = CardReconciliation::class;
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-check';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Financeiro';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static ?string $modelLabel = 'Lançamento de cartão';
+
+    protected static ?string $pluralModelLabel = 'Conciliação de cartões';
+
+    protected static ?string $navigationLabel = 'Conciliação de cartões';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['acquirer']);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Dados do lançamento')
+                    ->schema([
+                        Forms\Components\Select::make('acquirer_id')
+                            ->label('Adquirente')
+                            ->placeholder('Selecione o adquirente')
+                            ->options(fn (?CardReconciliation $record = null): array => Acquirer::activeOptions($record?->acquirer))
+                            ->searchable()
+                            ->allowHtml()
+                            ->required()
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
+                        Forms\Components\Select::make('payment_method')
+                            ->label('Forma de recebimento')
+                            ->options(CardPaymentMethod::options())
+                            ->default(CardPaymentMethod::Credit->value)
+                            ->required()
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('sale_number')
+                            ->label('Venda')
+                            ->placeholder('Ex.: 403')
+                            ->maxLength(40)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\DatePicker::make('emission_date')
+                            ->label('Emissão')
+                            ->default(fn (): string => today()->toDateString())
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\DatePicker::make('due_date')
+                            ->label('Vencimento')
+                            ->default(fn (): string => today()->toDateString())
+                            ->minDate(fn (Get $get): ?string => filled($get('emission_date')) ? (string) $get('emission_date') : null)
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('installment_number')
+                            ->label('Parcela')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(fn (Get $get): int => max(1, (int) ($get('total_installments') ?: 1)))
+                            ->default(1)
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('total_installments')
+                            ->label('Total de parcelas')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->default(1)
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        MoneyInput::make('gross_amount_cents', 'Valor bruto')
+                            ->default(0)
+                            ->live()
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        MoneyInput::make('fee_amount_cents', 'Taxa')
+                            ->default(0)
+                            ->live()
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Placeholder::make('net_preview')
+                            ->label('Valor líquido')
+                            ->content(fn (Get $get): string => 'R$ '.Money::formatCents(
+                                Money::toCents($get('gross_amount_cents')) - Money::toCents($get('fee_amount_cents')),
+                            ))
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\DatePicker::make('compensation_date')
+                            ->label('Compensação')
+                            ->nullable()
+                            ->helperText('Preencha para marcar como conciliado ou use a ação Conciliar na lista.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Textarea::make('notes')
+                            ->label('Observações')
+                            ->rows(2)
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 12]),
+                    ])
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        $canManage = fn (): bool => (bool) auth()->user()?->can('create', CardReconciliation::class);
+
+        return $table
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
+            ->defaultSort('due_date')
+            ->columns([
+                Tables\Columns\TextColumn::make('acquirer_id')
+                    ->label('Adquirente')
+                    ->state(function (CardReconciliation $record): HtmlString {
+                        $acquirer = $record->acquirer;
+
+                        if ($acquirer === null) {
+                            return new HtmlString('—');
+                        }
+
+                        return new HtmlString(
+                            '<span class="acos-bank-cell">'.$acquirer->logoHtml(50).'<span class="acos-bank-cell-name">'.e($acquirer->name).'</span></span>'
+                        );
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraCellAttributes(['style' => 'min-width: 132px; white-space: nowrap;'])
+                    ->extraHeaderAttributes(['style' => 'min-width: 132px;'])
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('emission_date')
+                    ->label('Emissão')
+                    ->date('d/m/Y')
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('due_date')
+                    ->label('Vencimento')
+                    ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
+                        '<span class="acos-reconciliation-cell">'
+                        .'<span class="acos-reconciliation-title">'.e($record->due_date?->format('d/m/Y') ?? '—').'</span>'
+                        .'<span class="acos-reconciliation-subtitle">Parcela '.e($record->installmentLabel()).'</span>'
+                        .'</span>'
+                    ))
+                    ->html()
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('payment_method')
+                    ->label('Forma de recebimento')
+                    ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
+                        '<span class="acos-reconciliation-cell">'
+                        .'<span class="acos-reconciliation-title">'.e($record->payment_method?->label() ?? '—').'</span>'
+                        .'<span class="acos-reconciliation-subtitle">'.e($record->saleLabel()).'</span>'
+                        .'</span>'
+                    ))
+                    ->html()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('compensation_date')
+                    ->label('Compensação')
+                    ->date('d/m/Y')
+                    ->placeholder('—')
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('gross_amount_cents')
+                    ->label('Valor bruto')
+                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('fee_amount_cents')
+                    ->label('Taxa')
+                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('net_amount_cents')
+                    ->label('Valor líquido')
+                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn (mixed $state): string => $state?->label() ?? '—')
+                    ->color(fn (mixed $state): string => $state?->color() ?? 'gray')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Criado em')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([])
+            ->recordActions([
+                Action::make('reconcile')
+                    ->label('Conciliar')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->iconButton()
+                    ->tooltip('Conciliar lançamento')
+                    ->modalHeading('Conciliar lançamento')
+                    ->modalDescription(fn (CardReconciliation $record): string => 'Informe a data de compensação para marcar o lançamento como conciliado.')
+                    ->modalSubmitActionLabel('Conciliar')
+                    ->visible(fn (CardReconciliation $record): bool => $record->status === CardReconciliationStatus::Pending
+                        && (bool) auth()->user()?->can('update', $record))
+                    ->schema([
+                        Forms\Components\DatePicker::make('compensation_date')
+                            ->label('Compensação')
+                            ->default(fn (): string => today()->toDateString())
+                            ->required(),
+                    ])
+                    ->action(function (CardReconciliation $record, array $data): void {
+                        app(CardReconciliationService::class)->reconcile($record, $data['compensation_date'], auth()->user());
+
+                        Notification::make()
+                            ->title('Lançamento conciliado')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('reopen')
+                    ->label('Reabrir')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->iconButton()
+                    ->tooltip('Reabrir lançamento')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reabrir lançamento')
+                    ->modalDescription('O lançamento voltará para pendente e a compensação será limpa.')
+                    ->visible(fn (CardReconciliation $record): bool => $record->status === CardReconciliationStatus::Reconciled
+                        && (bool) auth()->user()?->can('update', $record))
+                    ->action(function (CardReconciliation $record): void {
+                        app(CardReconciliationService::class)->reopen($record);
+
+                        Notification::make()
+                            ->title('Lançamento reaberto')
+                            ->warning()
+                            ->send();
+                    }),
+                EditAction::make()
+                    ->iconButton()
+                    ->color('warning'),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton()
+                    ->color('success'),
+                ForceDeleteAction::make()
+                    ->iconButton(),
+            ])
+            ->toolbarActions([
+                Action::make('importCsv')
+                    ->label('Importar CSV')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->color('gray')
+                    ->visible($canManage)
+                    ->modalHeading('Importar lançamentos de cartão (CSV)')
+                    ->modalDescription('Colunas: Adquirente; Venda; Forma de Recebimento; Emissão; Vencimento; Parcela (ex.: 1/3); Valor Bruto; Taxa; Compensação e Observações (opcionais). Use ; ou , como separador.')
+                    ->modalSubmitActionLabel('Importar')
+                    ->schema([
+                        Forms\Components\FileUpload::make('file')
+                            ->label('Arquivo CSV')
+                            ->disk('local')
+                            ->directory('card-imports/'.(Filament::getTenant()?->getKey() ?? 'tmp'))
+                            ->visibility('private')
+                            ->helperText('Formato CSV com cabeçalho na primeira linha.')
+                            ->required(),
+                    ])
+                    ->action(function (array $data): void {
+                        $company = Filament::getTenant();
+
+                        if (! $company instanceof Company) {
+                            return;
+                        }
+
+                        try {
+                            $state = $data['file'] ?? null;
+                            $path = is_array($state) ? (string) reset($state) : (string) $state;
+                            abort_if($path === '', 422);
+
+                            $content = Storage::disk('local')->get($path);
+                            $result = app(CardReconciliationImportService::class)->importCsv($company, (string) $content, auth()->user());
+                            Storage::disk('local')->delete($path);
+
+                            $body = "{$result['imported']} importado(s), {$result['duplicates']} duplicado(s).";
+
+                            if ($result['errors'] !== []) {
+                                $body .= ' '.count($result['errors']).' linha(s) com erro: '.$result['errors'][0];
+                            }
+
+                            Notification::make()
+                                ->title('Importação concluída')
+                                ->body(mb_substr($body, 0, 300))
+                                ->{$result['imported'] > 0 ? 'success' : 'warning'}()
+                                ->send();
+                        } catch (Throwable $exception) {
+                            Notification::make()
+                                ->title('Falha na importação')
+                                ->body(mb_substr($exception->getMessage(), 0, 300))
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('generateFromSales')
+                    ->label('Gerar de vendas')
+                    ->icon('heroicon-o-shopping-cart')
+                    ->color('gray')
+                    ->visible($canManage)
+                    ->modalHeading('Gerar lançamentos das vendas')
+                    ->modalDescription('Cria lançamentos pendentes para vendas confirmadas pagas em Cartão de Crédito ou Débito, já divididos em parcelas e com taxa zero para ajuste. Vendas já geradas são ignoradas.')
+                    ->modalSubmitActionLabel('Gerar lançamentos')
+                    ->schema([
+                        Forms\Components\Select::make('acquirer_id')
+                            ->label('Adquirente')
+                            ->placeholder('Selecione o adquirente')
+                            ->options(fn (): array => Acquirer::activeOptions())
+                            ->searchable()
+                            ->allowHtml()
+                            ->required()
+                            ->native(false),
+                    ])
+                    ->action(function (array $data): void {
+                        $company = Filament::getTenant();
+
+                        if (! $company instanceof Company) {
+                            return;
+                        }
+
+                        $acquirer = Acquirer::query()->findOrFail($data['acquirer_id']);
+                        $result = app(CardReconciliationService::class)->generateFromSales($company, $acquirer, auth()->user());
+
+                        Notification::make()
+                            ->title('Geração concluída')
+                            ->body("{$result['created']} lançamento(s) criado(s), {$result['skipped']} já existente(s).")
+                            ->{$result['created'] > 0 ? 'success' : 'warning'}()
+                            ->send();
+                    }),
+                BulkAction::make('reconcileSelected')
+                    ->label('Conciliar selecionados')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible($canManage)
+                    ->authorizeIndividualRecords('update')
+                    ->modalHeading('Conciliar selecionados')
+                    ->modalDescription('Informe a data de compensação dos lançamentos pendentes selecionados. Lançamentos já conciliados são ignorados.')
+                    ->modalSubmitActionLabel('Conciliar selecionados')
+                    ->schema([
+                        Forms\Components\DatePicker::make('compensation_date')
+                            ->label('Compensação')
+                            ->default(fn (): string => today()->toDateString())
+                            ->required(),
+                    ])
+                    ->action(function (array $data, Collection $records): void {
+                        $count = app(CardReconciliationService::class)->reconcileMany($records, $data['compensation_date'], auth()->user());
+
+                        Notification::make()
+                            ->title($count > 0 ? 'Lançamentos conciliados' : 'Nenhum lançamento pendente')
+                            ->body($count > 0 ? "{$count} lançamento(s) conciliado(s)." : 'Os registros selecionados já estavam conciliados.')
+                            ->{$count > 0 ? 'success' : 'warning'}()
+                            ->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete'),
+                    RestoreBulkAction::make()
+                        ->authorizeIndividualRecords('restore'),
+                    ForceDeleteBulkAction::make()
+                        ->authorizeIndividualRecords('forceDelete'),
+                ]),
+            ])
+            ->emptyStateIcon('heroicon-o-credit-card')
+            ->emptyStateHeading('Nenhum lançamento de cartão')
+            ->emptyStateDescription('Cadastre um lançamento manualmente, importe um CSV ou gere a partir das vendas com cartão.');
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListCardReconciliations::route('/'),
+            'create' => Pages\CreateCardReconciliation::route('/create'),
+            'edit' => Pages\EditCardReconciliation::route('/{record}/edit'),
+        ];
+    }
+}
