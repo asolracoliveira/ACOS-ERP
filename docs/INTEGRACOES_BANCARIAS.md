@@ -1,13 +1,13 @@
 # ACOS-ERP — Estudo de Integrações Bancárias e Conciliação
 
 Data: 29/12/2026
-Status: estudo atualizado em 29/12/2026 — **Open Finance descartado**; **Fase 1 implementada** (base genérica + OFX/CSV + Inter API saldo/extrato + conciliação); **Banco Cora** (quando o cliente optar por contratar o Cora Pro).
+Status: estudo atualizado em 29/12/2026 — **Open Finance descartado**; **Fase 1 implementada** (base genérica + OFX/CSV + Inter API saldo/extrato + conciliação); **Banco Cora** (quando o cliente optar pelo Cora Pro) e **C6 Bank API confirmada** (D-106, candidato direto prioritário).
 
 ## 1. Objetivo
 Definir a arquitetura base para:
 - sincronizar saldo e extrato bancário das contas financeiras;
 - conciliar transações bancárias com baixas de contas a pagar/receber e recebíveis;
-- suportar clientes com contas em Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica Federal, Sicoob, Sicredi, Inter, Nubank, Cora e instituições de pagamento como Mercado Pago, PagBank, InfinitePay, Stone e Ton;
+- suportar clientes com contas em Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica Federal, Sicoob, Sicredi, Inter, Nubank, Cora, C6 Bank e instituições de pagamento como Mercado Pago, PagBank, InfinitePay, Stone e Ton;
 - priorizar **importação OFX/CSV** (manual, universal e de visualização clara no sistema) e **APIs diretas** (Inter primeiro; Cora quando o cliente pagar o Cora Pro; demais sob demanda); **Open Finance/agregadores foi descartado**.
 
 ## 2. Métodos de integração avaliados
@@ -15,7 +15,7 @@ Definir a arquitetura base para:
 | Método | Cobertura | Automação | Custo/complexidade | Melhor uso |
 |---|---|---|---|---|
 | **OFX/CSV** (importação de extrato) | Universal (qualquer banco/adquirente que exporte) | Manual (upload) | Baixo | Base imediata, fallback e Nubank/Ton |
-| **API própria do banco** (Inter, Cora, BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) | Só o banco respectivo | Total | Alto (onboarding, certificado A1/token, homologação, manutenção) | Onde a instituição é estratégica ou não há Open Finance; Inter é o primeiro |
+| **API própria do banco** (Inter, Cora, C6, BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) | Só o banco respectivo | Total | Alto (onboarding, certificado A1/token, homologação, manutenção) | Onde a instituição é estratégica ou não há Open Finance; Inter é o primeiro |
 | **Open Finance via agregador** (ex.: Pluggy, TecnoSpeed, Belvo) — **DESCARTADO em 29/12/2026** | Muitas instituições com uma integração; consentimento do cliente no app | Total (saldo/extrato/cartões) | Mensalidade do agregador (Pluggy Dados: ref. a partir de R$ 2.500/mês, até 500 conexões ativas) | **Não será utilizado** — decisão registrada em D-093; mantido apenas como referência de estudo |
 | **APIs de adquirentes/PSPs** (Mercado Pago, PagBank, Stone) | Vendas, taxas, recebíveis, chargebacks, saldo da conta digital | Total/webhooks | Médio (credenciais por lojista, layouts específicos) | Conciliação detalhada de vendas/recebíveis (além do extrato bancário) |
 
@@ -25,6 +25,7 @@ Definir a arquitetura base para:
 |---|---|---|---|---|
 | **Banco Inter** | Sim — `developers.inter.co` (API Banking v2 + PIX/Cobrança) | Sim (Pessoal/Empresarial) | CNAB próprio | OAuth2 `client_credentials` + mTLS, sandbox, saldo/extrato/PIX/boleto/pagamentos/webhooks. **Primeiro conector.** |
 | **Banco Cora** | Sim — Integração Direta | Não listado como conector Open Finance | — | OAuth2+mTLS, saldo/extrato/boletos/QR Pix/pagamentos/transferências; exige plano Cora Pro (R$ 44,90/mês). **Permanece no plano**: usar quando o cliente optar por contratar/pagar o Cora Pro; ACOtech não tem plano ativo no momento |
+| **C6 Bank** | **Sim — `developers.c6bank.com.br` (C6 Empresas PJ)** | Sim (Empresarial) — referência | OFX/CSV | OAuth2 `client_credentials` + **mTLS**, sandbox e produção; **Saldo & Extrato** (`/v1/statement`), **PIX**, **PIX Automático**, **Boleto** (`/v1/bank_slips`), **Bolepix** (`/v2/bank_slips`), **Checkout C6 Pay**, **Transações e Recebíveis C6 Pay** (conciliação), **Agendamento/DDA** e **Webhooks**; APIs gratuitas para ERPs, com homologação no portal e credenciais geradas no Web Banking (conta PJ, usuário Master). **Confirmado em 29/12/2026 (D-106)** — forte base de contas PJ/varejo; candidato direto prioritário |
 | **Itaú** | Sim (portal/login) | Sim (Empresarial, contas/transações/cartões) | OFX/CSV | Direto só se necessário para pagamentos/PIX/cobrança |
 | **Bradesco** | Sim (`developers.bradesco.com.br`, Consulta de Extratos) | Sim (Empresarial) | OFX/CSV/CNAB | Idem |
 | **Santander** | Sim (OAuth2 + mTLS) | Sim (Empresarial) | OFX/CSV | Idem |
@@ -54,7 +55,7 @@ Princípio: **um núcleo genérico de conciliação + conectores plugáveis**. N
 
 ### 4.2 Estratégia de conectores
 - **Fase 1 (entregue em 29/12/2026):** núcleo base + **importação OFX/CSV** + **Inter API** (saldo e extrato somente leitura) com OAuth2+mTLS, credenciais criptografadas e ambiente sandbox/produção, além de telas de conexões e conciliação bancária (ver seção 7).
-- **Fase 2:** **Cora API direta** quando o cliente optar por contratar/pagar o Cora Pro (saldo/extrato/boletos/QR Pix/pagamentos/transferências).
+- **Fase 2:** **Cora API direta** quando o cliente optar por contratar/pagar o Cora Pro (saldo/extrato/boletos/QR Pix/pagamentos/transferências) e **C6 Bank API** (API oficial confirmada em D-106; conta PJ com base forte no varejo; saldo/extrato, boleto/Bolepix, PIX, conciliação C6 Pay — requer homologação no portal C6 Developers e credenciais geradas no Web Banking C6 Empresas).
 - **Fase 3:** APIs de **conciliação de vendas** sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML); Ton/InfinitePay via OFX/CSV (e validação com o cliente).
 - **Fase 4:** APIs bancárias diretas adicionais (BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) somente sob demanda de clientes específicos (saldo/extrato/pagamentos/PIX/cobrança), sempre mantendo OFX/CSV como caminho universal para Nubank, Caixa e qualquer instituição não integrada por API.
 
@@ -76,6 +77,10 @@ Princípio: **um núcleo genérico de conciliação + conectores plugáveis**. N
 - PagBank — APIs/Conciliação/EDI: https://developer.pagbank.com.br/
 - Mercado Pago — Relatórios API: https://www.mercadopago.com.br/developers/pt/docs/reports
 - InfinitePay — desenvolvedores: https://www.infinitepay.io/desenvolvedores
+- C6 Bank — Portal do Desenvolvedor: https://developers.c6bank.com.br/
+- C6 Bank — APIs de integração: https://www.c6bank.com.br/apis-integracao/
+- C6 Bank — Blog API C6 Bank: https://www.c6bank.com.br/blog/api-c6-bank
+- C6 Bank — Integração GestãoClick (parceiro/homologação): https://www.c6bank.com.br/blog/integracao-gestaoclick-c6-bank
 
 ## 7. Status da implementação — Fase 1 entregue (29/12/2026)
 
@@ -99,6 +104,14 @@ Implementado no módulo Financeiro (commit `63ce1c4`, migration `2026_12_29_0000
 
 ### 7.3 Próximos passos
 1. **Cora API direta** quando o cliente contratar o Cora Pro (R$ 44,90/mês), reutilizando conexões/importação/conciliação.
-2. **Inter PIX/boletos/pagamentos** somente com nova integração contendo os escopos adicionais.
-3. **APIs de conciliação de vendas** sob demanda (Mercado Pago, PagBank, Stone).
-4. **Agendamento** de sincronização (job diário) e regras de conciliação automática mais amplas (contraparte/documento/data) conforme volume.
+2. **C6 Bank API** (confirmada em D-106): cadastro no C6 Developers, homologação técnica e credenciais no Web Banking C6 Empresas; começar por saldo/extrato e evoluir para Boleto/Bolepix, PIX e conciliação C6 Pay.
+3. **Inter PIX/boletos/pagamentos** somente com nova integração contendo os escopos adicionais.
+4. **APIs de conciliação de vendas** sob demanda (Mercado Pago, PagBank, Stone).
+5. **Agendamento** de sincronização (job diário) e regras de conciliação automática mais amplas (contraparte/documento/data) conforme volume.
+
+### 7.4 C6 Bank — API confirmada (29/12/2026, D-106)
+- **Sim, o C6 Bank tem API oficial para conta PJ (C6 Empresas):** portal `developers.c6bank.com.br` com **Autenticação** (OAuth2 `client_credentials` + **mTLS obrigatório**, `POST /v1/auth`), **Saldo & Extrato** (`/v1/statement`), **PIX** e **PIX Automático**, **Boleto Bancário** (`/v1/bank_slips`), **Bolepix** (`/v2/bank_slips`), **Checkout C6 Pay** (`/v1/checkouts`), **Transações e Recebíveis C6 Pay** (conciliação de vendas/adquirência), **Agendamento de Pagamentos/DDA** e **Notificações/Webhooks** (`/v1/webhooks`); há também TEF PayGo.
+- **Ambientes:** sandbox `https://baas-api-sandbox.c6bank.info` (janela seg–sex, 7h–23h segundo integradores) e produção `https://baas-api.c6bank.info`; exige conta **C6 Empresas (PJ)** homologada (integradores relatam que MEI não é aceito — confirmar no credenciamento).
+- **Credenciais e homologação:** cadastro no portal C6 Developers → credenciais de teste/sandbox → envio de evidências/validação técnica → assinatura do termo de responsabilidade → liberação de produção. Para ERPs, as credenciais são geradas no Web Banking em **Integrações via API** pelo usuário Master: **Client ID, Client Secret e certificado/chave** (certificado de download único), com permissões de Boleto, PIX e Extrato; a integração é divulgada como gratuita para ERPs.
+- **Encaixe no ACOS-ERP:** reutiliza a mesma arquitetura das conexões bancárias (mTLS + OAuth2, credenciais criptografadas). Fase inicial sugerida: saldo/extrato somente leitura; depois Boleto/Bolepix, PIX e conciliação C6 Pay. Requer homologação/credenciais C6 e um novo provedor (`c6_api`). **Ainda não implementado.**
+- **Fontes:** https://developers.c6bank.com.br/ · https://www.c6bank.com.br/apis-integracao/ · https://www.c6bank.com.br/blog/api-c6-bank · https://www.c6bank.com.br/blog/integracao-gestaoclick-c6-bank
