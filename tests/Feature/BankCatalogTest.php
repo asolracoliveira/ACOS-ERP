@@ -33,7 +33,7 @@ class BankCatalogTest extends TestCase
 
     public function test_default_bank_catalog_is_seeded_with_logos_and_integration_mappings(): void
     {
-        $this->assertSame(442, Bank::query()->count());
+        $this->assertSame(73, Bank::query()->count());
         $this->assertDatabaseMissing('banks', ['ispb' => '53518684']);
         $this->assertSame(0, Bank::query()->where('name', 'like', '%LIQUIDAÇÃO%')->count());
         $this->assertSame(0, Bank::query()->where('legal_name', 'like', '%LIQUIDAÇÃO%')->count());
@@ -44,7 +44,8 @@ class BankCatalogTest extends TestCase
         $this->assertDatabaseHas('banks', ['ispb' => '10398952', 'is_active' => true]);
         $this->assertDatabaseHas('banks', ['ispb' => '37880206', 'is_active' => true]);
         $this->assertDatabaseHas('banks', ['ispb' => '37241230', 'is_active' => true]);
-        $this->assertSame(0, Bank::query()->where('is_active', true)->where('name', 'like', '%SOCIEDADE DE CRÉDITO DIRETO%')->count());
+        $this->assertSame(0, Bank::query()->where('name', 'like', '%SOCIEDADE DE CRÉDITO DIRETO%')->count());
+        $this->assertDatabaseMissing('banks', ['ispb' => '32997490']);
 
         $inter = Bank::query()->where('institution', BankInstitution::Inter->value)->firstOrFail();
         $this->assertSame('077', $inter->code);
@@ -98,9 +99,9 @@ class BankCatalogTest extends TestCase
             ->assertSee('Buscar por Nome, Código ou ISPB', false)
             ->assertSee('acos-columns-panel', false);
 
-        $this->assertMatchesRegularExpression('/data-summary="total">\s*442\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*73\s*</', $html);
         $this->assertMatchesRegularExpression('/data-summary="active">\s*73\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*369\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::setTenant($company);
@@ -209,7 +210,7 @@ class BankCatalogTest extends TestCase
             ->assertOk()
             ->assertSeeText('Bancos')
             ->getContent();
-        $this->assertMatchesRegularExpression('/data-summary="total">\s*442\s*</', $otherHtml);
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*73\s*</', $otherHtml);
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::setTenant($company);
