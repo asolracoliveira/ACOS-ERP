@@ -244,6 +244,12 @@ Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equ
 - **Formulário em cartão único “Dados do banco”** (12 colunas densas): Nome, Código, ISPB, Razão social, Instituição de integração, Ativo, **Logo** (upload PNG/JPG/WebP até 512 KB em `storage/app/public/bank-logos`) e **Logo atual** (prévia, somente na edição). Títulos “Novo banco”/“Editar banco”, breadcrumb “Financeiro › Banco novo / Banco”, botões Cancelar / Salvar e inserir novo / Salvar (Salvar na edição volta à lista) e Excluir no cabeçalho da edição.
 - **Seleção de bancos ativos:** Contas financeiras (campo Banco) e Conexões bancárias (campo Instituição) usam `Select` pesquisável com **logo + nome** (`allowHtml`) exibindo somente bancos ativos; na edição o banco atual aparece mesmo inativo. Nos selects, banco sem logo usa fallback de iniciais; HTML de nomes é escapado. **Tamanhos dos logos (D-102):** **50px** nos seletores (valor selecionado e opções, espaçamento 12px) e nas listas de Contas financeiras, Conexões bancárias e catálogo de Bancos; **72px** (até 200px de largura) na prévia “Logo atual” da edição de banco; o fallback de iniciais acompanha o tamanho. O campo do seletor cresce em altura (~62–68px) e as linhas das tabelas ficam mais altas (~70px).
 
+### 5.21 Responsividade das listas, tabelas e formulários (D-103)
+- **Sem rolagem horizontal em desktop/tablet:** nomes de bancos usam `.acos-bank-cell` (inline-flex com logo 50 px + `.acos-bank-cell-name` com `min-width: 0; overflow-wrap: anywhere`) e `TextColumn::wrap()`, quebrando linhas longas em vez de alargar a tabela; colunas secundárias são ocultadas progressivamente via `visibleFrom` (sm ≥ 640 px, md ≥ 768 px, lg ≥ 1024 px, xl ≥ 1280 px, 2xl ≥ 1536 px) conforme a tabela.
+- **Colunas por breakpoint (padrão):** Bancos — Código ≥ sm, Integração ≥ md; Contas financeiras — Tipo ≥ md, Conta ≥ lg, Banco/Saldo inicial ≥ xl; Conexões bancárias — Conta financeira ≥ md, Saldo no banco ≥ lg, Provedor/Última sincronização ≥ xl; Conciliação — Conta financeira ≥ md, Contraparte/Categoria ≥ xl; Cadastros — Tipo ≥ sm, Admissão/Telefone ≥ md (telefone ≥ xl), Município-UF/Cargo ≥ xl; Plano de contas — Aceita lançamentos ≥ lg, Conta pai ≥ xl; Produtos — Unidade ≥ xl; Séries — Lote ≥ xl; Movimentações — SKU/Armazém/Custo unitário ≥ xl, Série ≥ 2xl; Vendas — Data/Parcelas ≥ md, Pedido/Vendedor ≥ lg, Pagamento/Condições ≥ xl; Pedidos de venda — Data/Parcelas ≥ md, Vendedor/Venda ≥ xl, Pagamento/Condições ≥ 2xl.
+- **Celular (< 640 px):** todas as tabelas de recursos usam `stackedOnMobile()` (cada linha vira cartão com rótulos, seleção no topo à direita e ações em linha); o cabeçalho de lista empilha busca 100%, Filtrar + Alternar colunas em 50%/50% e botão Novo 100%, com painel de filtros alinhado à esquerda; cards de resumo com `min-width: 0`.
+- **Validação:** auditoria em 22 listas × 1440/1280/1024/768/390 px sem rolagem horizontal; formulários em 390 px em coluna única com selects de 50 px sem corte.
+
 ## 6. Acessibilidade (checklist WCAG 2.2 AA)
 
 - [x] Contraste de texto ≥ 4,5:1 (pares validados na seção 2).
@@ -259,9 +265,9 @@ Documento A4 autônomo (CSS inline) com marca ACOS, dados da empresa/cliente/equ
 
 | Faixa | Comportamento |
 |---|---|
-| < 640px | Sidebar em overlay; grids em 1 coluna; filtros empilham; cards ocupam 100%; ações de cabeçalho quebram linha |
-| 640–1023px | Grids em 2 colunas (atalhos, KPIs); sidebar ainda em overlay |
-| 1024–1279px | Sidebar fixa 272px; conteúdo em 1–2 colunas conforme página |
+| < 640px | Sidebar em overlay; grids em 1 coluna; listas: busca 100%, Filtrar + Alternar colunas lado a lado, botão Novo 100%; tabelas em cartões (`stackedOnMobile`) sem rolagem horizontal; ações de cabeçalho quebram linha |
+| 640–1023px | Grids em 2 colunas (atalhos, KPIs); sidebar em overlay (até 1023px); tabelas mostram colunas conforme breakpoint (sm/md), sem rolagem horizontal |
+| 1024–1279px | Sidebar fixa 272px; conteúdo em 1–2 colunas conforme página; colunas secundárias das tabelas ocultas por breakpoint (lg/xl), sem rolagem horizontal |
 | ≥ 1280px | Atalhos em 3 colunas; KPIs em 3 colunas; relatórios em 2 colunas (fluxo + plano de contas) |
 
 ## 8. Mapa de implementação
