@@ -582,6 +582,204 @@ OFX;
         $this->assertTrue($accountPolicy->forceDelete($admin, $this->financialAccount($company, 'Caixa livre')));
     }
 
+    public function test_c6_sync_fetches_balance_statement_splits_windows_and_deduplicates(): void
+    {
+        $company = Company::factory()->create();
+        $user = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->actingAs($user);
+        $account = $this->financialAccount($company, 'C6 PJ');
+        $connection = $this->c6Connection($account);
+
+        $failAuth = false;
+
+        Http::fake(function (Request $request) use (&$failAuth) {
+            if ($request->url() === 'https://baas-api.c6bank.info/v1/auth/') {
+                return $failAuth
+                    ? Http::response([], 500)
+                    : Http::response(['access_token' => 'c6-token', 'expires_in' => 600, 'token_type' => 'Bearer']);
+            }
+
+            if ($request->url() === 'https://baas-api.c6bank.info/v1/statement/balance') {
+                return Http::response(['available' => 987.65, 'locked' => 10.00, 'future' => 0, 'charges' => 0]);
+            }
+
+            if (str_starts_with($request->url(), 'https://baas-api.c6bank.info/v1/statement/')) {
+                parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+                if (($query['start_date'] ?? '') === '2026-01-01') {
+                    return Http::response(['entries' => [
+                        [
+                            'reference' => 'C6-REF-1',
+                            'entry_date' => '2026-01-05',
+                            'created_at' => '2026-01-05T10:00:00',
+                            'amount' => '1500.00',
+                            'title' => 'Pix Recebido',
+                            'description' => 'Cliente X',
+                            'operation_type' => 'INCOMING',
+                            'transaction_type' => 'CREDIT_QRCODE_PIX_PAYMENT_RECEIVED',
+                            'end_to_end_id' => 'E1',
+                        ],
+                        [
+                            'reference' => 'C6-REF-2',
+                            'entry_date' => '2026-01-06',
+                            'created_at' => '2026-01-06T11:00:00',
+                            'amount' => '25.50',
+                            'title' => 'Compra',
+                            'description' => 'Loja Y',
+                            'operation_type' => 'OUTGOING',
+                            'transaction_type' => 'DEBIT_CARD',
+                        ],
+                    ]]);
+                }
+
+                return Http::response(['entries' => [[
+                    'reference' => 'C6-REF-3',
+                    'entry_date' => '2026-02-10',
+                    'created_at' => '2026-02-10T09:00:00',
+                    'amount' => '99.90',
+                    'title' => 'Pix Recebido',
+                    'description' => 'Cliente Z',
+                    'operation_type' => 'INCOMING',
+                    'transaction_type' => 'PIX_RECEIVED',
+                ]]]);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $service = app(BankSyncService::class);
+        $import = $service->sync($connection, CarbonImmutable::parse('2026-01-01'), CarbonImmutable::parse('2026-03-01'));
+
+        $this->assertSame(3, $import->imported_count);
+        $this->assertSame(0, $import->duplicate_count);
+        $this->assertSame('c6_api', $import->provider->value);
+        $this->assertSame('2026-01-01', $import->period_start->toDateString());
+        $this->assertSame('2026-03-01', $import->period_end->toDateString());
+
+        $connection->refresh();
+        $this->assertSame(BankConnectionStatus::Active, $connection->status);
+        $this->assertSame(98765, $connection->last_balance_cents);
+        $this->assertNull($connection->last_error);
+
+        $credit = BankTransaction::query()->where('external_id', 'C6-REF-1')->firstOrFail();
+        $this->assertSame(150000, $credit->amount_cents);
+        $this->assertSame('2026-01-05', $credit->transaction_date->toDateString());
+        $this->assertSame('Pix Recebido — Cliente X', $credit->description);
+        $this->assertSame('CREDIT_QRCODE_PIX_PAYMENT_RECEIVED', $credit->category);
+        $this->assertNull($credit->counterparty_name);
+        $this->assertSame('c6_api', $credit->provider->value);
+        $this->assertSame(BankTransactionStatus::Pending, $credit->status);
+        $this->assertSame('E1', $credit->raw_payload['end_to_end_id']);
+
+        $debit = BankTransaction::query()->where('external_id', 'C6-REF-2')->firstOrFail();
+        $this->assertSame(-2550, $debit->amount_cents);
+        $this->assertSame('Compra — Loja Y', $debit->description);
+
+        $third = BankTransaction::query()->where('external_id', 'C6-REF-3')->firstOrFail();
+        $this->assertSame(9990, $third->amount_cents);
+        $this->assertSame('2026-02-10', $third->transaction_date->toDateString());
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://baas-api.c6bank.info/v1/auth/'
+            && $request->isForm()
+            && $request['grant_type'] === 'client_credentials'
+            && $request['client_id'] === 'c6-id'
+            && $request['client_secret'] === 'c6-secret'
+            && ! array_key_exists('scope', $request->data()));
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://baas-api.c6bank.info/v1/statement/?')
+            && str_contains($request->url(), 'start_date=2026-01-01')
+            && str_contains($request->url(), 'end_date=2026-01-30')
+            && $request->hasHeader('Authorization', 'Bearer c6-token'));
+        Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://baas-api.c6bank.info/v1/statement/?')
+            && str_contains($request->url(), 'start_date=2026-01-31')
+            && str_contains($request->url(), 'end_date=2026-03-01'));
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://baas-api.c6bank.info/v1/statement/balance'
+            && $request->hasHeader('Authorization', 'Bearer c6-token'));
+
+        $second = $service->sync($connection->fresh(), CarbonImmutable::parse('2026-01-01'), CarbonImmutable::parse('2026-03-01'));
+        $this->assertSame(0, $second->imported_count);
+        $this->assertSame(3, $second->duplicate_count);
+        $this->assertSame(3, BankTransaction::query()->where('provider', 'c6_api')->count());
+
+        $failAuth = true;
+
+        try {
+            $service->sync($connection->fresh(), CarbonImmutable::parse('2026-01-01'), CarbonImmutable::parse('2026-03-01'));
+            $this->fail('Era esperada falha de autenticação no C6.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('Falha ao autenticar no Banco C6', $exception->getMessage());
+        }
+
+        $connection->refresh();
+        $this->assertSame(BankConnectionStatus::Error, $connection->status);
+        $this->assertStringContainsString('Falha ao autenticar no Banco C6', (string) $connection->last_error);
+        $this->assertSame(1, BankStatementImport::query()->where('provider', 'c6_api')->where('status', 'failed')->count());
+    }
+
+    public function test_c6_connection_form_stores_credentials_and_offers_sync_action(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->actingAs($admin);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $account = $this->financialAccount($company, 'C6 PJ');
+        $c6Bank = Bank::query()->where('institution', BankInstitution::C6->value)->firstOrFail();
+
+        $this->assertArrayHasKey(BankIntegrationProvider::C6Api->value, BankIntegrationProvider::availableOptions());
+
+        $this->get("/admin/{$company->id}/bank-connections/create")->assertOk();
+
+        Livewire::test(CreateBankConnection::class)
+            ->fillForm([
+                'name' => 'C6 — API',
+                'bank_id' => $c6Bank->id,
+                'provider' => BankIntegrationProvider::C6Api->value,
+                'financial_account_id' => $account->id,
+                'environment' => BankEnvironment::Sandbox->value,
+                'client_id' => 'c6-client',
+                'client_secret' => 'c6-secret',
+                'certificate_pem' => "-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----\n",
+                'private_key_pem' => "-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n",
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(BankConnectionResource::getUrl('index'));
+
+        $connection = BankConnection::query()->where('name', 'C6 — API')->firstOrFail();
+        $this->assertSame(BankIntegrationProvider::C6Api, $connection->provider);
+        $this->assertSame(BankEnvironment::Sandbox, $connection->environment);
+        $this->assertSame($c6Bank->id, $connection->bank_id);
+        $this->assertSame('c6', $connection->institution?->value);
+        $this->assertSame('c6-secret', $connection->credential('client_secret'));
+        $this->assertStringNotContainsString('c6-secret', (string) $connection->getRawOriginal('credentials'));
+        $this->assertArrayNotHasKey('credentials', $connection->toArray());
+
+        Livewire::test(ListBankConnections::class)
+            ->assertTableActionVisible('sync', $connection)
+            ->assertTableActionHidden('import', $connection);
+    }
+
+    private function c6Connection(FinancialAccount $account): BankConnection
+    {
+        return BankConnection::create([
+            'company_id' => $account->company_id,
+            'financial_account_id' => $account->id,
+            'bank_id' => Bank::query()->where('institution', BankInstitution::C6->value)->value('id'),
+            'name' => 'C6 — API',
+            'institution' => BankInstitution::C6->value,
+            'provider' => BankIntegrationProvider::C6Api->value,
+            'environment' => BankEnvironment::Production->value,
+            'status' => BankConnectionStatus::Pending->value,
+            'credentials' => [
+                'client_id' => 'c6-id',
+                'client_secret' => 'c6-secret',
+                'certificate' => "-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----\n",
+                'private_key' => "-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n",
+            ],
+        ]);
+    }
+
     private function financialAccount(Company $company, string $name): FinancialAccount
     {
         return $company->financialAccounts()->create([

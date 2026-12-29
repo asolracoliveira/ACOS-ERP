@@ -54,8 +54,8 @@ class BankConnectionResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $isInter = fn (Get $get): bool => $get('provider') === BankIntegrationProvider::InterApi->value;
-        $needsInterCredential = fn (Get $get, ?BankConnection $record, string $key): bool => $isInter($get)
+        $isApiProvider = fn (Get $get): bool => in_array($get('provider'), [BankIntegrationProvider::InterApi->value, BankIntegrationProvider::C6Api->value], true);
+        $needsCredential = fn (Get $get, ?BankConnection $record, string $key): bool => $isApiProvider($get)
             && ($record === null || ! filled($record->credential($key)));
 
         return $schema
@@ -110,34 +110,34 @@ class BankConnectionResource extends Resource
                             ->label('Ambiente')
                             ->options(BankEnvironment::options())
                             ->default(BankEnvironment::Production->value)
-                            ->visible($isInter)
+                            ->visible($isApiProvider)
                             ->native(false)
                             ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 3]),
                         Forms\Components\TextInput::make('client_id')
                             ->label('Client ID')
-                            ->visible($isInter)
-                            ->required(fn (Get $get, ?BankConnection $record): bool => $needsInterCredential($get, $record, 'client_id'))
+                            ->visible($isApiProvider)
+                            ->required(fn (Get $get, ?BankConnection $record): bool => $needsCredential($get, $record, 'client_id'))
                             ->maxLength(255)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\TextInput::make('client_secret')
                             ->label('Client Secret')
                             ->password()
                             ->revealable()
-                            ->visible($isInter)
-                            ->required(fn (Get $get, ?BankConnection $record): bool => $isInter($get) && $record === null)
+                            ->visible($isApiProvider)
+                            ->required(fn (Get $get, ?BankConnection $record): bool => $isApiProvider($get) && $record === null)
                             ->maxLength(255)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\Textarea::make('certificate_pem')
                             ->label('Certificado (.crt/.pem)')
                             ->rows(4)
-                            ->visible($isInter)
-                            ->required(fn (Get $get, ?BankConnection $record): bool => $needsInterCredential($get, $record, 'certificate'))
+                            ->visible($isApiProvider)
+                            ->required(fn (Get $get, ?BankConnection $record): bool => $needsCredential($get, $record, 'certificate'))
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                         Forms\Components\Textarea::make('private_key_pem')
                             ->label('Chave privada (.key)')
                             ->rows(4)
-                            ->visible($isInter)
-                            ->required(fn (Get $get, ?BankConnection $record): bool => $needsInterCredential($get, $record, 'private_key'))
+                            ->visible($isApiProvider)
+                            ->required(fn (Get $get, ?BankConnection $record): bool => $needsCredential($get, $record, 'private_key'))
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                     ])
                     ->columns(12)
@@ -217,7 +217,7 @@ class BankConnectionResource extends Resource
                     ->color('success')
                     ->iconButton()
                     ->tooltip('Sincronizar saldo e extrato')
-                    ->visible(fn (BankConnection $record): bool => $record->provider === BankIntegrationProvider::InterApi
+                    ->visible(fn (BankConnection $record): bool => in_array($record->provider, [BankIntegrationProvider::InterApi, BankIntegrationProvider::C6Api], true)
                         && $record->financial_account_id !== null
                         && (bool) auth()->user()?->can('update', $record))
                     ->action(function (BankConnection $record): void {

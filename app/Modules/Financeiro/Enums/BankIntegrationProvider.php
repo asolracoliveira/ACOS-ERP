@@ -29,12 +29,12 @@ enum BankIntegrationProvider: string
 
     public function isAvailable(): bool
     {
-        return in_array($this, [self::InterApi, self::Ofx, self::Csv], true);
+        return in_array($this, [self::InterApi, self::C6Api, self::Ofx, self::Csv], true);
     }
 
     public function requiresCredentials(): bool
     {
-        return $this === self::InterApi;
+        return in_array($this, [self::InterApi, self::C6Api], true);
     }
 
     /** @return array<string, string> */

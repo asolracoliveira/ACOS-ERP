@@ -298,7 +298,7 @@ return [
         'name' => 'C6 Bank',
         'legal_name' => 'Banco C6 S.A.',
         'logo' => 'images/banks/31872495.svg',
-        'institution' => null,
+        'institution' => 'c6',
     ],
     [
         'code' => '341',

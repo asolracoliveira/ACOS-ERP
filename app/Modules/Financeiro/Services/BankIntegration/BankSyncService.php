@@ -16,13 +16,16 @@ class BankSyncService
 {
     public function __construct(
         protected InterBankClient $interClient,
+        protected C6BankClient $c6Client,
         protected BankStatementImportService $importer,
     ) {}
 
     public function sync(BankConnection $connection, ?CarbonInterface $start = null, ?CarbonInterface $end = null): BankStatementImport
     {
-        if ($connection->provider !== BankIntegrationProvider::InterApi) {
-            throw new InvalidArgumentException('A sincronização automática está disponível apenas para conexões Banco Inter — API Banking.');
+        $provider = $connection->provider;
+
+        if (! in_array($provider, [BankIntegrationProvider::InterApi, BankIntegrationProvider::C6Api], true)) {
+            throw new InvalidArgumentException('A sincronização automática está disponível apenas para conexões Banco Inter ou Banco C6.');
         }
 
         $account = $connection->financialAccount;
@@ -41,15 +44,16 @@ class BankSyncService
         }
 
         try {
-            $balance = $this->interClient->fetchBalance($connection);
-            $transactions = $this->interClient->fetchStatement($connection, $startDate, $endDate);
+            $client = $provider === BankIntegrationProvider::C6Api ? $this->c6Client : $this->interClient;
+            $balance = $client->fetchBalance($connection);
+            $transactions = $client->fetchStatement($connection, $startDate, $endDate);
 
             $import = $transactions === []
                 ? BankStatementImport::create([
                     'company_id' => $connection->company_id,
                     'financial_account_id' => $account->getKey(),
                     'bank_connection_id' => $connection->getKey(),
-                    'provider' => BankIntegrationProvider::InterApi->value,
+                    'provider' => $provider->value,
                     'period_start' => $startDate->toDateString(),
                     'period_end' => $endDate->toDateString(),
                     'imported_count' => 0,
@@ -59,7 +63,7 @@ class BankSyncService
                 ])
                 : $this->importer->importTransactions(
                     $account,
-                    BankIntegrationProvider::InterApi,
+                    $provider,
                     $transactions,
                     [
                         'filename' => null,
@@ -90,7 +94,7 @@ class BankSyncService
                 'company_id' => $connection->company_id,
                 'financial_account_id' => $account->getKey(),
                 'bank_connection_id' => $connection->getKey(),
-                'provider' => BankIntegrationProvider::InterApi->value,
+                'provider' => $provider->value,
                 'period_start' => $startDate->toDateString(),
                 'period_end' => $endDate->toDateString(),
                 'imported_count' => 0,

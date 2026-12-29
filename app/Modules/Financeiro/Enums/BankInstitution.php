@@ -6,6 +6,7 @@ enum BankInstitution: string
 {
     case Inter = 'inter';
     case Cora = 'cora';
+    case C6 = 'c6';
     case Itau = 'itau';
     case Bradesco = 'bradesco';
     case Santander = 'santander';
@@ -26,6 +27,7 @@ enum BankInstitution: string
         return match ($this) {
             self::Inter => 'Banco Inter',
             self::Cora => 'Banco Cora',
+            self::C6 => 'Banco C6',
             self::Itau => 'Itaú',
             self::Bradesco => 'Bradesco',
             self::Santander => 'Santander',

@@ -56,7 +56,7 @@ class CreateBankConnection extends CreateRecord
         $data['institution'] = $bank?->institution?->value;
         $data['status'] = BankConnectionStatus::Pending->value;
 
-        if (($data['provider'] ?? null) === BankIntegrationProvider::InterApi->value) {
+        if (in_array($data['provider'] ?? null, [BankIntegrationProvider::InterApi->value, BankIntegrationProvider::C6Api->value], true)) {
             $data['credentials'] = array_filter([
                 'client_id' => filled($data['client_id'] ?? null) ? trim((string) $data['client_id']) : null,
                 'client_secret' => filled($data['client_secret'] ?? null) ? trim((string) $data['client_secret']) : null,
