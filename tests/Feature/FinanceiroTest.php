@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Enums\AccountType;
+use App\Modules\Financeiro\Enums\BankInstitution;
 use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
@@ -28,6 +29,7 @@ use App\Modules\Financeiro\Filament\Resources\ReceivableResource;
 use App\Modules\Financeiro\Filament\Resources\ReceivableResource\Pages\CreateReceivable;
 use App\Modules\Financeiro\Filament\Resources\ReceivableResource\Pages\EditReceivable;
 use App\Modules\Financeiro\Filament\Resources\ReceivableResource\Pages\ListReceivables;
+use App\Modules\Financeiro\Models\Bank;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\FinancialSettlement;
@@ -1307,11 +1309,13 @@ class FinanceiroTest extends TestCase
 
         $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
 
+        $interBank = Bank::query()->where('institution', BankInstitution::Inter->value)->firstOrFail();
+
         Livewire::test(CreateFinancialAccount::class)
             ->fillForm([
                 'name' => 'Banco Novo',
                 'type' => FinancialAccountType::Bank->value,
-                'bank_name' => 'Banco Novo',
+                'bank_id' => $interBank->id,
                 'agency' => '0002',
                 'account_number' => '99887-1',
                 'initial_balance_cents' => '250,00',
@@ -1325,6 +1329,8 @@ class FinanceiroTest extends TestCase
         $this->assertDatabaseHas('financial_accounts', [
             'company_id' => $company->id,
             'name' => 'Banco Novo',
+            'bank_id' => $interBank->id,
+            'bank_name' => 'Inter',
             'initial_balance_cents' => 25000,
             'chart_of_account_id' => $bancoContabil->id,
         ]);

@@ -19,6 +19,7 @@ use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages\Creat
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages\EditBankConnection;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages\ListBankConnections;
 use App\Modules\Financeiro\Filament\Resources\BankTransactionResource\Pages\ListBankTransactions;
+use App\Modules\Financeiro\Models\Bank;
 use App\Modules\Financeiro\Models\BankConnection;
 use App\Modules\Financeiro\Models\BankStatementImport;
 use App\Modules\Financeiro\Models\BankTransaction;
@@ -397,10 +398,12 @@ OFX;
             ->getContent();
         $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
 
+        $ofxBank = Bank::query()->where('institution', BankInstitution::Nubank->value)->firstOrFail();
+
         Livewire::test(CreateBankConnection::class)
             ->fillForm([
                 'name' => 'Importação OFX',
-                'institution' => BankInstitution::Inter->value,
+                'bank_id' => $ofxBank->id,
                 'provider' => BankIntegrationProvider::Ofx->value,
                 'financial_account_id' => $account->id,
                 'environment' => BankEnvironment::Production->value,
@@ -412,6 +415,8 @@ OFX;
         $this->assertDatabaseHas('bank_connections', [
             'company_id' => $company->id,
             'name' => 'Importação OFX',
+            'bank_id' => $ofxBank->id,
+            'institution' => 'nubank',
             'provider' => 'ofx',
             'financial_account_id' => $account->id,
             'status' => 'pending',
@@ -466,6 +471,7 @@ OFX;
         $ofxConnection = BankConnection::create([
             'company_id' => $company->id,
             'financial_account_id' => $account->id,
+            'bank_id' => Bank::query()->where('institution', BankInstitution::Nubank->value)->value('id'),
             'name' => 'Extrato Nubank',
             'institution' => BankInstitution::Nubank->value,
             'provider' => BankIntegrationProvider::Ofx->value,
@@ -590,6 +596,7 @@ OFX;
         return BankConnection::create([
             'company_id' => $account->company_id,
             'financial_account_id' => $account->id,
+            'bank_id' => Bank::query()->where('institution', BankInstitution::Inter->value)->value('id'),
             'name' => 'Inter — ACOS-ERP',
             'institution' => BankInstitution::Inter->value,
             'provider' => BankIntegrationProvider::InterApi->value,

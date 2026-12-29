@@ -4,6 +4,7 @@ namespace App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages
 
 use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource;
+use App\Modules\Financeiro\Models\Bank;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -76,6 +77,8 @@ class EditBankConnection extends EditRecord
      */
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $bank = filled($data['bank_id'] ?? null) ? Bank::query()->find($data['bank_id']) : null;
+        $data['institution'] = $bank?->institution?->value;
         $credentials = $this->getRecord()->credentialsArray();
 
         if (filled($data['client_id'] ?? null)) {

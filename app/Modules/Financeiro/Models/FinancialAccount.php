@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'company_id',
     'name',
     'type',
+    'bank_id',
     'bank_name',
     'agency',
     'account_number',
@@ -39,6 +40,11 @@ class FinancialAccount extends Model
             'initial_balance_cents' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function bank(): BelongsTo
+    {
+        return $this->belongsTo(Bank::class, 'bank_id');
     }
 
     public function chartAccount(): BelongsTo

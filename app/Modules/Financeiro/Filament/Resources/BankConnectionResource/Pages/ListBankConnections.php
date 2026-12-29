@@ -237,6 +237,11 @@ class ListBankConnections extends ListRecords
             $query->where('name', 'like', $like)
                 ->orWhere('institution', 'like', $like)
                 ->orWhere('provider', 'like', $like)
+                ->orWhereHas('bank', function (Builder $bank) use ($like): void {
+                    $bank->where('name', 'like', $like)
+                        ->orWhere('legal_name', 'like', $like)
+                        ->orWhere('code', 'like', $like);
+                })
                 ->orWhereHas('financialAccount', fn (Builder $account) => $account->where('name', 'like', $like));
         });
     }

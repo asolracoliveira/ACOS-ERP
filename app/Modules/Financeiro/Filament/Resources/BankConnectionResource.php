@@ -5,9 +5,9 @@ namespace App\Modules\Financeiro\Filament\Resources;
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Financeiro\Enums\BankConnectionStatus;
 use App\Modules\Financeiro\Enums\BankEnvironment;
-use App\Modules\Financeiro\Enums\BankInstitution;
 use App\Modules\Financeiro\Enums\BankIntegrationProvider;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages;
+use App\Modules\Financeiro\Models\Bank;
 use App\Modules\Financeiro\Models\BankConnection;
 use App\Modules\Financeiro\Models\FinancialAccount;
 use App\Modules\Financeiro\Services\BankIntegration\BankStatementImportService;
@@ -32,6 +32,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
 use Throwable;
 
@@ -45,7 +46,7 @@ class BankConnectionResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Financeiro';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 8;
 
     protected static ?string $modelLabel = 'Conexão bancária';
 
@@ -76,10 +77,12 @@ class BankConnectionResource extends Resource
                                 },
                             )
                             ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
-                        Forms\Components\Select::make('institution')
+                        Forms\Components\Select::make('bank_id')
                             ->label('Instituição')
-                            ->options(BankInstitution::options())
-                            ->default(BankInstitution::Inter->value)
+                            ->placeholder('Selecione o banco')
+                            ->options(fn (?BankConnection $record): array => Bank::activeOptions($record?->bank))
+                            ->searchable()
+                            ->allowHtml()
                             ->required()
                             ->native(false)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
@@ -155,9 +158,18 @@ class BankConnectionResource extends Resource
                     ->label('Nome')
                     ->sortable()
                     ->toggleable(),
-                Tables\Columns\TextColumn::make('institution')
+                Tables\Columns\TextColumn::make('institution_label')
                     ->label('Instituição')
-                    ->formatStateUsing(fn (mixed $state): string => $state?->label() ?? '—')
+                    ->state(function (BankConnection $record): HtmlString {
+                        if ($record->bank !== null) {
+                            return new HtmlString(
+                                '<span style="display:inline-flex;align-items:center;gap:8px">'.$record->bank->logoHtml(20).'<span>'.e($record->bank->name).'</span></span>'
+                            );
+                        }
+
+                        return new HtmlString(e($record->institution?->label() ?? '—'));
+                    })
+                    ->html()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('provider')
                     ->label('Provedor')

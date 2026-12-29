@@ -7,6 +7,7 @@ use App\Filament\Support\MoneyInput;
 use App\Modules\Financeiro\Enums\AccountType;
 use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages;
+use App\Modules\Financeiro\Models\Bank;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialAccount;
 use App\Support\Money;
@@ -25,6 +26,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
 
 class FinancialAccountResource extends Resource
@@ -71,9 +73,14 @@ class FinancialAccountResource extends Resource
                             ->required()
                             ->native(false)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
-                        Forms\Components\TextInput::make('bank_name')
+                        Forms\Components\Select::make('bank_id')
                             ->label('Banco')
-                            ->maxLength(255)
+                            ->placeholder('Selecione o banco')
+                            ->options(fn (?FinancialAccount $record): array => Bank::activeOptions($record?->bank))
+                            ->searchable()
+                            ->allowHtml()
+                            ->native(false)
+                            ->nullable()
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('agency')
                             ->label('Agência')
@@ -135,6 +142,12 @@ class FinancialAccountResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
+                    ->formatStateUsing(fn (string $state, FinancialAccount $record): HtmlString => new HtmlString(
+                        $record->bank !== null
+                            ? '<span style="display:inline-flex;align-items:center;gap:8px">'.$record->bank->logoHtml(20).'<span>'.e($state).'</span></span>'
+                            : e($state)
+                    ))
+                    ->html()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
@@ -143,8 +156,9 @@ class FinancialAccountResource extends Resource
                     ->formatStateUsing(fn (?FinancialAccountType $state): string => $state?->label() ?? '—')
                     ->color(fn (?FinancialAccountType $state): string => $state === FinancialAccountType::Bank ? 'info' : 'success')
                     ->toggleable(),
-                Tables\Columns\TextColumn::make('bank_name')
+                Tables\Columns\TextColumn::make('bank_display')
                     ->label('Banco')
+                    ->state(fn (FinancialAccount $record): ?string => $record->bank?->name ?? $record->bank_name)
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('agency')

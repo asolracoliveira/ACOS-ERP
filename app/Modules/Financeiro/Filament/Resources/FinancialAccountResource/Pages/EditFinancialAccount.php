@@ -4,6 +4,7 @@ namespace App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pag
 
 use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource;
+use App\Modules\Financeiro\Models\Bank;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -54,5 +55,18 @@ class EditFinancialAccount extends EditRecord
             ->label('Cancelar')
             ->url(FinancialAccountResource::getUrl('index'))
             ->color('gray');
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $data['bank_name'] = filled($data['bank_id'] ?? null)
+            ? Bank::query()->find($data['bank_id'])?->name
+            : null;
+
+        return $data;
     }
 }

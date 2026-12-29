@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'company_id',
     'financial_account_id',
+    'bank_id',
     'name',
     'institution',
     'provider',
@@ -45,6 +46,11 @@ class BankConnection extends Model
             'last_balance_cents' => 'integer',
             'last_synced_at' => 'datetime',
         ];
+    }
+
+    public function bank(): BelongsTo
+    {
+        return $this->belongsTo(Bank::class, 'bank_id');
     }
 
     public function financialAccount(): BelongsTo

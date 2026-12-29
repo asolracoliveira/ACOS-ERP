@@ -6,6 +6,7 @@ use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Financeiro\Enums\BankConnectionStatus;
 use App\Modules\Financeiro\Enums\BankIntegrationProvider;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource;
+use App\Modules\Financeiro\Models\Bank;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
@@ -51,6 +52,8 @@ class CreateBankConnection extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $bank = filled($data['bank_id'] ?? null) ? Bank::query()->find($data['bank_id']) : null;
+        $data['institution'] = $bank?->institution?->value;
         $data['status'] = BankConnectionStatus::Pending->value;
 
         if (($data['provider'] ?? null) === BankIntegrationProvider::InterApi->value) {

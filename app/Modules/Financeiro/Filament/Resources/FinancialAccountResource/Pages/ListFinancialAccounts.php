@@ -243,6 +243,11 @@ class ListFinancialAccounts extends ListRecords
         $query->where(function (Builder $query) use ($like): void {
             $query->where('name', 'like', $like)
                 ->orWhere('bank_name', 'like', $like)
+                ->orWhereHas('bank', function (Builder $bank) use ($like): void {
+                    $bank->where('name', 'like', $like)
+                        ->orWhere('legal_name', 'like', $like)
+                        ->orWhere('code', 'like', $like);
+                })
                 ->orWhere('agency', 'like', $like)
                 ->orWhere('account_number', 'like', $like);
         });
