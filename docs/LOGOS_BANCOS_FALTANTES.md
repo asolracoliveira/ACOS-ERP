@@ -10,7 +10,7 @@ Status: **19 instituições ativas sem logo** (18 cooperativas de crédito e Ton
 - Esta lista traz código COMPE, ISPB, cidade/UF, site oficial informado ao BCB (Unicad) e o nome de arquivo sugerido para facilitar a busca manual e o envio.
 
 ## 2. Padrão do arquivo necessário
-Os logos aparecem com **26 px** nos seletores, **28–32 px** nas listas e **72 px** na prévia da edição.
+Os logos aparecem com **50 px** nos seletores e nas listas e **72 px** na prévia da edição.
 
 | Item | Padrão recomendado |
 |---|---|
@@ -19,7 +19,7 @@ Os logos aparecem com **26 px** nos seletores, **28–32 px** nas listas e **72 
 | **Dimensões** | **256 × 256 px** (quadrado 1:1); mínimo 128 × 128 px. Para SVG, `viewBox` quadrado (ex.: `viewBox="0 0 256 256"`). |
 | **Enquadramento** | Logo centralizado, ocupando ~80–90% do quadro, sem cortes. |
 | **Fundo** | Transparente. O sistema exibe o logo sobre fundo branco em um chip de cantos arredondados; **evite logos totalmente brancos ou muito claros** (eles somem no fundo branco). |
-| **Legibilidade** | O logo aparece com 26–32 px na interface. Prefira a versão compacta/símbolo (ou símbolo + nome curto); evite lockups horizontais com textos pequenos. |
+| **Legibilidade** | O logo aparece com **50 px** na interface. Prefira a versão compacta/símbolo (ou símbolo + nome curto); evite lockups horizontais com textos pequenos. |
 | **Peso** | Ideal até **100 KB**; limite de **512 KB** por arquivo (limite do upload na tela). |
 | **Formatos aceitos no upload da tela** | PNG, JPG ou WebP (o formulário não aceita SVG por segurança). Enviando para mim, aceito **PNG ou SVG**; SVG será sanitizado antes de entrar no projeto. |
 | **Nome do arquivo** | `{ISPB}.{ext}` com os 8 dígitos do ISPB — ex.: `08253539.png` ou `08253539.svg`. Para a **Ton** (sem ISPB): `ton.png` ou `ton.svg`. |
