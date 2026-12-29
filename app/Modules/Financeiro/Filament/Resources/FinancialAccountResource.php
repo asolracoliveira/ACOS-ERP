@@ -4,9 +4,12 @@ namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
+use App\Modules\Financeiro\Enums\AccountType;
 use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages;
+use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialAccount;
+use App\Support\Money;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -44,7 +47,7 @@ class FinancialAccountResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Conta financeira')
+                Section::make('Dados da conta financeira')
                     ->schema([
                         Forms\Components\TextInput::make('name')
                             ->label('Nome')
@@ -56,74 +59,141 @@ class FinancialAccountResource extends Resource
                                     $tenant = Filament::getTenant();
 
                                     return $tenant
-                                        ? $rule->where('company_id', $tenant->getKey())
-                                        : $rule;
+                                        ? $rule->where('company_id', $tenant->getKey())->whereNull('deleted_at')
+                                        : $rule->whereNull('deleted_at');
                                 },
-                            ),
+                            )
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                         Forms\Components\Select::make('type')
                             ->label('Tipo')
                             ->options(FinancialAccountType::options())
                             ->default(FinancialAccountType::Bank->value)
                             ->required()
-                            ->native(false),
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('bank_name')
                             ->label('Banco')
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('agency')
                             ->label('Agência')
-                            ->maxLength(20),
+                            ->maxLength(20)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('account_number')
                             ->label('Número da conta')
-                            ->maxLength(30),
+                            ->maxLength(30)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         MoneyInput::make('initial_balance_cents', 'Saldo inicial')
-                            ->default(0),
+                            ->default(0)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativa')
-                            ->default(true),
+                            ->default(true)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('chart_of_account_id')
+                            ->label('Conta do plano de contas')
+                            ->placeholder('Opcional — vínculo com o Ativo')
+                            ->options(function (?FinancialAccount $record = null): array {
+                                return ChartOfAccount::query()
+                                    ->where('company_id', Filament::getTenant()?->getKey())
+                                    ->where('type', AccountType::Asset->value)
+                                    ->where(function ($query) use ($record): void {
+                                        $query->where(function ($query): void {
+                                            $query->where('is_active', true)
+                                                ->where('allows_posting', true);
+                                        });
+
+                                        if ($record?->chart_of_account_id) {
+                                            $query->orWhere('id', $record->chart_of_account_id);
+                                        }
+                                    })
+                                    ->orderBy('code')
+                                    ->get()
+                                    ->mapWithKeys(fn (ChartOfAccount $account): array => [
+                                        $account->getKey() => "{$account->code} — {$account->name}",
+                                    ])
+                                    ->all();
+                            })
+                            ->searchable()
+                            ->native(false)
+                            ->nullable()
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                     ])
-                    ->columns(2),
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->searchable(false)
+            ->columnManager(false)
+            ->reorderableColumns()
+            ->defaultSort('name')
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nome')
-                    ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('type')
                     ->label('Tipo')
-                    ->formatStateUsing(fn (?FinancialAccountType $state): string => $state?->label() ?? '—'),
+                    ->badge()
+                    ->formatStateUsing(fn (?FinancialAccountType $state): string => $state?->label() ?? '—')
+                    ->color(fn (?FinancialAccountType $state): string => $state === FinancialAccountType::Bank ? 'info' : 'success')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('bank_name')
                     ->label('Banco')
                     ->placeholder('—')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('agency')
+                    ->label('Agência')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('account_number')
                     ->label('Conta')
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('initial_balance_cents')
                     ->label('Saldo inicial')
-                    ->money('BRL', divideBy: 100),
+                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('current_balance_cents')
+                    ->label('Saldo atual')
+                    ->state(fn (FinancialAccount $record): string => 'R$ '.Money::formatCents($record->currentBalanceCents()))
+                    ->color(fn (FinancialAccount $record): ?string => $record->currentBalanceCents() < 0 ? 'danger' : null)
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('chartAccount.name')
+                    ->label('Conta contábil')
+                    ->formatStateUsing(fn (?string $state, FinancialAccount $record): string => $record->chartAccount
+                        ? "{$record->chartAccount->code} — {$state}"
+                        : '—')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativa')
-                    ->boolean(),
+                    ->boolean()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->label('Criado em')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->filters([
-                Tables\Filters\SelectFilter::make('type')
-                    ->label('Tipo')
-                    ->options(FinancialAccountType::options()),
-                Tables\Filters\TernaryFilter::make('is_active')
-                    ->label('Ativa'),
-                Tables\Filters\TrashedFilter::make(),
-            ])
+            ->filters([])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-                RestoreAction::make(),
-                ForceDeleteAction::make(),
+                EditAction::make()
+                    ->iconButton()
+                    ->color('warning'),
+                DeleteAction::make()
+                    ->iconButton(),
+                RestoreAction::make()
+                    ->iconButton()
+                    ->color('success'),
+                ForceDeleteAction::make()
+                    ->iconButton(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

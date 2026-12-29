@@ -12,6 +12,8 @@ use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
 use App\Modules\Financeiro\Filament\Resources\ChartOfAccountResource\Pages\ListChartOfAccounts;
+use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages\CreateFinancialAccount;
+use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages\ListFinancialAccounts;
 use App\Modules\Financeiro\Filament\Resources\PayableResource;
 use App\Modules\Financeiro\Filament\Resources\PayableResource\Pages\CreatePayable;
 use App\Modules\Financeiro\Filament\Resources\PayableResource\Pages\ListPayables;
@@ -1140,6 +1142,195 @@ class FinanceiroTest extends TestCase
             ->assertSeeText('Dados da conta contábil')
             ->assertSeeText('Cancelar')
             ->assertDontSeeText('Salvar e inserir novo');
+    }
+
+    public function test_financial_accounts_follow_standard_layout_with_current_balance_and_chart_account_link(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $customer = $company->customers()->create(['name' => 'Cliente']);
+        $supplier = $company->suppliers()->create(['name' => 'Fornecedor']);
+        $charts = ChartOfAccount::query()->where('company_id', $company->id)->get()->keyBy('code');
+        $caixaContabil = $charts['1.01.01.001'];
+        $bancoContabil = $charts['1.01.01.002'];
+
+        $caixa = $company->financialAccounts()->create([
+            'name' => 'Caixa Loja',
+            'type' => FinancialAccountType::Cash->value,
+            'chart_of_account_id' => $caixaContabil->id,
+            'initial_balance_cents' => 10000,
+            'is_active' => true,
+        ]);
+        $banco = $company->financialAccounts()->create([
+            'name' => 'Banco Inter',
+            'type' => FinancialAccountType::Bank->value,
+            'bank_name' => 'Banco Inter',
+            'agency' => '0001',
+            'account_number' => '12345-6',
+            'chart_of_account_id' => $bancoContabil->id,
+            'initial_balance_cents' => 50000,
+            'is_active' => true,
+        ]);
+        $inactive = $company->financialAccounts()->create([
+            'name' => 'Conta Antiga',
+            'type' => FinancialAccountType::Cash->value,
+            'initial_balance_cents' => 0,
+            'is_active' => false,
+        ]);
+
+        $pix = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'PIX')->firstOrFail();
+        $entryService = app(FinancialEntryService::class);
+        $settlementService = app(FinancialSettlementService::class);
+
+        $receivable = $entryService->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $charts['4.01.01.001']->id,
+            'customer_id' => $customer->id,
+            'description' => 'Recebimento no caixa',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 4000,
+        ], $admin)->first();
+
+        $settlementService->settle($receivable, [
+            'amount_cents' => 4000,
+            'settlement_date' => '2027-01-10',
+            'payment_method_id' => $pix->id,
+            'financial_account_id' => $caixa->id,
+        ], $admin);
+
+        $payable = $entryService->create($company, [
+            'type' => FinancialEntryDirection::Payable->value,
+            'chart_of_account_id' => $charts['6.05.01.001']->id,
+            'supplier_id' => $supplier->id,
+            'description' => 'Pagamento pelo caixa',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 2500,
+        ], $admin)->first();
+
+        $settlementService->settle($payable, [
+            'amount_cents' => 2500,
+            'settlement_date' => '2027-01-11',
+            'payment_method_id' => $pix->id,
+            'financial_account_id' => $caixa->id,
+        ], $admin);
+
+        $this->assertSame($caixaContabil->id, $caixa->fresh()->chartAccount->id);
+        $this->assertSame(11500, $caixa->fresh()->currentBalanceCents());
+        $this->assertSame(50000, $banco->fresh()->currentBalanceCents());
+        $this->assertSame($caixaContabil->id, $caixa->chartAccount->id);
+        $this->actingAs($admin);
+        $this->assertFalse($admin->can('forceDelete', $caixa->fresh()));
+        $this->assertTrue($admin->can('forceDelete', $inactive->fresh()));
+
+        $response = $this->actingAs($admin)->get("/admin/{$company->id}/financial-accounts");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Contas financeiras')
+            ->assertSeeText('Nova conta financeira')
+            ->assertSeeText('Filtrar')
+            ->assertSeeText('Alternar colunas')
+            ->assertSeeText('Caixa Loja')
+            ->assertSeeText('Banco Inter')
+            ->assertSeeText('Conta Antiga')
+            ->assertSeeText('Saldo inicial')
+            ->assertSeeText('Saldo atual')
+            ->assertSeeText('R$ 115,00')
+            ->assertSee('Buscar por Nome, Banco, Agência ou Conta', false)
+            ->assertSee('acos-list-breadcrumbs', false)
+            ->assertSee('acos-columns-panel', false)
+            ->assertDontSee('Criar Conta financeira', false);
+
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*3\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*2\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*1\s*</', $html);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $component = Livewire::test(ListFinancialAccounts::class)
+            ->assertSeeText('Caixa Loja')
+            ->set('typeFilter', FinancialAccountType::Bank->value)
+            ->assertSeeText('Banco Inter')
+            ->assertDontSeeText('Caixa Loja')
+            ->assertDontSeeText('Conta Antiga');
+
+        $filteredHtml = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*1\s*</', $filteredHtml);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*1\s*</', $filteredHtml);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $filteredHtml);
+
+        $component->call('resetCadastroFilters')
+            ->assertSet('typeFilter', '')
+            ->set('statusFilter', 'inactive')
+            ->assertSeeText('Conta Antiga')
+            ->assertDontSeeText('Caixa Loja');
+
+        $statusHtml = $component->html();
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*3\s*</', $statusHtml);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*2\s*</', $statusHtml);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*1\s*</', $statusHtml);
+
+        $component->call('resetCadastroFilters')
+            ->set('tableSearch', '12345')
+            ->assertSeeText('Banco Inter')
+            ->assertDontSeeText('Caixa Loja');
+
+        $createHtml = $this->actingAs($admin)
+            ->get("/admin/{$company->id}/financial-accounts/create")
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Conta financeira nova')
+            ->assertSeeText('Nova conta financeira')
+            ->assertSeeText('Dados da conta financeira')
+            ->assertSeeText('Nome')
+            ->assertSeeText('Tipo')
+            ->assertSeeText('Banco')
+            ->assertSeeText('Agência')
+            ->assertSeeText('Número da conta')
+            ->assertSeeText('Saldo inicial')
+            ->assertSeeText('Conta do plano de contas')
+            ->assertSeeText('Ativa')
+            ->assertSeeText('Cancelar')
+            ->assertSeeText('Salvar e inserir novo')
+            ->getContent();
+
+        $this->assertSame(1, preg_match_all('/>\s*Salvar\s*</', $createHtml));
+
+        Livewire::test(CreateFinancialAccount::class)
+            ->fillForm([
+                'name' => 'Banco Novo',
+                'type' => FinancialAccountType::Bank->value,
+                'bank_name' => 'Banco Novo',
+                'agency' => '0002',
+                'account_number' => '99887-1',
+                'initial_balance_cents' => '250,00',
+                'is_active' => true,
+                'chart_of_account_id' => $bancoContabil->id,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertRedirect('/admin/'.$company->id.'/financial-accounts');
+
+        $this->assertDatabaseHas('financial_accounts', [
+            'company_id' => $company->id,
+            'name' => 'Banco Novo',
+            'initial_balance_cents' => 25000,
+            'chart_of_account_id' => $bancoContabil->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get("/admin/{$company->id}/financial-accounts/{$caixa->id}/edit")
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Editar conta financeira')
+            ->assertSeeText('Conta financeira')
+            ->assertSeeText('Dados da conta financeira')
+            ->assertSeeText('Cancelar');
     }
 
     public function test_money_helper_converts_and_formats_cents(): void
