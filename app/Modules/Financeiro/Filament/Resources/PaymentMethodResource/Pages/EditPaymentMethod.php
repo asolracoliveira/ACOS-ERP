@@ -21,6 +21,11 @@ class EditPaymentMethod extends EditRecord
         ];
     }
 
+    protected function getRedirectUrl(): string
+    {
+        return PaymentMethodResource::getUrl('index');
+    }
+
     protected function getCancelFormAction(): Action
     {
         return Action::make('cancel')

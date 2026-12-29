@@ -16,6 +16,7 @@ use App\Modules\Financeiro\Enums\FinancialAccountType;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages\CreateBankConnection;
+use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages\EditBankConnection;
 use App\Modules\Financeiro\Filament\Resources\BankConnectionResource\Pages\ListBankConnections;
 use App\Modules\Financeiro\Filament\Resources\BankTransactionResource\Pages\ListBankTransactions;
 use App\Modules\Financeiro\Models\BankConnection;
@@ -415,6 +416,16 @@ OFX;
             'financial_account_id' => $account->id,
             'status' => 'pending',
         ]);
+
+        Livewire::test(EditBankConnection::class, ['record' => $connection->getRouteKey()])
+            ->fillForm(['name' => 'Inter — ACOS-ERP editada'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(BankConnectionResource::getUrl('index'));
+
+        $connection->refresh();
+        $this->assertSame('Inter — ACOS-ERP editada', $connection->name);
+        $this->assertSame('client-secret', $connection->credential('client_secret'));
 
         $transactionsResponse = $this->actingAs($admin)->get("/admin/{$company->id}/bank-transactions");
         $transactionsHtml = $transactionsResponse->getContent();

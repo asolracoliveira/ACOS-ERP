@@ -43,6 +43,11 @@ class EditChartOfAccount extends EditRecord
         ];
     }
 
+    protected function getRedirectUrl(): string
+    {
+        return ChartOfAccountResource::getUrl('index');
+    }
+
     protected function getCancelFormAction(): Action
     {
         return Action::make('cancel')

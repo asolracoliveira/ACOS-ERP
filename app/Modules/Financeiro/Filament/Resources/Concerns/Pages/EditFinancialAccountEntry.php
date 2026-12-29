@@ -42,6 +42,11 @@ abstract class EditFinancialAccountEntry extends EditRecord
         ];
     }
 
+    protected function getRedirectUrl(): string
+    {
+        return static::getResource()::getUrl('index');
+    }
+
     protected function getCancelFormAction(): Action
     {
         return Action::make('cancel')

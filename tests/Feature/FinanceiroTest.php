@@ -11,16 +11,22 @@ use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
+use App\Modules\Financeiro\Filament\Resources\ChartOfAccountResource;
+use App\Modules\Financeiro\Filament\Resources\ChartOfAccountResource\Pages\EditChartOfAccount;
 use App\Modules\Financeiro\Filament\Resources\ChartOfAccountResource\Pages\ListChartOfAccounts;
+use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource;
 use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages\CreateFinancialAccount;
+use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages\EditFinancialAccount;
 use App\Modules\Financeiro\Filament\Resources\FinancialAccountResource\Pages\ListFinancialAccounts;
 use App\Modules\Financeiro\Filament\Resources\PayableResource;
 use App\Modules\Financeiro\Filament\Resources\PayableResource\Pages\CreatePayable;
 use App\Modules\Financeiro\Filament\Resources\PayableResource\Pages\ListPayables;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource;
+use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\EditPaymentMethod;
 use App\Modules\Financeiro\Filament\Resources\PaymentMethodResource\Pages\ListPaymentMethods;
 use App\Modules\Financeiro\Filament\Resources\ReceivableResource;
 use App\Modules\Financeiro\Filament\Resources\ReceivableResource\Pages\CreateReceivable;
+use App\Modules\Financeiro\Filament\Resources\ReceivableResource\Pages\EditReceivable;
 use App\Modules\Financeiro\Filament\Resources\ReceivableResource\Pages\ListReceivables;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
@@ -1731,6 +1737,70 @@ class FinanceiroTest extends TestCase
         $this->assertTrue($policy->settle($financeiro, $entry));
         $this->assertFalse($policy->settle($leitura, $entry));
         $this->assertFalse($policy->update($leitura, $entry));
+    }
+
+    public function test_saving_finance_edit_forms_returns_to_the_respective_list(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->actingAs($admin);
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setTenant($company);
+
+        $account = $company->financialAccounts()->create([
+            'name' => 'Caixa',
+            'type' => FinancialAccountType::Cash->value,
+            'is_active' => true,
+        ]);
+
+        Livewire::test(EditFinancialAccount::class, ['record' => $account->getRouteKey()])
+            ->fillForm(['name' => 'Caixa editado'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(FinancialAccountResource::getUrl('index'));
+        $this->assertSame('Caixa editado', $account->fresh()->name);
+
+        $chart = ChartOfAccount::query()
+            ->where('company_id', $company->id)
+            ->where('code', '4.01.01.001')
+            ->firstOrFail();
+
+        Livewire::test(EditChartOfAccount::class, ['record' => $chart->getRouteKey()])
+            ->fillForm(['name' => 'Receita de serviços editada'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(ChartOfAccountResource::getUrl('index'));
+        $this->assertSame('Receita de serviços editada', $chart->fresh()->name);
+
+        $method = PaymentMethod::query()
+            ->where('company_id', $company->id)
+            ->where('name', 'PIX')
+            ->firstOrFail();
+
+        Livewire::test(EditPaymentMethod::class, ['record' => $method->getRouteKey()])
+            ->fillForm(['name' => 'PIX editado'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(PaymentMethodResource::getUrl('index'));
+        $this->assertSame('PIX editado', $method->fresh()->name);
+
+        $entry = app(FinancialEntryService::class)->create($company, [
+            'type' => FinancialEntryDirection::Receivable->value,
+            'chart_of_account_id' => $chart->id,
+            'customer_id' => $company->customers()->create(['name' => 'Cliente'])->id,
+            'description' => 'Recebível para edição',
+            'issue_date' => '2027-01-01',
+            'due_date' => '2027-01-31',
+            'original_amount_cents' => 1000,
+        ])->first();
+
+        Livewire::test(EditReceivable::class, ['record' => $entry->getRouteKey()])
+            ->fillForm(['description' => 'Recebível editado'])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(ReceivableResource::getUrl('index'));
+        $this->assertSame('Recebível editado', $entry->fresh()->description);
     }
 
     private function chartOfAccount(Company $company, AccountType $type, array $overrides = []): ChartOfAccount

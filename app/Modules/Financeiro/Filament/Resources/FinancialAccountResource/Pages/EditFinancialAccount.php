@@ -43,6 +43,11 @@ class EditFinancialAccount extends EditRecord
         ];
     }
 
+    protected function getRedirectUrl(): string
+    {
+        return FinancialAccountResource::getUrl('index');
+    }
+
     protected function getCancelFormAction(): Action
     {
         return Action::make('cancel')
