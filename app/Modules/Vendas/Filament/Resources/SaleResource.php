@@ -132,7 +132,6 @@ class SaleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->stackedOnMobile()
             ->defaultSort('number', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('number')

@@ -164,7 +164,6 @@ class StockMovementResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->stackedOnMobile()
             ->defaultSort('occurred_at', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('occurred_at')

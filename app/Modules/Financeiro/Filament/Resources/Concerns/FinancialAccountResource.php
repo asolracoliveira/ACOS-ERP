@@ -201,7 +201,6 @@ abstract class FinancialAccountResource extends Resource
         $cancelHeading = $isReceivable ? 'Cancelar conta a receber' : 'Cancelar conta a pagar';
 
         return $table
-            ->stackedOnMobile()
             ->searchable(false)
             ->columnManager(false)
             ->reorderableColumns()
