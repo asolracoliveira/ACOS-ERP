@@ -7,6 +7,7 @@ enum BankIntegrationProvider: string
     case InterApi = 'inter_api';
     case Ofx = 'ofx';
     case Csv = 'csv';
+    case C6Api = 'c6_api';
     case CoraApi = 'cora_api';
     case MercadoPagoReports = 'mercado_pago_reports';
     case PagBankEdi = 'pagbank_edi';
@@ -18,6 +19,7 @@ enum BankIntegrationProvider: string
             self::InterApi => 'Banco Inter — API Banking',
             self::Ofx => 'Importação OFX',
             self::Csv => 'Importação CSV',
+            self::C6Api => 'Banco C6 — Integração Direta',
             self::CoraApi => 'Banco Cora — Integração Direta',
             self::MercadoPagoReports => 'Mercado Pago — Relatórios',
             self::PagBankEdi => 'PagBank — Extrato EDI',
