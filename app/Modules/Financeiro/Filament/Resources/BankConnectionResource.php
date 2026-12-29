@@ -163,7 +163,7 @@ class BankConnectionResource extends Resource
                     ->state(function (BankConnection $record): HtmlString {
                         if ($record->bank !== null) {
                             return new HtmlString(
-                                '<span style="display:inline-flex;align-items:center;gap:10px">'.$record->bank->logoHtml(28).'<span>'.e($record->bank->name).'</span></span>'
+                                '<span style="display:inline-flex;align-items:center;gap:12px">'.$record->bank->logoHtml(50).'<span>'.e($record->bank->name).'</span></span>'
                             );
                         }
 

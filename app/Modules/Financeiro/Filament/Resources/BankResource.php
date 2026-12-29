@@ -126,7 +126,7 @@ class BankResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->label('Banco')
                     ->formatStateUsing(fn (string $state, Bank $record): HtmlString => new HtmlString(
-                        '<span style="display:inline-flex;align-items:center;gap:10px">'.$record->logoHtml(32).'<span>'.e($state).'</span></span>'
+                        '<span style="display:inline-flex;align-items:center;gap:12px">'.$record->logoHtml(50).'<span>'.e($state).'</span></span>'
                     ))
                     ->html()
                     ->sortable()
