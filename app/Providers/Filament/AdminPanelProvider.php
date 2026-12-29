@@ -15,6 +15,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Width;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -43,6 +44,7 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->topbar(false)
             ->sidebarWidth('17rem')
+            ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->tenant(Company::class, ownershipRelationship: 'company')
             ->tenantMenu(fn (): bool => (auth()->user()?->companies()->where('companies.is_active', true)->count() ?? 0) > 1)
