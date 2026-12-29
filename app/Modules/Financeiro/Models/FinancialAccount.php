@@ -51,6 +51,16 @@ class FinancialAccount extends Model
         return $this->hasMany(FinancialSettlement::class, 'financial_account_id');
     }
 
+    public function bankConnections(): HasMany
+    {
+        return $this->hasMany(BankConnection::class, 'financial_account_id');
+    }
+
+    public function bankTransactions(): HasMany
+    {
+        return $this->hasMany(BankTransaction::class, 'financial_account_id');
+    }
+
     /**
      * Saldo atual gerencial: saldo inicial + baixas recebidas - baixas pagas.
      */

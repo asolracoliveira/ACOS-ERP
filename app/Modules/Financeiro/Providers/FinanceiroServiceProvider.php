@@ -3,11 +3,15 @@
 namespace App\Modules\Financeiro\Providers;
 
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Models\BankConnection;
+use App\Modules\Financeiro\Models\BankTransaction;
 use App\Modules\Financeiro\Models\ChartOfAccount;
 use App\Modules\Financeiro\Models\FinancialAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\FinancialSettlement;
 use App\Modules\Financeiro\Models\PaymentMethod;
+use App\Modules\Financeiro\Policies\BankConnectionPolicy;
+use App\Modules\Financeiro\Policies\BankTransactionPolicy;
 use App\Modules\Financeiro\Policies\ChartOfAccountPolicy;
 use App\Modules\Financeiro\Policies\FinancialAccountPolicy;
 use App\Modules\Financeiro\Policies\FinancialEntryPolicy;
@@ -52,6 +56,8 @@ class FinanceiroServiceProvider extends ModuleServiceProvider
     {
         parent::boot();
 
+        Gate::policy(BankConnection::class, BankConnectionPolicy::class);
+        Gate::policy(BankTransaction::class, BankTransactionPolicy::class);
         Gate::policy(ChartOfAccount::class, ChartOfAccountPolicy::class);
         Gate::policy(FinancialAccount::class, FinancialAccountPolicy::class);
         Gate::policy(PaymentMethod::class, PaymentMethodPolicy::class);
