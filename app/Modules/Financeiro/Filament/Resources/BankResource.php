@@ -104,7 +104,7 @@ class BankResource extends Resource
                         Forms\Components\Placeholder::make('current_logo')
                             ->label('Logo atual')
                             ->content(fn (?Bank $record): Htmlable => $record?->logoUrl()
-                                ? new HtmlString('<img src="'.e($record->logoUrl()).'" alt="Logo do banco" style="height:40px;max-width:140px;object-fit:contain">')
+                                ? new HtmlString('<img src="'.e($record->logoUrl()).'" alt="Logo do banco" style="height:72px;max-width:200px;object-fit:contain">')
                                 : new HtmlString('<span style="color:#71717a;font-size:0.875rem">Sem logo cadastrado</span>'))
                             ->visible(fn (?Bank $record): bool => $record !== null)
                             ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
@@ -126,7 +126,7 @@ class BankResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->label('Banco')
                     ->formatStateUsing(fn (string $state, Bank $record): HtmlString => new HtmlString(
-                        '<span style="display:inline-flex;align-items:center;gap:8px">'.$record->logoHtml(24).'<span>'.e($state).'</span></span>'
+                        '<span style="display:inline-flex;align-items:center;gap:10px">'.$record->logoHtml(32).'<span>'.e($state).'</span></span>'
                     ))
                     ->html()
                     ->sortable()

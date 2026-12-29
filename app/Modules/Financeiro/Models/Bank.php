@@ -64,7 +64,7 @@ class Bank extends Model
         return Storage::disk('public')->url($this->logo);
     }
 
-    public function logoHtml(int $size = 22): string
+    public function logoHtml(int $size = 28): string
     {
         $url = $this->logoUrl();
 
@@ -104,9 +104,9 @@ class Bank extends Model
     /**
      * Rótulo HTML (logo + nome) para selects e listas de bancos.
      */
-    public function selectLabel(int $size = 20): string
+    public function selectLabel(int $size = 26): string
     {
-        return '<span style="display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;vertical-align:middle">'
+        return '<span style="display:inline-flex;align-items:center;gap:10px;min-width:0;max-width:100%;vertical-align:middle">'
             .$this->logoHtml($size)
             .'<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'.e($this->name).'</span>'
             .'</span>';

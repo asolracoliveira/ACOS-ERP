@@ -144,7 +144,7 @@ class FinancialAccountResource extends Resource
                     ->label('Nome')
                     ->formatStateUsing(fn (string $state, FinancialAccount $record): HtmlString => new HtmlString(
                         $record->bank !== null
-                            ? '<span style="display:inline-flex;align-items:center;gap:8px">'.$record->bank->logoHtml(20).'<span>'.e($state).'</span></span>'
+                            ? '<span style="display:inline-flex;align-items:center;gap:10px">'.$record->bank->logoHtml(28).'<span>'.e($state).'</span></span>'
                             : e($state)
                     ))
                     ->html()
