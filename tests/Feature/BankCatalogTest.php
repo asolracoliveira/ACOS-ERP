@@ -40,6 +40,11 @@ class BankCatalogTest extends TestCase
         $this->assertDatabaseMissing('banks', ['ispb' => '00394460']);
         $this->assertDatabaseMissing('banks', ['ispb' => '00954288']);
         $this->assertDatabaseMissing('banks', ['ispb' => '48756121']);
+        $this->assertSame(73, Bank::query()->where('is_active', true)->count());
+        $this->assertDatabaseHas('banks', ['ispb' => '10398952', 'is_active' => true]);
+        $this->assertDatabaseHas('banks', ['ispb' => '37880206', 'is_active' => true]);
+        $this->assertDatabaseHas('banks', ['ispb' => '37241230', 'is_active' => true]);
+        $this->assertSame(0, Bank::query()->where('is_active', true)->where('name', 'like', '%SOCIEDADE DE CRÉDITO DIRETO%')->count());
 
         $inter = Bank::query()->where('institution', BankInstitution::Inter->value)->firstOrFail();
         $this->assertSame('077', $inter->code);
@@ -60,13 +65,14 @@ class BankCatalogTest extends TestCase
         $this->assertStringContainsString('background:#e4e4e7', $ton->logoHtml());
 
         $options = Bank::activeOptions();
-        $this->assertCount(442, $options);
+        $this->assertCount(73, $options);
         $this->assertArrayHasKey($inter->id, $options);
         $this->assertStringContainsString('<img', $options[$inter->id]);
         $this->assertStringContainsString('images/banks/00416968.svg', $options[$inter->id]);
         $this->assertStringContainsString('Inter', $options[$inter->id]);
 
         $ton->update(['is_active' => false]);
+        $this->assertCount(72, Bank::activeOptions());
         $this->assertArrayNotHasKey($ton->id, Bank::activeOptions());
         $this->assertArrayHasKey($ton->id, Bank::activeOptions($ton));
     }
@@ -93,8 +99,8 @@ class BankCatalogTest extends TestCase
             ->assertSee('acos-columns-panel', false);
 
         $this->assertMatchesRegularExpression('/data-summary="total">\s*442\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-summary="active">\s*442\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*73\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*369\s*</', $html);
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Filament::setTenant($company);
