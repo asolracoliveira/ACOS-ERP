@@ -1,7 +1,7 @@
 # ACOS-ERP — Estudo de Integrações Bancárias e Conciliação
 
 Data: 29/12/2026
-Status: estudo atualizado em 29/12/2026 — **Open Finance descartado**; **Fase 1 implementada** (base genérica + OFX/CSV + Inter API saldo/extrato + conciliação); **Banco Cora** (quando o cliente optar pelo Cora Pro) e **C6 Bank API confirmada** (D-106, candidato direto prioritário).
+Status: estudo atualizado em 29/12/2026 — **Open Finance descartado**; **Fase 1 implementada** (base genérica + OFX/CSV + Inter API saldo/extrato + conciliação); **C6 Bank API confirmada e eleita prioridade para a próxima integração** (D-106/D-107); **Banco Cora em seguida** (depois do C6, quando o cliente optar pelo Cora Pro).
 
 ## 1. Objetivo
 Definir a arquitetura base para:
@@ -24,8 +24,8 @@ Definir a arquitetura base para:
 | Instituição | API direta | Open Finance (referência — **descartado**) | Extrato/arquivo | Observações |
 |---|---|---|---|---|
 | **Banco Inter** | Sim — `developers.inter.co` (API Banking v2 + PIX/Cobrança) | Sim (Pessoal/Empresarial) | CNAB próprio | OAuth2 `client_credentials` + mTLS, sandbox, saldo/extrato/PIX/boleto/pagamentos/webhooks. **Primeiro conector.** |
-| **Banco Cora** | Sim — Integração Direta | Não listado como conector Open Finance | — | OAuth2+mTLS, saldo/extrato/boletos/QR Pix/pagamentos/transferências; exige plano Cora Pro (R$ 44,90/mês). **Permanece no plano**: usar quando o cliente optar por contratar/pagar o Cora Pro; ACOtech não tem plano ativo no momento |
-| **C6 Bank** | **Sim — `developers.c6bank.com.br` (C6 Empresas PJ)** | Sim (Empresarial) — referência | OFX/CSV | OAuth2 `client_credentials` + **mTLS**, sandbox e produção; **Saldo & Extrato** (`/v1/statement`), **PIX**, **PIX Automático**, **Boleto** (`/v1/bank_slips`), **Bolepix** (`/v2/bank_slips`), **Checkout C6 Pay**, **Transações e Recebíveis C6 Pay** (conciliação), **Agendamento/DDA** e **Webhooks**; APIs gratuitas para ERPs, com homologação no portal e credenciais geradas no Web Banking (conta PJ, usuário Master). **Confirmado em 29/12/2026 (D-106)** — forte base de contas PJ/varejo; candidato direto prioritário |
+| **Banco Cora** | Sim — Integração Direta | Não listado como conector Open Finance | — | OAuth2+mTLS, saldo/extrato/boletos/QR Pix/pagamentos/transferências; exige plano Cora Pro (R$ 44,90/mês). **Permanece no plano, atrás do C6**: usar depois do C6, quando o cliente optar por contratar/pagar o Cora Pro; ACOtech não tem plano ativo no momento |
+| **C6 Bank** | **Sim — `developers.c6bank.com.br` (C6 Empresas PJ)** | Sim (Empresarial) — referência | OFX/CSV | OAuth2 `client_credentials` + **mTLS**, sandbox e produção; **Saldo & Extrato** (`/v1/statement`), **PIX**, **PIX Automático**, **Boleto** (`/v1/bank_slips`), **Bolepix** (`/v2/bank_slips`), **Checkout C6 Pay**, **Transações e Recebíveis C6 Pay** (conciliação), **Agendamento/DDA** e **Webhooks**; APIs gratuitas para ERPs, com homologação no portal e credenciais geradas no Web Banking (conta PJ, usuário Master). **Confirmado em 29/12/2026 (D-106) e eleito prioridade para a próxima integração (D-107)** — forte base de contas PJ/varejo |
 | **Itaú** | Sim (portal/login) | Sim (Empresarial, contas/transações/cartões) | OFX/CSV | Direto só se necessário para pagamentos/PIX/cobrança |
 | **Bradesco** | Sim (`developers.bradesco.com.br`, Consulta de Extratos) | Sim (Empresarial) | OFX/CSV/CNAB | Idem |
 | **Santander** | Sim (OAuth2 + mTLS) | Sim (Empresarial) | OFX/CSV | Idem |
@@ -55,9 +55,10 @@ Princípio: **um núcleo genérico de conciliação + conectores plugáveis**. N
 
 ### 4.2 Estratégia de conectores
 - **Fase 1 (entregue em 29/12/2026):** núcleo base + **importação OFX/CSV** + **Inter API** (saldo e extrato somente leitura) com OAuth2+mTLS, credenciais criptografadas e ambiente sandbox/produção, além de telas de conexões e conciliação bancária (ver seção 7).
-- **Fase 2:** **Cora API direta** quando o cliente optar por contratar/pagar o Cora Pro (saldo/extrato/boletos/QR Pix/pagamentos/transferências) e **C6 Bank API** (API oficial confirmada em D-106; conta PJ com base forte no varejo; saldo/extrato, boleto/Bolepix, PIX, conciliação C6 Pay — requer homologação no portal C6 Developers e credenciais geradas no Web Banking C6 Empresas).
-- **Fase 3:** APIs de **conciliação de vendas** sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML); Ton/InfinitePay via OFX/CSV (e validação com o cliente).
-- **Fase 4:** APIs bancárias diretas adicionais (BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) somente sob demanda de clientes específicos (saldo/extrato/pagamentos/PIX/cobrança), sempre mantendo OFX/CSV como caminho universal para Nubank, Caixa e qualquer instituição não integrada por API.
+- **Fase 2 (próxima integração — prioridade):** **C6 Bank API** — API oficial confirmada (D-106); conta PJ com base forte no varejo; começar por saldo/extrato somente leitura e evoluir para Boleto/Bolepix, PIX e conciliação C6 Pay; requer homologação no portal C6 Developers e credenciais no Web Banking C6 Empresas (provedor previsto `c6_api` já adicionado ao enum).
+- **Fase 3 (depois do C6):** **Cora API direta** quando o cliente optar por contratar/pagar o Cora Pro (saldo/extrato/boletos/QR Pix/pagamentos/transferências).
+- **Fase 4:** APIs de **conciliação de vendas** sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML); Ton/InfinitePay via OFX/CSV (e validação com o cliente).
+- **Fase 5:** APIs bancárias diretas adicionais (BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) somente sob demanda de clientes específicos (saldo/extrato/pagamentos/PIX/cobrança), sempre mantendo OFX/CSV como caminho universal para Nubank, Caixa e qualquer instituição não integrada por API.
 
 ## 5. Viabilidade e recomendação
 - **Open Finance/agregadores foi descartado** (decisão de 29/12/2026): não haverá contratação de Pluggy/TecnoSpeed/Belvo nesta fase; o estudo de cobertura permanece apenas como referência.
@@ -88,7 +89,7 @@ Implementado no módulo Financeiro (commit `63ce1c4`, migration `2026_12_29_0000
 
 ### 7.1 O que foi entregue
 - **Catálogo de bancos:** tabela global `banks` com **73 bancos ativos** (após varredura oficial do BCB e curadoria para o público-alvo — comércio varejista; as 369 instituições fora do foco foram excluídas permanentemente), com código COMPE, ISPB, nome, razão social, logo, instituição de integração e Ativo/Inativo; 54 logos em `public/images/banks`; Contas financeiras e Conexões bancárias selecionam somente bancos ativos com logo.
-- **Domínio:** enums `BankInstitution` (16 instituições), `BankIntegrationProvider` (`inter_api`, `ofx`, `csv` disponíveis; `cora_api`, `mercado_pago_reports`, `pagbank_edi`, `stone_conciliation` previstos), `BankEnvironment`, `BankConnectionStatus`, `BankTransactionStatus` e `BankStatementImportStatus`.
+- **Domínio:** enums `BankInstitution` (16 instituições), `BankIntegrationProvider` (`inter_api`, `ofx`, `csv` disponíveis; `c6_api` previsto como prioridade da próxima integração, `cora_api`, `mercado_pago_reports`, `pagbank_edi`, `stone_conciliation` previstos), `BankEnvironment`, `BankConnectionStatus`, `BankTransactionStatus` e `BankStatementImportStatus`.
 - **Tabelas:** `bank_connections` (conexão por empresa/conta financeira, instituição, provedor, ambiente, status, credenciais criptografadas, último saldo/sync/erro, soft delete), `bank_statement_imports` (lote de importação ou sincronização com período, importados/duplicados, status, erro e autor) e `bank_transactions` (lançamentos normalizados com ID externo único por empresa+conta+provedor, valor assinado em centavos e vínculo opcional com baixa/lançamento financeiro).
 - **Conector Banco Inter (`InterBankClient`):** OAuth2 `client_credentials` com escopo `extrato.read` + mTLS (certificado/chave gravados em arquivos temporários 0600 e apagados após a chamada); `GET /banking/v2/saldo` e `GET /banking/v2/extrato/completo` paginado (página inicial 0; janela máxima de 90 dias); `tipoOperacao` C/D define crédito/débito, `idTransacao` é o ID externo e contraparte/documento vêm de `detalhes`. Credenciais criptografadas no banco (`encrypted:array`, ocultas) e arquivos originais no servidor em `storage/app/private/bank-integrations/inter/` (fora do Git).
 - **Sincronização (`BankSyncService`):** consulta saldo + extrato (padrão: desde o último sync ou últimos 30 dias), registra o lote de importação, atualiza saldo/última sincronização e marca a conexão como Ativa ou Com erro (registrando lote com falha).
@@ -103,8 +104,8 @@ Implementado no módulo Financeiro (commit `63ce1c4`, migration `2026_12_29_0000
 - **Sandbox do Inter** temporariamente indisponível para manutenção; validações feitas em produção somente leitura. Limites: token de 60 min, 5 chamadas/min e extrato de até 90 dias por consulta.
 
 ### 7.3 Próximos passos
-1. **Cora API direta** quando o cliente contratar o Cora Pro (R$ 44,90/mês), reutilizando conexões/importação/conciliação.
-2. **C6 Bank API** (confirmada em D-106): cadastro no C6 Developers, homologação técnica e credenciais no Web Banking C6 Empresas; começar por saldo/extrato e evoluir para Boleto/Bolepix, PIX e conciliação C6 Pay.
+1. **C6 Bank API (prioridade da próxima integração)** — confirmada em D-106 e eleita em D-107: cadastro no C6 Developers, homologação técnica e credenciais no Web Banking C6 Empresas; começar por saldo/extrato e evoluir para Boleto/Bolepix, PIX e conciliação C6 Pay (provedor `c6_api`).
+2. **Cora API direta (depois do C6)** quando o cliente contratar o Cora Pro (R$ 44,90/mês), reutilizando conexões/importação/conciliação.
 3. **Inter PIX/boletos/pagamentos** somente com nova integração contendo os escopos adicionais.
 4. **APIs de conciliação de vendas** sob demanda (Mercado Pago, PagBank, Stone).
 5. **Agendamento** de sincronização (job diário) e regras de conciliação automática mais amplas (contraparte/documento/data) conforme volume.
