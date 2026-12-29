@@ -1,14 +1,14 @@
 # ACOS-ERP — Estudo de Integrações Bancárias e Conciliação
 
 Data: 29/12/2026
-Status: estudo registrado; implementação planejada em fases (início pelo Banco Inter).
+Status: estudo atualizado em 29/12/2026 — **Open Finance descartado**; prioridade em **OFX/CSV**, **Banco Inter (API direta)** e **Banco Cora** (quando o cliente optar por contratar o Cora Pro).
 
 ## 1. Objetivo
 Definir a arquitetura base para:
 - sincronizar saldo e extrato bancário das contas financeiras;
 - conciliar transações bancárias com baixas de contas a pagar/receber e recebíveis;
-- suportar, no futuro, clientes com contas em Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica Federal, Sicoob, Sicredi, Inter, Nubank, Cora e instituições de pagamento como Mercado Pago, PagBank, InfinitePay, Stone e Ton;
-- evitar manutenção de 15 integrações proprietárias: combinar importação universal (OFX/CSV), Open Finance via agregador e APIs diretas apenas onde agregam valor.
+- suportar clientes com contas em Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica Federal, Sicoob, Sicredi, Inter, Nubank, Cora e instituições de pagamento como Mercado Pago, PagBank, InfinitePay, Stone e Ton;
+- priorizar **importação OFX/CSV** (manual, universal e de visualização clara no sistema) e **APIs diretas** (Inter primeiro; Cora quando o cliente pagar o Cora Pro; demais sob demanda); **Open Finance/agregadores foi descartado**.
 
 ## 2. Métodos de integração avaliados
 
@@ -16,15 +16,15 @@ Definir a arquitetura base para:
 |---|---|---|---|---|
 | **OFX/CSV** (importação de extrato) | Universal (qualquer banco/adquirente que exporte) | Manual (upload) | Baixo | Base imediata, fallback e Nubank/Ton |
 | **API própria do banco** (Inter, Cora, BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) | Só o banco respectivo | Total | Alto (onboarding, certificado A1/token, homologação, manutenção) | Onde a instituição é estratégica ou não há Open Finance; Inter é o primeiro |
-| **Open Finance via agregador** (ex.: Pluggy, TecnoSpeed, Belvo) | Muitas instituições com uma integração; consentimento do cliente no app | Total (saldo/extrato/cartões) | Mensalidade do agregador (Pluggy Dados: ref. a partir de R$ 2.500/mês, até 500 conexões ativas) | Escalar para a carteira de clientes com um conector só |
+| **Open Finance via agregador** (ex.: Pluggy, TecnoSpeed, Belvo) — **DESCARTADO em 29/12/2026** | Muitas instituições com uma integração; consentimento do cliente no app | Total (saldo/extrato/cartões) | Mensalidade do agregador (Pluggy Dados: ref. a partir de R$ 2.500/mês, até 500 conexões ativas) | **Não será utilizado** — decisão registrada em D-093; mantido apenas como referência de estudo |
 | **APIs de adquirentes/PSPs** (Mercado Pago, PagBank, Stone) | Vendas, taxas, recebíveis, chargebacks, saldo da conta digital | Total/webhooks | Médio (credenciais por lojista, layouts específicos) | Conciliação detalhada de vendas/recebíveis (além do extrato bancário) |
 
 ## 3. Matriz por instituição
 
-| Instituição | API direta | Open Finance (Pluggy, cobertura boletim maio/2026) | Extrato/arquivo | Observações |
+| Instituição | API direta | Open Finance (referência — **descartado**) | Extrato/arquivo | Observações |
 |---|---|---|---|---|
 | **Banco Inter** | Sim — `developers.inter.co` (API Banking v2 + PIX/Cobrança) | Sim (Pessoal/Empresarial) | CNAB próprio | OAuth2 `client_credentials` + mTLS, sandbox, saldo/extrato/PIX/boleto/pagamentos/webhooks. **Primeiro conector.** |
-| **Banco Cora** | Sim — Integração Direta | Não listado como conector Open Finance | — | OAuth2+mTLS, saldo/extrato/boletos/QR Pix/pagamentos/transferências; exige plano Cora Pro (R$ 44,90/mês), que a ACOtech não possui ativo agora; deixar para depois |
+| **Banco Cora** | Sim — Integração Direta | Não listado como conector Open Finance | — | OAuth2+mTLS, saldo/extrato/boletos/QR Pix/pagamentos/transferências; exige plano Cora Pro (R$ 44,90/mês). **Permanece no plano**: usar quando o cliente optar por contratar/pagar o Cora Pro; ACOtech não tem plano ativo no momento |
 | **Itaú** | Sim (portal/login) | Sim (Empresarial, contas/transações/cartões) | OFX/CSV | Direto só se necessário para pagamentos/PIX/cobrança |
 | **Bradesco** | Sim (`developers.bradesco.com.br`, Consulta de Extratos) | Sim (Empresarial) | OFX/CSV/CNAB | Idem |
 | **Santander** | Sim (OAuth2 + mTLS) | Sim (Empresarial) | OFX/CSV | Idem |
@@ -53,16 +53,16 @@ Princípio: **um núcleo genérico de conciliação + conectores plugáveis**. N
 7. **Agendamento/Webhooks**: jobs de sincronização, retentativas com backoff, logs de auditoria e callbacks assinados.
 
 ### 4.2 Estratégia de conectores
-- **Fase 1 (agora):** núcleo base + importação OFX/CSV + **Inter API** (saldo e extrato somente leitura) com OAuth2+mTLS, credenciais criptografadas e ambiente sandbox/produção.
-- **Fase 2:** contratação/ativação do **Open Finance via agregador** (Pluggy ou equivalente) quando o volume de clientes justificar o custo mensal; um conector cobre a maioria dos bancos e carteiras (Itaú, Bradesco, Santander, BB, Caixa, Sicoob, Sicredi, Nubank, Mercado Pago, PagBank, InfinitePay, Stone).
-- **Fase 3:** conectores de **conciliação de vendas** para adquirentes sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML); Ton/InfinitePay via OFX/CSV ou Open Finance.
-- **Fase 4:** APIs bancárias diretas adicionais (BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) somente para clientes que exijam iniciação de pagamentos/PIX/cobrança ou não cobertos pelo agregador; Cora direta quando o plano Cora Pro for contratado.
+- **Fase 1 (agora):** núcleo base + **importação OFX/CSV** + **Inter API** (saldo e extrato somente leitura) com OAuth2+mTLS, credenciais criptografadas e ambiente sandbox/produção. A integração Inter será criada no Internet Banking Inter Empresas e conectada ao ERP.
+- **Fase 2:** **Cora API direta** quando o cliente optar por contratar/pagar o Cora Pro (saldo/extrato/boletos/QR Pix/pagamentos/transferências).
+- **Fase 3:** APIs de **conciliação de vendas** sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML); Ton/InfinitePay via OFX/CSV (e validação com o cliente).
+- **Fase 4:** APIs bancárias diretas adicionais (BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) somente sob demanda de clientes específicos (saldo/extrato/pagamentos/PIX/cobrança), sempre mantendo OFX/CSV como caminho universal para Nubank, Caixa e qualquer instituição não integrada por API.
 
 ## 5. Viabilidade e recomendação
-- **Não é viável no curto prazo construir e homologar 15 conectores proprietários.** Cada banco tem certificado, portal, contrato e manutenção própria.
-- **Mais viável:** base genérica + OFX/CSV (cobertura imediata, custo zero) + Inter direto (demanda real da ACOtech) + Open Finance por agregador para escala multi-cliente; APIs de adquirentes apenas onde a conciliação de vendas exigir detalhe além do extrato.
-- **Custo de referência:** Pluggy Dados a partir de R$ 2.500/mês (até 500 conexões ativas; confirmar proposta comercial). Alternativas: TecnoSpeed PlugBank, Belvo e provedores white-label por CNPJ — avaliar cobertura, contrato e custo quando houver volume.
-- **Segurança:** credenciais, certificados e chaves privadas nunca no Git; armazenamento criptografado/secret manager; princípio do menor privilégio; logs sem dados sensíveis; consentimentos com trilha de auditoria (LGPD/Open Finance).
+- **Open Finance/agregadores foi descartado** (decisão de 29/12/2026): não haverá contratação de Pluggy/TecnoSpeed/Belvo nesta fase; o estudo de cobertura permanece apenas como referência.
+- **Mais viável:** base genérica + **OFX/CSV** (cobertura imediata, custo zero, importação manual com visão gerencial mais clara que no app do banco) + **Inter API direta** (demanda real da ACOtech) + **Cora API direta** quando o cliente pagar o Cora Pro + APIs de adquirentes/conciliación apenas sob demanda.
+- **Não construir e homologar 15 conectores proprietários de uma vez.** Cada banco tem certificado, portal, contrato e manutenção própria; priorizar por demanda real dos clientes.
+- **Segurança:** credenciais, certificados e chaves privadas nunca no Git; armazenamento criptografado/secret manager; princípio do menor privilégio; logs sem dados sensíveis; consentimentos com trilha de auditoria (LGPD).
 
 ## 6. Fontes consultadas
 - Inter Empresas — portal do desenvolvedor: https://developers.inter.co/
