@@ -59,7 +59,7 @@ class CardReconciliationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['acquirer']);
+        return parent::getEloquentQuery()->with(['acquirer.fees']);
     }
 
     public static function form(Schema $schema): Schema
@@ -133,6 +133,16 @@ class CardReconciliationResource extends Resource
                                 Money::toCents($get('gross_amount_cents')) - Money::toCents($get('fee_amount_cents')),
                             ))
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Placeholder::make('actual_fee_preview')
+                            ->label('Taxa real (%)')
+                            ->content(function (Get $get): string {
+                                $gross = Money::toCents($get('gross_amount_cents'));
+                                $fee = Money::toCents($get('fee_amount_cents'));
+                                $percent = $gross > 0 ? $fee / $gross * 100 : 0;
+
+                                return number_format($percent, 2, ',', '.').'%';
+                            })
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('compensation_date')
                             ->label('Compensação')
                             ->nullable()
@@ -141,7 +151,7 @@ class CardReconciliationResource extends Resource
                         Forms\Components\Textarea::make('notes')
                             ->label('Observações')
                             ->rows(2)
-                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 12]),
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 9]),
                     ])
                     ->columns(12)
                     ->dense()
@@ -205,8 +215,13 @@ class CardReconciliationResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('compensation_date')
                     ->label('Compensação')
-                    ->date('d/m/Y')
-                    ->placeholder('—')
+                    ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
+                        '<span class="acos-reconciliation-cell">'
+                        .'<span class="acos-reconciliation-title">'.e($record->compensation_date?->format('d/m/Y') ?? '—').'</span>'
+                        .'<span class="acos-reconciliation-subtitle">'.e($record->status?->label() ?? '—').'</span>'
+                        .'</span>'
+                    ))
+                    ->html()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('gross_amount_cents')
@@ -214,22 +229,53 @@ class CardReconciliationResource extends Resource
                     ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
                     ->sortable()
                     ->toggleable(),
-                Tables\Columns\TextColumn::make('fee_amount_cents')
-                    ->label('Taxa')
-                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                Tables\Columns\TextColumn::make('actual_fee_percent')
+                    ->label('Taxa real')
+                    ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
+                        '<span class="acos-reconciliation-cell">'
+                        .'<span class="acos-reconciliation-title">'.e(number_format((float) $record->actual_fee_percent, 2, ',', '.')).'%</span>'
+                        .'<span class="acos-reconciliation-subtitle">R$ '.e(Money::formatCents($record->fee_amount_cents)).'</span>'
+                        .'</span>'
+                    ))
+                    ->html()
                     ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('comparison')
+                    ->label('Comparação')
+                    ->state(function (CardReconciliation $record): HtmlString {
+                        $expected = $record->expectedFeePercent();
+
+                        if ($expected === null) {
+                            return new HtmlString(
+                                '<span class="acos-reconciliation-cell">'
+                                .'<span class="acos-reconciliation-title">—</span>'
+                                .'<span class="acos-reconciliation-subtitle">Sem taxa cadastrada</span>'
+                                .'</span>'
+                            );
+                        }
+
+                        $difference = (int) $record->feeDifferenceCents();
+                        $differenceText = $difference === 0
+                            ? 'Igual à prevista'
+                            : ($difference > 0 ? '+' : '-').'R$ '.Money::formatCents(abs($difference)).($difference > 0 ? ' acima' : ' abaixo');
+                        $differenceClass = $difference > 0
+                            ? ' acos-reconciliation-diff--danger'
+                            : ($difference < 0 ? ' acos-reconciliation-diff--success' : '');
+
+                        return new HtmlString(
+                            '<span class="acos-reconciliation-cell">'
+                            .'<span class="acos-reconciliation-title">Prevista '.e(number_format($expected, 2, ',', '.')).'%</span>'
+                            .'<span class="acos-reconciliation-subtitle acos-reconciliation-diff'.$differenceClass.'">'.e($differenceText).'</span>'
+                            .'</span>'
+                        );
+                    })
+                    ->html()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('net_amount_cents')
                     ->label('Valor líquido')
                     ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
                     ->sortable()
                     ->toggleable(),
-                Tables\Columns\TextColumn::make('status')
-                    ->label('Status')
-                    ->badge()
-                    ->formatStateUsing(fn (mixed $state): string => $state?->label() ?? '—')
-                    ->color(fn (mixed $state): string => $state?->color() ?? 'gray')
-                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Criado em')
                     ->dateTime('d/m/Y H:i')
@@ -300,7 +346,7 @@ class CardReconciliationResource extends Resource
                     ->color('gray')
                     ->visible($canManage)
                     ->modalHeading('Importar lançamentos de cartão (CSV)')
-                    ->modalDescription('Colunas: Adquirente; Venda; Forma de Recebimento; Emissão; Vencimento; Parcela (ex.: 1/3); Valor Bruto; Taxa; Compensação e Observações (opcionais). Use ; ou , como separador.')
+                    ->modalDescription('Envie o CSV da adquirente. Colunas obrigatórias: Adquirente; Forma de Recebimento; Emissão; Vencimento; Valor Bruto; e Taxa ou Valor Líquido. Opcionais: Venda; Parcela (ex.: 1/3); Compensação; Observações. Sem a coluna Taxa, o sistema calcula a taxa real por Valor Bruto − Valor Líquido e compara com as taxas cadastradas no adquirente. Use ; ou , como separador.')
                     ->modalSubmitActionLabel('Importar')
                     ->schema([
                         Forms\Components\FileUpload::make('file')
@@ -346,40 +392,6 @@ class CardReconciliationResource extends Resource
                                 ->send();
                         }
                     }),
-                Action::make('generateFromSales')
-                    ->label('Gerar de vendas')
-                    ->icon('heroicon-o-shopping-cart')
-                    ->color('gray')
-                    ->visible($canManage)
-                    ->modalHeading('Gerar lançamentos das vendas')
-                    ->modalDescription('Cria lançamentos pendentes para vendas confirmadas pagas em Cartão de Crédito ou Débito, já divididos em parcelas e com taxa zero para ajuste. Vendas já geradas são ignoradas.')
-                    ->modalSubmitActionLabel('Gerar lançamentos')
-                    ->schema([
-                        Forms\Components\Select::make('acquirer_id')
-                            ->label('Adquirente')
-                            ->placeholder('Selecione o adquirente')
-                            ->options(fn (): array => Acquirer::activeOptions())
-                            ->searchable()
-                            ->allowHtml()
-                            ->required()
-                            ->native(false),
-                    ])
-                    ->action(function (array $data): void {
-                        $company = Filament::getTenant();
-
-                        if (! $company instanceof Company) {
-                            return;
-                        }
-
-                        $acquirer = Acquirer::query()->findOrFail($data['acquirer_id']);
-                        $result = app(CardReconciliationService::class)->generateFromSales($company, $acquirer, auth()->user());
-
-                        Notification::make()
-                            ->title('Geração concluída')
-                            ->body("{$result['created']} lançamento(s) criado(s), {$result['skipped']} já existente(s).")
-                            ->{$result['created'] > 0 ? 'success' : 'warning'}()
-                            ->send();
-                    }),
                 BulkAction::make('reconcileSelected')
                     ->label('Conciliar selecionados')
                     ->icon('heroicon-o-check-circle')
@@ -416,7 +428,7 @@ class CardReconciliationResource extends Resource
             ])
             ->emptyStateIcon('heroicon-o-credit-card')
             ->emptyStateHeading('Nenhum lançamento de cartão')
-            ->emptyStateDescription('Cadastre um lançamento manualmente, importe um CSV ou gere a partir das vendas com cartão.');
+            ->emptyStateDescription('Importe o CSV da adquirente para calcular a taxa real cobrada e comparar com as taxas cadastradas, ou cadastre um lançamento manualmente.');
     }
 
     public static function getPages(): array

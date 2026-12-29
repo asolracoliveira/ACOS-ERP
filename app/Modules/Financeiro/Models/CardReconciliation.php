@@ -7,7 +7,6 @@ use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
-use App\Modules\Vendas\Models\Sale;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +16,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'company_id',
     'acquirer_id',
-    'sale_id',
     'sale_number',
     'payment_method',
     'emission_date',
@@ -27,6 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'compensation_date',
     'gross_amount_cents',
     'fee_amount_cents',
+    'actual_fee_percent',
     'net_amount_cents',
     'status',
     'reconciled_at',
@@ -44,6 +43,9 @@ class CardReconciliation extends Model
             $record->gross_amount_cents = max(0, (int) $record->gross_amount_cents);
             $record->fee_amount_cents = max(0, (int) $record->fee_amount_cents);
             $record->net_amount_cents = $record->gross_amount_cents - $record->fee_amount_cents;
+            $record->actual_fee_percent = $record->gross_amount_cents > 0
+                ? round($record->fee_amount_cents / $record->gross_amount_cents * 100, 4)
+                : 0;
 
             $record->total_installments = max(1, (int) $record->total_installments);
             $record->installment_number = max(1, (int) $record->installment_number);
@@ -66,6 +68,7 @@ class CardReconciliation extends Model
             'total_installments' => 'integer',
             'gross_amount_cents' => 'integer',
             'fee_amount_cents' => 'integer',
+            'actual_fee_percent' => 'float',
             'net_amount_cents' => 'integer',
             'reconciled_at' => 'datetime',
         ];
@@ -74,11 +77,6 @@ class CardReconciliation extends Model
     public function acquirer(): BelongsTo
     {
         return $this->belongsTo(Acquirer::class)->withTrashed();
-    }
-
-    public function sale(): BelongsTo
-    {
-        return $this->belongsTo(Sale::class);
     }
 
     public function reconciledBy(): BelongsTo
@@ -99,5 +97,30 @@ class CardReconciliation extends Model
     public function isReconciled(): bool
     {
         return $this->status === CardReconciliationStatus::Reconciled;
+    }
+
+    public function expectedFeePercent(): ?float
+    {
+        $fee = $this->acquirer?->feeFor($this->payment_method, $this->total_installments);
+
+        return $fee !== null ? (float) $fee->fee_percent : null;
+    }
+
+    public function expectedFeeCents(): ?int
+    {
+        $percent = $this->expectedFeePercent();
+
+        if ($percent === null) {
+            return null;
+        }
+
+        return (int) round($this->gross_amount_cents * $percent / 100);
+    }
+
+    public function feeDifferenceCents(): ?int
+    {
+        $expected = $this->expectedFeeCents();
+
+        return $expected === null ? null : $this->fee_amount_cents - $expected;
     }
 }

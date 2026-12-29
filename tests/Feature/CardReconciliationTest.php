@@ -4,9 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
-use App\Modules\Core\Enums\PersonType;
 use App\Modules\Core\Models\Company;
-use App\Modules\Core\Models\Customer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource;
@@ -18,13 +16,11 @@ use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\C
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\EditCardReconciliation;
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\ListCardReconciliations;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\AcquirerFee;
 use App\Modules\Financeiro\Models\CardReconciliation;
-use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Policies\AcquirerPolicy;
 use App\Modules\Financeiro\Policies\CardReconciliationPolicy;
 use App\Modules\Financeiro\Services\CardReconciliationImportService;
-use App\Modules\Financeiro\Services\CardReconciliationService;
-use App\Modules\Vendas\Models\Sale;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -49,6 +45,12 @@ class CardReconciliationTest extends TestCase
         $bin = $this->acquirer('Bin');
         $clover = $this->acquirer('Clover');
 
+        $this->assertSame('1', $bin->code);
+        $this->assertSame('12', $this->acquirer('Ton')->code);
+        $this->assertFalse($bin->allows_installments);
+        $this->assertSame(1, $bin->max_installments);
+        $this->assertSame(30, $bin->repayment_days);
+        $this->assertNull($bin->brands);
         $this->assertSame('images/acquirers/bin.svg', $bin->logo);
         $this->assertSame('images/acquirers/clover.png', $clover->logo);
         $this->assertStringContainsString('images/acquirers/bin.svg', (string) $bin->logoUrl());
@@ -69,7 +71,7 @@ class CardReconciliationTest extends TestCase
         $this->assertArrayHasKey($bin->id, Acquirer::activeOptions($bin));
     }
 
-    public function test_acquirer_catalog_follows_standard_layout_and_crud_with_logo_upload(): void
+    public function test_acquirer_catalog_follows_standard_layout_and_crud_with_logo_fees_and_brands(): void
     {
         Storage::fake('public');
 
@@ -87,7 +89,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Novo adquirente')
             ->assertSeeText('Filtrar')
             ->assertSeeText('Alternar colunas')
-            ->assertSee('Buscar por Nome', false)
+            ->assertSee('Buscar por Nome ou Código', false)
             ->assertSee('acos-columns-panel', false);
 
         $this->assertMatchesRegularExpression('/data-summary="total">\s*12\s*</', $html);
@@ -100,6 +102,8 @@ class CardReconciliationTest extends TestCase
             ->set('tableSearch', 'Clover')
             ->assertSeeText('Clover')
             ->assertSee('images/acquirers/clover.png', false)
+            ->set('tableSearch', '3')
+            ->assertSeeText('Clover')
             ->set('tableSearch', 'Bin')
             ->assertSeeText('Bin')
             ->assertDontSeeText('Clover')
@@ -109,30 +113,79 @@ class CardReconciliationTest extends TestCase
             ->assertOk()
             ->assertSeeText('Novo adquirente')
             ->assertSeeText('Dados do adquirente')
-            ->assertSeeText('Nome')
+            ->assertSeeText('Código')
+            ->assertSeeText('Administradora')
             ->assertSeeText('Ativo')
+            ->assertSeeText('Parcelamento')
+            ->assertSeeText('Limite de parcelas')
+            ->assertSeeText('Prazo (repasse) em dias')
             ->assertSeeText('Logo')
+            ->assertSeeText('Taxas por tipo e parcelas')
+            ->assertSeeText('Bandeiras')
             ->assertSeeText('Salvar e inserir novo');
 
         Livewire::test(CreateAcquirer::class)
             ->fillForm([
+                'code' => '13',
                 'name' => 'Adquirente Teste',
                 'is_active' => true,
+                'allows_installments' => true,
+                'max_installments' => 12,
+                'repayment_days' => 30,
                 'logo_upload' => UploadedFile::fake()->image('logo.png', 64, 64),
+                'fees' => [
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '3,25',
+                        'is_active' => true,
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Debit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '1,50',
+                        'is_active' => true,
+                    ],
+                ],
+                'brands' => [
+                    ['code' => '001', 'description' => 'Visa'],
+                    ['code' => '002', 'description' => 'Mastercard'],
+                ],
             ])
             ->call('create')
             ->assertHasNoFormErrors()
             ->assertRedirect(AcquirerResource::getUrl('index'));
 
         $acquirer = Acquirer::query()->where('name', 'Adquirente Teste')->firstOrFail();
+        $this->assertSame('13', $acquirer->code);
+        $this->assertTrue($acquirer->allows_installments);
+        $this->assertSame(12, $acquirer->max_installments);
+        $this->assertSame(30, $acquirer->repayment_days);
         $this->assertStringStartsWith('acquirer-logos/', (string) $acquirer->logo);
         Storage::disk('public')->assertExists($acquirer->logo);
         $this->assertStringContainsString('acquirer-logos/', (string) $acquirer->logoUrl());
+        $this->assertSame([
+            ['code' => '001', 'description' => 'Visa'],
+            ['code' => '002', 'description' => 'Mastercard'],
+        ], $acquirer->brands);
+
+        $fees = $acquirer->fees()->get();
+        $this->assertCount(2, $fees);
+        $creditFee = $fees->firstWhere('card_type', CardPaymentMethod::Credit);
+        $debitFee = $fees->firstWhere('card_type', CardPaymentMethod::Debit);
+        $this->assertNotNull($creditFee);
+        $this->assertNotNull($debitFee);
+        $this->assertSame('3.25', (string) $creditFee->fee_percent);
+        $this->assertSame('1.50', (string) $debitFee->fee_percent);
+        $this->assertSame(1, $creditFee->installment_from);
+        $this->assertSame(1, $creditFee->installment_to);
 
         $clover = $this->acquirer('Clover');
 
         Livewire::test(EditAcquirer::class, ['record' => $clover->getRouteKey()])
-            ->assertFormSet(['name' => 'Clover'])
+            ->assertFormSet(['name' => 'Clover', 'code' => '3'])
             ->fillForm(['name' => 'Clover editado'])
             ->call('save')
             ->assertHasNoFormErrors()
@@ -143,15 +196,55 @@ class CardReconciliationTest extends TestCase
         $this->assertSame('images/acquirers/clover.png', $clover->logo);
 
         Livewire::test(EditAcquirer::class, ['record' => $acquirer->getRouteKey()])
+            ->assertFormSet([
+                'code' => '13',
+                'name' => 'Adquirente Teste',
+                'allows_installments' => true,
+                'max_installments' => 12,
+            ])
+            ->fillForm([
+                'name' => 'Adquirente Teste 2',
+                'max_installments' => 6,
+                'repayment_days' => 15,
+                'fees' => [
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 2,
+                        'installment_to' => 6,
+                        'fee_percent' => '4,99',
+                        'is_active' => true,
+                    ],
+                ],
+                'brands' => [
+                    ['code' => '001', 'description' => 'Visa'],
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(AcquirerResource::getUrl('index'));
+
+        $acquirer->refresh();
+        $this->assertSame('Adquirente Teste 2', $acquirer->name);
+        $this->assertSame(6, $acquirer->max_installments);
+        $this->assertSame(15, $acquirer->repayment_days);
+        $this->assertCount(1, $acquirer->fees()->get());
+        $updatedFee = $acquirer->fees()->firstOrFail();
+        $this->assertSame(2, $updatedFee->installment_from);
+        $this->assertSame(6, $updatedFee->installment_to);
+        $this->assertSame('4.99', (string) $updatedFee->fee_percent);
+        $this->assertSame([['code' => '001', 'description' => 'Visa']], $acquirer->brands);
+
+        Livewire::test(EditAcquirer::class, ['record' => $acquirer->getRouteKey()])
             ->fillForm(['is_active' => false])
             ->call('save')
             ->assertHasNoFormErrors()
             ->assertRedirect(AcquirerResource::getUrl('index'));
 
         $this->assertFalse($acquirer->fresh()->is_active);
+        $this->assertCount(1, $acquirer->fees()->get());
     }
 
-    public function test_card_reconciliation_follows_layout_and_crud_with_calculated_net(): void
+    public function test_card_reconciliation_follows_layout_and_crud_with_calculated_net_and_actual_rate(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
@@ -172,8 +265,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Total em taxas')
             ->assertSeeText('Total líquido')
             ->assertSeeText('Importar CSV')
-            ->assertSeeText('Gerar de vendas')
-            ->assertSeeText('Conciliar selecionados')
+            ->assertDontSeeText('Gerar de vendas')
             ->assertSee('Buscar por Venda, Adquirente ou Observação', false)
             ->assertSee('acos-columns-panel', false)
             ->assertSee('acos-list-header--card-reconciliations', false);
@@ -196,6 +288,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Valor bruto')
             ->assertSeeText('Taxa')
             ->assertSeeText('Valor líquido')
+            ->assertSeeText('Taxa real (%)')
             ->assertSeeText('Compensação')
             ->assertSeeText('Observações')
             ->assertSeeText('Salvar e inserir novo');
@@ -231,6 +324,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(100000, $first->gross_amount_cents);
         $this->assertSame(2500, $first->fee_amount_cents);
         $this->assertSame(97500, $first->net_amount_cents);
+        $this->assertEqualsWithDelta(2.5, $first->actual_fee_percent, 0.0001);
         $this->assertSame('1/1', $first->installmentLabel());
         $this->assertNull($first->compensation_date);
         $this->assertNull($first->reconciled_at);
@@ -256,6 +350,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(CardPaymentMethod::Debit, $second->payment_method);
         $this->assertSame(CardReconciliationStatus::Reconciled, $second->status);
         $this->assertSame(49000, $second->net_amount_cents);
+        $this->assertEqualsWithDelta(2.0, $second->actual_fee_percent, 0.0001);
         $this->assertSame($today, $second->compensation_date->toDateString());
         $this->assertNotNull($second->reconciled_at);
         $this->assertSame($admin->id, $second->reconciled_by);
@@ -270,14 +365,19 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Parcela 1/1')
             ->assertSeeText('Crédito')
             ->assertSeeText('Débito')
+            ->assertSeeText('Taxa real')
+            ->assertSeeText('Comparação')
             ->assertSee('images/acquirers/bin.svg', false)
             ->assertSee('images/acquirers/cielo.svg', false)
             ->assertSeeText('R$ 1.000,00')
+            ->assertSeeText('2,50%')
             ->assertSeeText('R$ 25,00')
             ->assertSeeText('R$ 975,00')
             ->assertSeeText('R$ 500,00')
+            ->assertSeeText('2,00%')
             ->assertSeeText('R$ 10,00')
-            ->assertSeeText('R$ 490,00');
+            ->assertSeeText('R$ 490,00')
+            ->assertSeeText('Sem taxa cadastrada');
 
         $this->assertMatchesRegularExpression('/data-summary="total">\s*2\s*</', $listHtml);
         $this->assertMatchesRegularExpression('/data-summary="gross">\s*'.preg_quote('R$ 1.500,00', '/').'\s*</', $listHtml);
@@ -305,14 +405,14 @@ class CardReconciliationTest extends TestCase
             ->set('periodFilter', 'next_30')
             ->assertCanSeeTableRecords([$first])
             ->assertCanNotSeeTableRecords([$second])
-            ->call('toggleCadastroColumn', 'fee_amount_cents')
+            ->call('toggleCadastroColumn', 'comparison')
             ->call('resetCadastroColumns');
 
         Livewire::test(EditCardReconciliation::class, ['record' => $first->getRouteKey()])
             ->assertFormSet(['sale_number' => '403'])
             ->fillForm([
                 'gross_amount_cents' => '1.200,00',
-                'fee_amount_cents' => '30,00',
+                'fee_amount_cents' => '36,00',
             ])
             ->call('save')
             ->assertHasNoFormErrors()
@@ -320,8 +420,9 @@ class CardReconciliationTest extends TestCase
 
         $first->refresh();
         $this->assertSame(120000, $first->gross_amount_cents);
-        $this->assertSame(3000, $first->fee_amount_cents);
-        $this->assertSame(117000, $first->net_amount_cents);
+        $this->assertSame(3600, $first->fee_amount_cents);
+        $this->assertSame(116400, $first->net_amount_cents);
+        $this->assertEqualsWithDelta(3.0, $first->actual_fee_percent, 0.0001);
 
         Livewire::test(EditCardReconciliation::class, ['record' => $second->getRouteKey()])
             ->fillForm(['compensation_date' => null])
@@ -403,8 +504,7 @@ class CardReconciliationTest extends TestCase
         Livewire::test(ListCardReconciliations::class)
             ->assertTableBulkActionHidden('reconcileSelected')
             ->assertTableActionHidden('reconcile', $pending3)
-            ->assertTableActionHidden('importCsv')
-            ->assertTableActionHidden('generateFromSales');
+            ->assertTableActionHidden('importCsv');
     }
 
     public function test_csv_import_parses_rows_deduplicates_and_reports_errors(): void
@@ -440,6 +540,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(100000, $binRecord->gross_amount_cents);
         $this->assertSame(2500, $binRecord->fee_amount_cents);
         $this->assertSame(97500, $binRecord->net_amount_cents);
+        $this->assertEqualsWithDelta(2.5, $binRecord->actual_fee_percent, 0.0001);
         $this->assertSame(CardReconciliationStatus::Pending, $binRecord->status);
         $this->assertSame('Primeira parcela', $binRecord->notes);
         $this->assertStringStartsWith('csv:', (string) $binRecord->external_reference);
@@ -453,6 +554,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(25000, $cloverRecord->gross_amount_cents);
         $this->assertSame(500, $cloverRecord->fee_amount_cents);
         $this->assertSame(24500, $cloverRecord->net_amount_cents);
+        $this->assertEqualsWithDelta(2.0, $cloverRecord->actual_fee_percent, 0.0001);
         $this->assertSame(CardReconciliationStatus::Reconciled, $cloverRecord->status);
         $this->assertSame('2026-12-20', $cloverRecord->compensation_date->toDateString());
         $this->assertNotNull($cloverRecord->reconciled_at);
@@ -471,6 +573,13 @@ class CardReconciliationTest extends TestCase
             $this->assertStringContainsString('Colunas obrigatórias ausentes', $exception->getMessage());
         }
 
+        try {
+            $service->importCsv($company, "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Valor Bruto\nBin;1;Crédito;10/12/2026;10/01/2027;100,00\n", $admin);
+            $this->fail('Era esperado erro de Taxa ou Valor líquido.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('Taxa ou Valor líquido', $exception->getMessage());
+        }
+
         Storage::fake('local');
         $uiCsv = "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Parcela;Valor Bruto;Taxa;Compensação;Observações\n"
             ."Ton;900;Crédito;15/12/2026;15/01/2027;1/1;300,00;6,00;;Via tela\n";
@@ -485,75 +594,98 @@ class CardReconciliationTest extends TestCase
         $tonRecord = CardReconciliation::query()->where('sale_number', '900')->firstOrFail();
         $this->assertSame($this->acquirer('Ton')->id, $tonRecord->acquirer_id);
         $this->assertSame(29400, $tonRecord->net_amount_cents);
+        $this->assertEqualsWithDelta(2.0, $tonRecord->actual_fee_percent, 0.0001);
     }
 
-    public function test_generate_from_sales_creates_installments_and_skips_non_card_and_duplicates(): void
+    public function test_csv_import_calculates_actual_fee_from_net_and_compares_with_registered_rates(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
         $this->setUpTenant($company, $admin);
 
         $bin = $this->acquirer('Bin');
-        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
-        $debit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Débito')->firstOrFail();
-        $pix = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'PIX')->firstOrFail();
-        $customer = $this->customer($company, 'Cliente Cartão');
+        $bin->update([
+            'allows_installments' => true,
+            'max_installments' => 12,
+            'repayment_days' => 30,
+        ]);
 
-        $creditSale = $this->sale($company, $customer, $credit, 1, 10000, 3, '2026-12-01', '2026-12-30', 30);
-        $debitSale = $this->sale($company, $customer, $debit, 2, 5000, 1, '2026-12-02', '2026-12-02', 30);
-        $this->sale($company, $customer, $pix, 3, 7000, 1, '2026-12-03', '2026-12-03', 30);
-        $this->sale($company, $customer, $credit, 4, 8000, 2, '2026-12-04', '2027-01-04', 30, confirmed: false);
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 3.00,
+            'is_active' => true,
+        ]);
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 2,
+            'installment_to' => 6,
+            'fee_percent' => 4.50,
+            'is_active' => true,
+        ]);
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Debit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 1.50,
+            'is_active' => true,
+        ]);
 
-        $service = app(CardReconciliationService::class);
-        $result = $service->generateFromSales($company, $bin, $admin);
+        $csv = "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Parcela;Valor Bruto;Valor Líquido;Compensação;Observações\n"
+            ."Bin;700;Crédito;10/12/2026;10/01/2027;1/1;1.000,00;962,60;;Taxa maior\n"
+            ."Bin;701;Crédito;10/12/2026;10/02/2027;2/6;500,00;480,00;;Taxa menor\n"
+            ."Bin;702;Débito;10/12/2026;11/12/2026;1/1;200,00;197,00;;Taxa igual\n";
 
-        $this->assertSame(4, $result['created']);
-        $this->assertSame(0, $result['skipped']);
-        $this->assertSame(4, CardReconciliation::query()->count());
+        $result = app(CardReconciliationImportService::class)->importCsv($company, $csv, $admin);
 
-        $installments = CardReconciliation::query()
-            ->where('sale_id', $creditSale->id)
-            ->orderBy('installment_number')
-            ->get();
+        $this->assertSame(3, $result['imported']);
+        $this->assertSame(0, $result['duplicates']);
+        $this->assertSame([], $result['errors']);
 
-        $this->assertCount(3, $installments);
-        $this->assertSame([3334, 3333, 3333], $installments->pluck('gross_amount_cents')->all());
-        $this->assertSame(10000, $installments->sum('gross_amount_cents'));
-        $this->assertSame(['2026-12-30', '2027-01-29', '2027-02-28'], $installments->map(fn (CardReconciliation $item): string => $item->due_date->toDateString())->all());
-        $this->assertSame([1, 2, 3], $installments->pluck('installment_number')->all());
-        $this->assertSame([3, 3, 3], $installments->pluck('total_installments')->all());
-        $this->assertSame('2026-12-01', $installments->first()->emission_date->toDateString());
-        $this->assertSame(CardPaymentMethod::Credit, $installments->first()->payment_method);
-        $this->assertSame('1', $installments->first()->sale_number);
-        $this->assertSame($bin->id, $installments->first()->acquirer_id);
-        $this->assertSame(0, $installments->first()->fee_amount_cents);
-        $this->assertSame($installments->first()->gross_amount_cents, $installments->first()->net_amount_cents);
-        $this->assertSame(CardReconciliationStatus::Pending, $installments->first()->status);
-        $this->assertStringStartsWith('sale:', (string) $installments->first()->external_reference);
+        $higher = CardReconciliation::query()->where('sale_number', '700')->firstOrFail();
+        $this->assertSame(100000, $higher->gross_amount_cents);
+        $this->assertSame(3740, $higher->fee_amount_cents);
+        $this->assertSame(96260, $higher->net_amount_cents);
+        $this->assertEqualsWithDelta(3.74, $higher->actual_fee_percent, 0.0001);
+        $expectedHigher = $higher->expectedFeePercent();
+        $this->assertNotNull($expectedHigher);
+        $this->assertEqualsWithDelta(3.0, $expectedHigher, 0.0001);
+        $this->assertSame(3000, $higher->expectedFeeCents());
+        $this->assertSame(740, $higher->feeDifferenceCents());
 
-        $debitRecord = CardReconciliation::query()->where('sale_id', $debitSale->id)->firstOrFail();
-        $this->assertSame(5000, $debitRecord->gross_amount_cents);
-        $this->assertSame(CardPaymentMethod::Debit, $debitRecord->payment_method);
-        $this->assertSame('2026-12-02', $debitRecord->due_date->toDateString());
+        $lower = CardReconciliation::query()->where('sale_number', '701')->firstOrFail();
+        $this->assertSame(2000, $lower->fee_amount_cents);
+        $this->assertSame(48000, $lower->net_amount_cents);
+        $this->assertEqualsWithDelta(4.0, $lower->actual_fee_percent, 0.0001);
+        $expectedLower = $lower->expectedFeePercent();
+        $this->assertNotNull($expectedLower);
+        $this->assertEqualsWithDelta(4.5, $expectedLower, 0.0001);
+        $this->assertSame(2250, $lower->expectedFeeCents());
+        $this->assertSame(-250, $lower->feeDifferenceCents());
 
-        $second = $service->generateFromSales($company, $bin, $admin);
-        $this->assertSame(0, $second['created']);
-        $this->assertSame(4, $second['skipped']);
-        $this->assertSame(4, CardReconciliation::query()->count());
+        $equal = CardReconciliation::query()->where('sale_number', '702')->firstOrFail();
+        $this->assertEqualsWithDelta(1.5, $equal->actual_fee_percent, 0.0001);
+        $expectedEqual = $equal->expectedFeePercent();
+        $this->assertNotNull($expectedEqual);
+        $this->assertEqualsWithDelta(1.5, $expectedEqual, 0.0001);
+        $this->assertSame(0, $equal->feeDifferenceCents());
 
-        // Ação "Gerar de vendas" na listagem.
-        $newSale = $this->sale($company, $customer, $credit, 5, 1500, 1, '2026-12-05', '2027-01-05', 30);
-
-        Livewire::test(ListCardReconciliations::class)
-            ->callTableAction('generateFromSales', data: [
-                'acquirer_id' => $bin->id,
-            ])
-            ->assertHasNoTableActionErrors()
-            ->assertNotified('Geração concluída');
-
-        $generated = CardReconciliation::query()->where('sale_id', $newSale->id)->firstOrFail();
-        $this->assertSame(1500, $generated->gross_amount_cents);
-        $this->assertSame($bin->id, $generated->acquirer_id);
+        $this->get("/admin/{$company->id}/card-reconciliations")
+            ->assertOk()
+            ->assertSeeText('3,74%')
+            ->assertSeeText('R$ 37,40')
+            ->assertSeeText('Prevista 3,00%')
+            ->assertSeeText('+R$ 7,40 acima')
+            ->assertSeeText('4,00%')
+            ->assertSeeText('Prevista 4,50%')
+            ->assertSeeText('-R$ 2,50 abaixo')
+            ->assertSeeText('1,50%')
+            ->assertSeeText('Prevista 1,50%')
+            ->assertSeeText('Igual à prevista');
     }
 
     public function test_card_reconciliation_is_scoped_by_company_and_policies_enforce_roles(): void
@@ -640,41 +772,5 @@ class CardReconciliationTest extends TestCase
             'fee_amount_cents' => 500,
             'status' => CardReconciliationStatus::Pending->value,
         ], $attributes));
-    }
-
-    private function customer(Company $company, string $name): Customer
-    {
-        return $company->customers()->create([
-            'name' => $name,
-            'person_type' => PersonType::Individual->value,
-            'is_active' => true,
-        ]);
-    }
-
-    private function sale(
-        Company $company,
-        Customer $customer,
-        PaymentMethod $paymentMethod,
-        int $number,
-        int $totalCents,
-        int $installments,
-        string $issueDate,
-        string $firstDueDate,
-        int $intervalDays,
-        bool $confirmed = true,
-    ): Sale {
-        return Sale::create([
-            'company_id' => $company->id,
-            'number' => $number,
-            'customer_id' => $customer->id,
-            'payment_method_id' => $paymentMethod->id,
-            'issue_date' => $issueDate,
-            'installments' => $installments,
-            'first_due_date' => $firstDueDate,
-            'interval_days' => $intervalDays,
-            'total_cents' => $totalCents,
-            'products_total_cents' => $totalCents,
-            'confirmed_at' => $confirmed ? now() : null,
-        ]);
     }
 }

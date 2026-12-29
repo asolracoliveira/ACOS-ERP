@@ -160,7 +160,7 @@ class ListAcquirers extends ListRecords
                 ['key' => 'active', 'label' => 'Ativos', 'value' => (clone $summaryQuery)->where('is_active', true)->count(), 'variant' => 'active'],
                 ['key' => 'inactive', 'label' => 'Inativos', 'value' => (clone $summaryQuery)->where('is_active', false)->count(), 'variant' => 'inactive'],
             ],
-            'searchPlaceholder' => 'Buscar por Nome',
+            'searchPlaceholder' => 'Buscar por Nome ou Código',
             'searchAria' => 'Buscar adquirentes',
             'createUrl' => AcquirerResource::getUrl('create'),
             'createLabel' => 'Novo adquirente',
@@ -210,7 +210,10 @@ class ListAcquirers extends ListRecords
             return;
         }
 
-        $query->where('name', 'like', "%{$term}%");
+        $query->where(function (Builder $query) use ($term): void {
+            $query->where('name', 'like', "%{$term}%")
+                ->orWhere('code', 'like', "%{$term}%");
+        });
     }
 
     /**

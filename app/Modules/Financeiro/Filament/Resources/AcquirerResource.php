@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
 use Filament\Actions\BulkActionGroup;
@@ -16,6 +17,7 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -41,25 +43,71 @@ class AcquirerResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Adquirentes';
 
+    public static function normalizeFeePercent(mixed $state): float
+    {
+        $raw = trim((string) $state);
+
+        if (str_contains($raw, ',')) {
+            $raw = str_replace(',', '.', str_replace('.', '', $raw));
+        }
+
+        return round((float) $raw, 2);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
                 Section::make('Dados do adquirente')
                     ->schema([
+                        Forms\Components\TextInput::make('code')
+                            ->label('Código')
+                            ->placeholder('Automático se vazio')
+                            ->maxLength(10)
+                            ->unique(
+                                ignoreRecord: true,
+                                modifyRuleUsing: fn (Unique $rule): Unique => $rule->whereNull('deleted_at'),
+                            )
+                            ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 3]),
                         Forms\Components\TextInput::make('name')
-                            ->label('Nome')
+                            ->label('Administradora')
                             ->required()
                             ->maxLength(255)
                             ->unique(
                                 ignoreRecord: true,
                                 modifyRuleUsing: fn (Unique $rule): Unique => $rule->whereNull('deleted_at'),
                             )
-                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 9]),
+                            ->columnSpan(['default' => 12, 'sm' => 8, 'lg' => 6]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
                             ->default(true)
-                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 3]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Toggle::make('allows_installments')
+                            ->label('Parcelamento')
+                            ->default(false)
+                            ->live()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('max_installments')
+                            ->label('Limite de parcelas')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(120)
+                            ->default(1)
+                            ->required()
+                            ->disabled(fn (Get $get): bool => ! (bool) $get('allows_installments'))
+                            ->dehydrated()
+                            ->helperText('Com Parcelamento = Não o limite fica em 1.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('repayment_days')
+                            ->label('Prazo (repasse) em dias')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(365)
+                            ->default(30)
+                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\FileUpload::make('logo_upload')
                             ->label('Logo')
                             ->disk('public')
@@ -76,6 +124,85 @@ class AcquirerResource extends Resource
                                 : new HtmlString('<span style="color:#71717a;font-size:0.875rem">Sem logo cadastrado</span>'))
                             ->visible(fn (?Acquirer $record): bool => $record !== null)
                             ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
+                    ])
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
+                Section::make('Taxas por tipo e parcelas')
+                    ->description('Cadastre a taxa percentual acordada por tipo de cartão e faixa de parcelas. No CSV, o sistema calcula a taxa real cobrada e compara com estas taxas.')
+                    ->schema([
+                        Forms\Components\Repeater::make('fees')
+                            ->label('Taxas cadastradas')
+                            ->schema([
+                                Forms\Components\Select::make('card_type')
+                                    ->label('Tipo')
+                                    ->options(CardPaymentMethod::options())
+                                    ->default(CardPaymentMethod::Credit->value)
+                                    ->required()
+                                    ->native(false)
+                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                                Forms\Components\TextInput::make('installment_from')
+                                    ->label('Parcelas de')
+                                    ->numeric()
+                                    ->integer()
+                                    ->minValue(1)
+                                    ->maxValue(120)
+                                    ->default(1)
+                                    ->required()
+                                    ->columnSpan(['default' => 6, 'sm' => 3, 'lg' => 2]),
+                                Forms\Components\TextInput::make('installment_to')
+                                    ->label('Parcelas até')
+                                    ->numeric()
+                                    ->integer()
+                                    ->minValue(1)
+                                    ->maxValue(120)
+                                    ->default(1)
+                                    ->required()
+                                    ->columnSpan(['default' => 6, 'sm' => 3, 'lg' => 2]),
+                                Forms\Components\TextInput::make('fee_percent')
+                                    ->label('Taxa (%)')
+                                    ->placeholder('0,00')
+                                    ->required()
+                                    ->formatStateUsing(fn (mixed $state): string => number_format((float) ($state ?? 0), 2, ',', '.'))
+                                    ->dehydrateStateUsing(fn (mixed $state): float => self::normalizeFeePercent($state))
+                                    ->rule('regex:/^\d{1,3}([.,]\d{1,2})?$/')
+                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                                Forms\Components\Toggle::make('is_active')
+                                    ->label('Cartão ativo')
+                                    ->default(true)
+                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
+                            ])
+                            ->columns(12)
+                            ->columnSpanFull()
+                            ->defaultItems(0)
+                            ->addActionLabel('Adicionar taxa')
+                            ->reorderable(false)
+                            ->collapsible(false),
+                    ])
+                    ->columns(12)
+                    ->dense()
+                    ->columnSpanFull(),
+                Section::make('Bandeiras')
+                    ->description('Bandeiras de cartão aceitas por este adquirente (opcional).')
+                    ->schema([
+                        Forms\Components\Repeater::make('brands')
+                            ->label('Bandeiras aceitas')
+                            ->schema([
+                                Forms\Components\TextInput::make('code')
+                                    ->label('Cód. bandeira')
+                                    ->maxLength(10)
+                                    ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 3]),
+                                Forms\Components\TextInput::make('description')
+                                    ->label('Descrição')
+                                    ->maxLength(100)
+                                    ->columnSpan(['default' => 12, 'sm' => 8, 'lg' => 9]),
+                            ])
+                            ->columns(12)
+                            ->columnSpanFull()
+                            ->defaultItems(0)
+                            ->addActionLabel('Adicionar bandeira')
+                            ->reorderable(false)
+                            ->collapsible(false),
                     ])
                     ->columns(12)
                     ->dense()
@@ -100,6 +227,11 @@ class AcquirerResource extends Resource
                     ->html()
                     ->wrap()
                     ->sortable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('code')
+                    ->label('Código')
+                    ->placeholder('—')
+                    ->visibleFrom('sm')
                     ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativo')
@@ -131,7 +263,7 @@ class AcquirerResource extends Resource
                     ForceDeleteBulkAction::make(),
                 ]),
             ])
-            ->emptyStateIcon('heroicon-o-credit-card')
+            ->emptyStateIcon('heroicon-o-building-storefront')
             ->emptyStateHeading('Nenhum adquirente cadastrado')
             ->emptyStateDescription('Cadastre adquirentes para identificá-los na conciliação de cartões.');
     }

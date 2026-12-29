@@ -31,7 +31,8 @@ class CardReconciliationImportService
         'total_installments' => ['total de parcelas', 'total parcelas', 'total installments', 'total_installments'],
         'compensation_date' => ['compensacao', 'data de compensacao', 'data compensacao', 'compensation date', 'compensation_date'],
         'gross_amount' => ['valor bruto', 'bruto', 'valor da venda', 'valor venda', 'valor', 'gross', 'gross amount', 'gross_amount'],
-        'fee_amount' => ['taxa', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'mdr'],
+        'fee_amount' => ['taxa', 'taxa real', 'taxa cobrada', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'mdr'],
+        'net_amount' => ['valor liquido', 'valor liquido a receber', 'liquido', 'valor recebido', 'net', 'net amount', 'net_amount'],
         'notes' => ['observacoes', 'observacao', 'notas', 'notes', 'descricao'],
     ];
 
@@ -70,6 +71,10 @@ class CardReconciliationImportService
             if (! array_key_exists($field, $headerMap)) {
                 $missing[] = $label;
             }
+        }
+
+        if (! array_key_exists('fee_amount', $headerMap) && ! array_key_exists('net_amount', $headerMap)) {
+            $missing[] = 'Taxa ou Valor líquido';
         }
 
         if ($missing !== []) {
@@ -178,14 +183,22 @@ class CardReconciliationImportService
         $grossRaw = $value('gross_amount');
         $grossCents = Money::toCents($grossRaw);
         $feeRaw = $value('fee_amount');
-        $feeCents = $feeRaw !== '' ? Money::toCents($feeRaw) : 0;
+        $netRaw = $value('net_amount');
 
         if ($grossRaw === '' || $grossCents <= 0) {
             throw new InvalidArgumentException('valor bruto inválido.');
         }
 
+        if ($feeRaw !== '') {
+            $feeCents = Money::toCents($feeRaw);
+        } elseif ($netRaw !== '') {
+            $feeCents = $grossCents - Money::toCents($netRaw);
+        } else {
+            $feeCents = 0;
+        }
+
         if ($feeCents < 0) {
-            throw new InvalidArgumentException('taxa inválida.');
+            throw new InvalidArgumentException('taxa inválida (valor líquido maior que o valor bruto).');
         }
 
         if ($feeCents > $grossCents) {

@@ -2425,3 +2425,46 @@
     text-align: left;
 }
 
+.acos-reconciliation-diff--danger {
+    color: var(--acos-danger-text);
+    font-weight: 600;
+}
+
+.acos-reconciliation-diff--success {
+    color: var(--acos-success-text);
+    font-weight: 600;
+}
+
+@media (max-width: 1439px) {
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell,
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell,
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell:first-of-type,
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell:first-of-type,
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell:last-of-type,
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell:last-of-type {
+        padding-inline: 0.15rem;
+    }
+
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell-acquirer-id,
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-header-cell-acquirer-id {
+        min-width: 120px !important;
+        width: 120px !important;
+    }
+
+    .fi-resource-card-reconciliations .fi-ta-table .acos-bank-cell {
+        gap: 0.5rem;
+    }
+
+    .fi-resource-card-reconciliations .fi-ta-table .fi-ta-cell {
+        font-size: 0.8125rem;
+    }
+
+    .fi-resource-card-reconciliations .acos-reconciliation-title {
+        font-size: 0.8125rem;
+    }
+
+    .fi-resource-card-reconciliations .acos-reconciliation-subtitle {
+        font-size: 0.7rem;
+    }
+}
+

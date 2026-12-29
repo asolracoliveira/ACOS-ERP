@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Models;
 
 use App\Modules\Core\Concerns\Auditable;
+use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,24 +14,66 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
+    'code',
     'name',
     'logo',
     'is_active',
+    'allows_installments',
+    'max_installments',
+    'repayment_days',
+    'brands',
 ])]
 class Acquirer extends Model
 {
     use Auditable, HasUuids, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::saving(function (Acquirer $acquirer): void {
+            $acquirer->max_installments = max(1, (int) ($acquirer->max_installments ?: 1));
+            $acquirer->repayment_days = max(1, (int) ($acquirer->repayment_days ?: 30));
+
+            if (! $acquirer->allows_installments) {
+                $acquirer->max_installments = 1;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'allows_installments' => 'boolean',
+            'max_installments' => 'integer',
+            'repayment_days' => 'integer',
+            'brands' => 'array',
         ];
     }
 
     public function cardReconciliations(): HasMany
     {
         return $this->hasMany(CardReconciliation::class);
+    }
+
+    public function fees(): HasMany
+    {
+        return $this->hasMany(AcquirerFee::class)->orderBy('card_type')->orderBy('installment_from')->orderBy('installment_to');
+    }
+
+    public function feeFor(CardPaymentMethod $cardType, int $installments): ?AcquirerFee
+    {
+        $installments = max(1, $installments);
+
+        if ($installments > $this->max_installments || ($installments > 1 && ! $this->allows_installments)) {
+            return null;
+        }
+
+        $fees = $this->relationLoaded('fees') ? $this->fees : $this->fees()->get();
+
+        return $fees->first(fn (AcquirerFee $fee): bool => $fee->is_active
+            && $fee->card_type === $cardType
+            && $installments >= $fee->installment_from
+            && $installments <= $fee->installment_to);
     }
 
     public function logoUrl(): ?string
