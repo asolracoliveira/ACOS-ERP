@@ -46,7 +46,7 @@ class BankConnectionResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Financeiro';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 11;
 
     protected static ?string $modelLabel = 'Conexão bancária';
 

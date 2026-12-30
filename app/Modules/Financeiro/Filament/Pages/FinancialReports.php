@@ -18,7 +18,7 @@ class FinancialReports extends Page
 
     protected static string|\UnitEnum|null $navigationGroup = 'Financeiro';
 
-    protected static ?int $navigationSort = 9;
+    protected static ?int $navigationSort = 10;
 
     protected static ?string $navigationLabel = 'Relatórios financeiros';
 

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -28,7 +29,6 @@ use Illuminate\Support\Str;
     'allows_installments',
     'max_installments',
     'repayment_days',
-    'brands',
 ])]
 class Acquirer extends Model
 {
@@ -53,7 +53,6 @@ class Acquirer extends Model
             'allows_installments' => 'boolean',
             'max_installments' => 'integer',
             'repayment_days' => 'integer',
-            'brands' => 'array',
         ];
     }
 
@@ -75,6 +74,13 @@ class Acquirer extends Model
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class);
+    }
+
+    public function cardBrands(): BelongsToMany
+    {
+        return $this->belongsToMany(CardBrand::class, 'acquirer_card_brand')
+            ->withTimestamps()
+            ->orderBy('card_brands.name');
     }
 
     public function fees(): HasMany

@@ -61,4 +61,9 @@ return [
         'name' => 'Ton',
         'logo' => 'images/acquirers/ton.svg',
     ],
+    [
+        'code' => '13',
+        'name' => 'PayPal',
+        'logo' => 'images/acquirers/paypal.svg',
+    ],
 ];

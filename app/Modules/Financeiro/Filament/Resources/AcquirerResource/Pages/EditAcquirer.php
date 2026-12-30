@@ -81,8 +81,6 @@ class EditAcquirer extends EditRecord
             ->values()
             ->all();
 
-        $data['brands'] = $record->brands ?? [];
-
         return $data;
     }
 
@@ -98,7 +96,6 @@ class EditAcquirer extends EditRecord
 
         $this->pendingFees = $this->prepareFees($data['fees'] ?? []);
         unset($data['fees']);
-        $data['brands'] = $this->prepareBrands($data['brands'] ?? []);
 
         return $data;
     }
@@ -131,24 +128,5 @@ class EditAcquirer extends EditRecord
             ])
             ->values()
             ->all();
-    }
-
-    /**
-     * @return list<array{code: string, description: string}>|null
-     */
-    protected function prepareBrands(mixed $brands): ?array
-    {
-        $rows = collect(is_array($brands) ? $brands : [])
-            ->filter(fn (mixed $row): bool => is_array($row)
-                && filled($row['code'] ?? null)
-                && filled($row['description'] ?? null))
-            ->map(fn (array $row): array => [
-                'code' => mb_substr(trim((string) $row['code']), 0, 10),
-                'description' => mb_substr(trim((string) $row['description']), 0, 100),
-            ])
-            ->values()
-            ->all();
-
-        return $rows === [] ? null : $rows;
     }
 }

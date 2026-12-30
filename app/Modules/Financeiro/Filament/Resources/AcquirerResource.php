@@ -8,6 +8,7 @@ use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\AcquirerBrand;
+use App\Modules\Financeiro\Models\CardBrand;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -39,7 +40,7 @@ class AcquirerResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Financeiro';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $modelLabel = 'Adquirente';
 
@@ -222,27 +223,18 @@ class AcquirerResource extends Resource
                     ->columns(12)
                     ->dense()
                     ->columnSpanFull(),
-                Section::make('Bandeiras')
-                    ->description('Bandeiras de cartão aceitas por este adquirente (opcional).')
+                Section::make('Bandeiras aceitas')
+                    ->description('Selecione as bandeiras de cartão aceitas por este adquirente. Cadastre novas bandeiras em Financeiro › Catálogo de bandeiras.')
                     ->schema([
-                        Forms\Components\Repeater::make('brands')
+                        Forms\Components\Select::make('cardBrands')
                             ->label('Bandeiras aceitas')
-                            ->schema([
-                                Forms\Components\TextInput::make('code')
-                                    ->label('Cód. bandeira')
-                                    ->maxLength(10)
-                                    ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 3]),
-                                Forms\Components\TextInput::make('description')
-                                    ->label('Descrição')
-                                    ->maxLength(100)
-                                    ->columnSpan(['default' => 12, 'sm' => 8, 'lg' => 9]),
-                            ])
-                            ->columns(12)
-                            ->columnSpanFull()
-                            ->defaultItems(0)
-                            ->addActionLabel('Adicionar bandeira')
-                            ->reorderable(false)
-                            ->collapsible(false),
+                            ->multiple()
+                            ->relationship('cardBrands', 'name')
+                            ->getOptionLabelFromRecordUsing(fn (CardBrand $record): string => $record->displayLabel())
+                            ->searchable()
+                            ->preload()
+                            ->native(false)
+                            ->columnSpanFull(),
                     ])
                     ->columns(12)
                     ->dense()

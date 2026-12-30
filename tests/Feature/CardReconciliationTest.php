@@ -16,6 +16,10 @@ use App\Modules\Financeiro\Filament\Resources\AcquirerResource;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages\CreateAcquirer;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages\EditAcquirer;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages\ListAcquirers;
+use App\Modules\Financeiro\Filament\Resources\CardBrandResource;
+use App\Modules\Financeiro\Filament\Resources\CardBrandResource\Pages\CreateCardBrand;
+use App\Modules\Financeiro\Filament\Resources\CardBrandResource\Pages\EditCardBrand;
+use App\Modules\Financeiro\Filament\Resources\CardBrandResource\Pages\ListCardBrands;
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource;
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\CreateCardReconciliation;
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\EditCardReconciliation;
@@ -23,10 +27,12 @@ use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\L
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\AcquirerBrand;
 use App\Modules\Financeiro\Models\AcquirerFee;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Policies\AcquirerBrandPolicy;
 use App\Modules\Financeiro\Policies\AcquirerPolicy;
+use App\Modules\Financeiro\Policies\CardBrandPolicy;
 use App\Modules\Financeiro\Policies\CardReconciliationPolicy;
 use App\Modules\Financeiro\Services\CardReconciliationImportService;
 use App\Modules\Financeiro\Services\CardReconciliationService;
@@ -48,20 +54,24 @@ class CardReconciliationTest extends TestCase
 
     public function test_acquirer_brand_catalog_is_seeded_and_companies_start_without_configured_acquirers(): void
     {
-        $this->assertSame(12, AcquirerBrand::query()->count());
-        $this->assertSame(12, AcquirerBrand::query()->where('is_active', true)->count());
+        $this->assertSame(13, AcquirerBrand::query()->count());
+        $this->assertSame(13, AcquirerBrand::query()->where('is_active', true)->count());
         $this->assertSame(0, Acquirer::query()->count());
 
-        foreach (['Bin', 'Cielo', 'Clover', 'Getnet', 'InfinitePay', 'Mercado Pago', 'PagBank', 'Rede', 'SafraPay', 'Stone', 'SumUp', 'Ton'] as $name) {
+        foreach (['Bin', 'Cielo', 'Clover', 'Getnet', 'InfinitePay', 'Mercado Pago', 'PagBank', 'Rede', 'SafraPay', 'Stone', 'SumUp', 'Ton', 'PayPal'] as $name) {
             $this->assertDatabaseHas('acquirer_brands', ['name' => $name, 'is_active' => true]);
         }
 
         $bin = AcquirerBrand::query()->where('name', 'Bin')->firstOrFail();
         $clover = AcquirerBrand::query()->where('name', 'Clover')->firstOrFail();
         $ton = AcquirerBrand::query()->where('name', 'Ton')->firstOrFail();
+        $paypal = AcquirerBrand::query()->where('name', 'PayPal')->firstOrFail();
 
         $this->assertSame('1', $bin->code);
         $this->assertSame('12', $ton->code);
+        $this->assertSame('13', $paypal->code);
+        $this->assertSame('images/acquirers/paypal.svg', $paypal->logo);
+        $this->assertFileExists(public_path($paypal->logo));
         $this->assertSame('images/acquirers/bin.svg', $bin->logo);
         $this->assertSame('images/acquirers/clover.png', $clover->logo);
         $this->assertStringContainsString('images/acquirers/bin.svg', (string) $bin->logoUrl());
@@ -69,7 +79,7 @@ class CardReconciliationTest extends TestCase
         $this->assertFileExists(public_path($clover->logo));
 
         $options = AcquirerBrand::activeOptions();
-        $this->assertCount(12, $options);
+        $this->assertCount(13, $options);
         $this->assertArrayHasKey($bin->id, $options);
         $this->assertStringContainsString('<img', $options[$bin->id]);
         $this->assertStringContainsString('images/acquirers/bin.svg', $options[$bin->id]);
@@ -77,7 +87,7 @@ class CardReconciliationTest extends TestCase
         $this->assertStringContainsString('Clover', $options[$clover->id]);
 
         $bin->update(['is_active' => false]);
-        $this->assertCount(11, AcquirerBrand::activeOptions());
+        $this->assertCount(12, AcquirerBrand::activeOptions());
         $this->assertArrayNotHasKey($bin->id, AcquirerBrand::activeOptions());
         $this->assertArrayHasKey($bin->id, AcquirerBrand::activeOptions($bin));
     }
@@ -103,8 +113,8 @@ class CardReconciliationTest extends TestCase
             ->assertSee('Buscar por Nome ou Código', false)
             ->assertSee('acos-columns-panel', false);
 
-        $this->assertMatchesRegularExpression('/data-summary="total">\s*12\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-summary="active">\s*12\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*13\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*13\s*</', $html);
         $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
 
         Livewire::test(ListAcquirerBrands::class)
@@ -127,7 +137,7 @@ class CardReconciliationTest extends TestCase
 
         Livewire::test(CreateAcquirerBrand::class)
             ->fillForm([
-                'code' => '13',
+                'code' => '14',
                 'name' => 'Nova Marca',
                 'is_active' => true,
                 'logo_upload' => UploadedFile::fake()->image('logo.png', 64, 64),
@@ -137,13 +147,13 @@ class CardReconciliationTest extends TestCase
             ->assertRedirect(AcquirerBrandResource::getUrl('index'));
 
         $brand = AcquirerBrand::query()->where('name', 'Nova Marca')->firstOrFail();
-        $this->assertSame('13', $brand->code);
+        $this->assertSame('14', $brand->code);
         $this->assertStringStartsWith('acquirer-logos/', (string) $brand->logo);
         Storage::disk('public')->assertExists($brand->logo);
         $this->assertStringContainsString('acquirer-logos/', (string) $brand->logoUrl());
 
         Livewire::test(EditAcquirerBrand::class, ['record' => $brand->getRouteKey()])
-            ->assertFormSet(['name' => 'Nova Marca', 'code' => '13'])
+            ->assertFormSet(['name' => 'Nova Marca', 'code' => '14'])
             ->fillForm(['name' => 'Nova Marca Editada', 'is_active' => false])
             ->call('save')
             ->assertHasNoFormErrors()
@@ -163,6 +173,97 @@ class CardReconciliationTest extends TestCase
 
         $this->assertSame('Bin Editado', $bin->fresh()->name);
         $this->assertSame('images/acquirers/bin.svg', $bin->fresh()->logo);
+    }
+
+    public function test_card_brand_catalog_follows_standard_layout_and_crud(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $response = $this->get("/admin/{$company->id}/card-brands");
+        $html = $response->getContent();
+
+        $response
+            ->assertOk()
+            ->assertSeeText('Financeiro')
+            ->assertSeeText('Catálogo de bandeiras')
+            ->assertSeeText('Nova bandeira')
+            ->assertSeeText('Filtrar')
+            ->assertSeeText('Alternar colunas')
+            ->assertSeeText('American Express')
+            ->assertSeeText('Visa')
+            ->assertSeeText('Mastercard')
+            ->assertSeeText('Elo')
+            ->assertSee('Buscar por Nome ou Código', false)
+            ->assertSee('acos-columns-panel', false);
+
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*4\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*4\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
+
+        $this->assertSame([
+            ['code' => '001', 'name' => 'American Express'],
+            ['code' => '002', 'name' => 'Visa'],
+            ['code' => '003', 'name' => 'Mastercard'],
+            ['code' => '004', 'name' => 'Elo'],
+        ], CardBrand::query()->orderBy('code')->get(['code', 'name'])->map->toArray()->all());
+
+        Livewire::test(ListCardBrands::class)
+            ->set('tableSearch', 'Elo')
+            ->assertSeeText('Elo')
+            ->assertDontSeeText('Visa')
+            ->set('tableSearch', '004')
+            ->assertSeeText('Elo')
+            ->set('tableSearch', 'American')
+            ->assertSeeText('American Express');
+
+        $this->get("/admin/{$company->id}/card-brands/create")
+            ->assertOk()
+            ->assertSeeText('Nova bandeira')
+            ->assertSeeText('Dados da bandeira')
+            ->assertSeeText('Bandeira')
+            ->assertSeeText('Código')
+            ->assertSeeText('Ativo')
+            ->assertSeeText('Salvar e inserir novo');
+
+        Livewire::test(CreateCardBrand::class)
+            ->fillForm([
+                'name' => 'Hipercard',
+                'is_active' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(CardBrandResource::getUrl('index'));
+
+        $hipercard = CardBrand::query()->where('name', 'Hipercard')->firstOrFail();
+        $this->assertSame('005', $hipercard->code);
+        $this->assertTrue($hipercard->is_active);
+
+        Livewire::test(EditCardBrand::class, ['record' => $hipercard->getRouteKey()])
+            ->assertFormSet(['name' => 'Hipercard', 'code' => '005'])
+            ->fillForm(['name' => 'Hipercard Editado', 'is_active' => false])
+            ->call('save')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(CardBrandResource::getUrl('index'));
+
+        $hipercard->refresh();
+        $this->assertSame('Hipercard Editado', $hipercard->name);
+        $this->assertFalse($hipercard->is_active);
+
+        $brand = AcquirerBrand::query()->where('name', 'Bin')->firstOrFail();
+        $acquirer = Acquirer::create([
+            'company_id' => $company->id,
+            'acquirer_brand_id' => $brand->id,
+            'name' => 'Bin Teste',
+            'code' => '1',
+            'is_active' => true,
+        ]);
+        $acquirer->cardBrands()->attach($hipercard->id);
+
+        $policy = new CardBrandPolicy;
+        $this->assertFalse($policy->forceDelete($admin, $hipercard));
+        $this->assertTrue($policy->forceDelete($admin, CardBrand::query()->where('name', 'Elo')->firstOrFail()));
     }
 
     public function test_company_acquirers_are_activated_from_catalog_with_multiple_instances_and_fees(): void
@@ -209,6 +310,9 @@ class CardReconciliationTest extends TestCase
             ->assertDontSeeText('Administradora');
 
         $infinitePay = AcquirerBrand::query()->where('name', 'InfinitePay')->firstOrFail();
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        $elo = CardBrand::query()->where('name', 'Elo')->firstOrFail();
 
         Livewire::test(CreateAcquirer::class)
             ->fillForm(['acquirer_brand_id' => $infinitePay->id])
@@ -240,10 +344,7 @@ class CardReconciliationTest extends TestCase
                         'is_active' => true,
                     ],
                 ],
-                'brands' => [
-                    ['code' => '001', 'description' => 'Visa'],
-                    ['code' => '002', 'description' => 'Mastercard'],
-                ],
+                'cardBrands' => [$visa->id, $mastercard->id],
             ])
             ->call('create')
             ->assertHasNoFormErrors()
@@ -258,10 +359,10 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(12, $tap->max_installments);
         $this->assertSame(30, $tap->repayment_days);
         $this->assertStringContainsString('images/acquirers/infinitepay.png', (string) $tap->logoUrl());
-        $this->assertSame([
-            ['code' => '001', 'description' => 'Visa'],
-            ['code' => '002', 'description' => 'Mastercard'],
-        ], $tap->brands);
+        $this->assertSame(
+            ['Mastercard', 'Visa'],
+            $tap->cardBrands()->pluck('name')->all(),
+        );
 
         $tapFees = $tap->fees()->get();
         $this->assertCount(2, $tapFees);
@@ -297,9 +398,7 @@ class CardReconciliationTest extends TestCase
                         'is_active' => true,
                     ],
                 ],
-                'brands' => [
-                    ['code' => '001', 'description' => 'Visa'],
-                ],
+                'cardBrands' => [$visa->id],
             ])
             ->call('create')
             ->assertHasNoFormErrors()
@@ -362,6 +461,7 @@ class CardReconciliationTest extends TestCase
                         'is_active' => true,
                     ],
                 ],
+                'cardBrands' => [$elo->id],
             ])
             ->call('save')
             ->assertHasNoFormErrors()
@@ -374,6 +474,7 @@ class CardReconciliationTest extends TestCase
         $updatedFee = $tap->fees()->firstOrFail();
         $this->assertSame('3.99', (string) $updatedFee->fee_percent);
         $this->assertSame(CardFeeBearer::Merchant, $updatedFee->fee_bearer);
+        $this->assertSame(['Elo'], $tap->cardBrands()->pluck('name')->all());
 
         $link->update(['is_active' => false]);
         $this->assertCount(1, Acquirer::activeOptions(null, $company));
@@ -388,7 +489,7 @@ class CardReconciliationTest extends TestCase
             ->assertDontSeeText('InfinityPay Tap')
             ->assertDontSeeText('InfinityPay Link');
         $this->assertMatchesRegularExpression('/data-summary="total">\s*0\s*</', $otherHtml);
-        $this->assertMatchesRegularExpression('/data-summary="total">\s*12\s*</', $this->get("/admin/{$otherCompany->id}/acquirer-brands")->getContent());
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*13\s*</', $this->get("/admin/{$otherCompany->id}/acquirer-brands")->getContent());
 
         // A mesma marca pode ser ativada com o mesmo nome em outra empresa.
         $this->setUpTenant($otherCompany, $otherAdmin);
