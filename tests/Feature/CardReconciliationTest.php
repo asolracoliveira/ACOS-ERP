@@ -1400,6 +1400,89 @@ class CardReconciliationTest extends TestCase
         }
     }
 
+    public function test_csv_import_reads_infinitepay_native_report_with_default_or_selected_acquirer(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = $this->acquirer('InfinitePay');
+        $service = app(CardReconciliationImportService::class);
+
+        $this->assertFileExists(public_path('templates/conciliacao-cartoes-modelo.csv'));
+        $this->assertStringContainsString('Adquirente;Venda;Forma de Recebimento', file_get_contents(public_path('templates/conciliacao-cartoes-modelo.csv')));
+
+        $csv = <<<'CSV'
+Data e hora,Meio - Meio,Meio - Bandeira,Meio - Parcelas,Tipo - Origem,Tipo - Dados adicionais,Identificador,Status,Valor (R$),Líquido (R$),Taxa Aplicada - Valor(R$),Taxa Aplicada - Aplicada(%),Plano,NSU,Origem - Nome
+23/12/2026 16:57,Crédito,mastercard,3,InfiniteTap,MV: ANTONIO CARLOS DE OLIVEIRA,284852,Aprovada,"651,77","611,89","'- 39,88",6.11,1 Dia Útil,a31268aa-7353-4d5e-bd56-1cd83b00e711,""
+CSV;
+
+        // Sem coluna Adquirente: com apenas um adquirente ativo, ele é usado automaticamente.
+        $result = $service->importCsv($company, $csv, $admin);
+
+        $this->assertSame(1, $result['imported']);
+        $this->assertSame(0, $result['duplicates']);
+        $this->assertSame([], $result['errors']);
+
+        $record = CardReconciliation::query()->where('sale_number', '284852')->firstOrFail();
+        $this->assertSame($infinitePay->id, $record->acquirer_id);
+        $this->assertSame(CardPaymentMethod::Credit, $record->payment_method);
+        $this->assertSame(CardBrand::query()->where('name', 'Mastercard')->value('id'), $record->card_brand_id);
+        $this->assertSame('2026-12-23', $record->emission_date->toDateString());
+        $this->assertSame('2026-12-23', $record->due_date->toDateString());
+        $this->assertSame(1, $record->installment_number);
+        $this->assertSame(3, $record->total_installments);
+        $this->assertSame(65177, $record->gross_amount_cents);
+        $this->assertSame(3988, $record->fee_amount_cents);
+        $this->assertSame(61189, $record->net_amount_cents);
+        $this->assertEqualsWithDelta(6.12, $record->actual_fee_percent, 0.01);
+        $this->assertSame(CardReconciliationStatus::Pending, $record->status);
+        $this->assertNull($record->compensation_date);
+        $this->assertStringContainsString('Status: Aprovada', (string) $record->notes);
+        $this->assertStringContainsString('Plano: 1 Dia Útil', (string) $record->notes);
+        $this->assertStringContainsString('Origem: InfiniteTap', (string) $record->notes);
+        $this->assertStringContainsString('Dados adicionais: MV: ANTONIO CARLOS DE OLIVEIRA', (string) $record->notes);
+
+        $duplicate = $service->importCsv($company, $csv, $admin);
+        $this->assertSame(0, $duplicate['imported']);
+        $this->assertSame(1, $duplicate['duplicates']);
+
+        // Com mais de um adquirente ativo, o CSV sem coluna Adquirente exige a seleção na importação.
+        $this->acquirer('Ton');
+
+        try {
+            $service->importCsv($company, $csv, $admin);
+            $this->fail('Era esperado erro exigindo a seleção do adquirente.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('Selecione o adquirente do arquivo na importação', $exception->getMessage());
+        }
+
+        // Selecionando o adquirente na importação (ou via parâmetro), o arquivo é importado.
+        $csv2 = str_replace('284852', '284853', $csv);
+        $selected = $service->importCsv($company, $csv2, $admin, $infinitePay);
+        $this->assertSame(1, $selected['imported']);
+
+        $record2 = CardReconciliation::query()->where('sale_number', '284853')->firstOrFail();
+        $this->assertSame($infinitePay->id, $record2->acquirer_id);
+
+        // Pela tela: select "Adquirente do arquivo" no modal de importação.
+        Storage::fake('local');
+        $invoiceCsv = str_replace('284852', '284854', $csv);
+
+        Livewire::test(ListCardReconciliations::class)
+            ->callTableAction('importCsv', data: [
+                'acquirer_id' => $infinitePay->id,
+                'file' => [UploadedFile::fake()->createWithContent('infinitepay.csv', $invoiceCsv)],
+            ])
+            ->assertHasNoTableActionErrors()
+            ->assertNotified('Importação concluída');
+
+        $this->assertDatabaseHas('card_reconciliations', [
+            'sale_number' => '284854',
+            'acquirer_id' => $infinitePay->id,
+        ]);
+    }
+
     public function test_csv_import_parses_rows_deduplicates_and_reports_errors(): void
     {
         $company = Company::factory()->create();

@@ -24,18 +24,22 @@ class CardReconciliationImportService
      */
     protected array $headerAliases = [
         'acquirer' => ['adquirente', 'acquirer', 'operadora', 'credenciadora', 'maquininha', 'recebedor', 'subadquirente'],
-        'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'nsu', 'id da venda', 'codigo da venda', 'codigo venda', 'numero da transacao', 'numero transacao', 'id da transacao', 'id transacao', 'transaction id'],
-        'payment_method' => ['forma de recebimento', 'forma recebimento', 'forma de pagamento', 'forma pagamento', 'modalidade', 'tipo', 'payment method', 'meio de pagamento', 'meio pagamento', 'tipo de pagamento', 'tipo pagamento', 'tipo de transacao', 'tipo transacao', 'transaction type'],
-        'card_brand' => ['bandeira', 'bandeira do cartao', 'bandeira cartao', 'card brand', 'card_brand', 'brand', 'rede', 'scheme'],
-        'emission_date' => ['emissao', 'data de emissao', 'data emissao', 'data da venda', 'data venda', 'emission date', 'emission_date', 'data', 'data da transacao', 'data transacao', 'data do pedido', 'data pedido', 'data de criacao', 'data criacao', 'created at', 'transaction date'],
+        'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'nsu', 'id da venda', 'codigo da venda', 'codigo venda', 'numero da transacao', 'numero transacao', 'id da transacao', 'id transacao', 'transaction id', 'identificador'],
+        'payment_method' => ['forma de recebimento', 'forma recebimento', 'forma de pagamento', 'forma pagamento', 'modalidade', 'tipo', 'payment method', 'meio de pagamento', 'meio pagamento', 'tipo de pagamento', 'tipo pagamento', 'tipo de transacao', 'tipo transacao', 'transaction type', 'meio meio'],
+        'card_brand' => ['bandeira', 'bandeira do cartao', 'bandeira cartao', 'card brand', 'card_brand', 'brand', 'rede', 'scheme', 'meio bandeira'],
+        'emission_date' => ['emissao', 'data de emissao', 'data emissao', 'data da venda', 'data venda', 'emission date', 'emission_date', 'data', 'data da transacao', 'data transacao', 'data do pedido', 'data pedido', 'data de criacao', 'data criacao', 'created at', 'transaction date', 'data e hora', 'data hora', 'data e hora da venda', 'data e hora venda', 'data e hora transacao', 'data hora transacao'],
         'due_date' => ['vencimento', 'data de vencimento', 'data vencimento', 'due date', 'due_date', 'data prevista', 'data prevista de recebimento', 'data prevista recebimento'],
         'installment' => ['parcela', 'parcelas', 'installment', 'installment number', 'parcela atual', 'numero da parcela', 'numero parcela', 'parcela numero'],
-        'total_installments' => ['total de parcelas', 'total parcelas', 'total installments', 'total_installments', 'parcelas totais', 'qtd de parcelas', 'qtd parcelas', 'quantidade de parcelas', 'quantidade parcelas'],
+        'total_installments' => ['total de parcelas', 'total parcelas', 'total installments', 'total_installments', 'parcelas totais', 'qtd de parcelas', 'qtd parcelas', 'quantidade de parcelas', 'quantidade parcelas', 'meio parcelas'],
         'compensation_date' => ['compensacao', 'data de compensacao', 'data compensacao', 'compensation date', 'compensation_date', 'data do pagamento', 'data pagamento', 'data de pagamento', 'data de recebimento', 'data recebimento', 'data de credito', 'data credito', 'data da liquidacao', 'data liquidacao', 'payment date', 'settlement date', 'pago em'],
-        'gross_amount' => ['valor bruto', 'bruto', 'valor da venda', 'valor venda', 'valor', 'gross', 'gross amount', 'gross_amount', 'valor total', 'valor da transacao', 'valor transacao', 'valor do pagamento', 'valor pagamento', 'valor original', 'total', 'valor bruto da venda', 'valor bruto venda'],
-        'fee_amount' => ['taxa', 'taxa real', 'taxa cobrada', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'descontos', 'valor dos descontos', 'mdr', 'taxas', 'custo', 'custo da transacao', 'taxa da transacao', 'taxa r'],
-        'net_amount' => ['valor liquido', 'valor liquido a receber', 'liquido', 'valor recebido', 'net', 'net amount', 'net_amount', 'valor a receber', 'valor a receber liquido', 'valor creditado', 'valor de recebimento', 'valor recebimento', 'valor liquido da venda', 'valor liquido venda', 'total liquido', 'total a receber'],
+        'gross_amount' => ['valor bruto', 'bruto', 'valor da venda', 'valor venda', 'valor', 'gross', 'gross amount', 'gross_amount', 'valor total', 'valor da transacao', 'valor transacao', 'valor do pagamento', 'valor pagamento', 'valor original', 'total', 'valor bruto da venda', 'valor bruto venda', 'valor r', 'valor bruto r', 'valor da venda r'],
+        'fee_amount' => ['taxa', 'taxa real', 'taxa cobrada', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'descontos', 'valor dos descontos', 'mdr', 'taxas', 'custo', 'custo da transacao', 'taxa da transacao', 'taxa r', 'taxa aplicada valor r', 'taxa aplicada valor', 'taxa aplicada r', 'taxa aplicada'],
+        'net_amount' => ['valor liquido', 'valor liquido a receber', 'liquido', 'valor recebido', 'net', 'net amount', 'net_amount', 'valor a receber', 'valor a receber liquido', 'valor creditado', 'valor de recebimento', 'valor recebimento', 'valor liquido da venda', 'valor liquido venda', 'total liquido', 'total a receber', 'liquido r', 'valor liquido r', 'valor liquido a receber r'],
         'notes' => ['observacoes', 'observacao', 'notas', 'notes', 'descricao', 'detalhes', 'informacoes', 'informacoes adicionais', 'historico'],
+        'csv_status' => ['status', 'situacao'],
+        'csv_plan' => ['plano', 'plano de recebimento'],
+        'csv_origin' => ['origem', 'tipo origem', 'origem nome', 'canal'],
+        'csv_customer' => ['dados adicionais', 'tipo dados adicionais', 'cliente', 'nome cliente'],
     ];
 
     /**
@@ -55,7 +59,7 @@ class CardReconciliationImportService
     /**
      * @return array{imported: int, duplicates: int, errors: list<string>}
      */
-    public function importCsv(Company $company, string $content, ?User $user = null): array
+    public function importCsv(Company $company, string $content, ?User $user = null, ?Acquirer $defaultAcquirer = null): array
     {
         $content = $this->normalizeCsvEncoding($content);
 
@@ -111,9 +115,28 @@ class CardReconciliationImportService
         }
 
         $headerRow = $sample[$headerIndex]['row'];
+
+        $acquirerResolutionError = null;
+
+        if (! array_key_exists('acquirer', $headerMap) && $defaultAcquirer === null) {
+            $activeAcquirers = Acquirer::query()
+                ->where('company_id', $company->getKey())
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get();
+
+            if ($activeAcquirers->count() === 1) {
+                $defaultAcquirer = $activeAcquirers->first();
+            } elseif ($activeAcquirers->count() > 1) {
+                $acquirerResolutionError = 'O CSV não possui a coluna Adquirente. Selecione o adquirente do arquivo na importação.';
+            } else {
+                $acquirerResolutionError = 'Nenhum adquirente ativo nesta empresa. Ative um adquirente em Financeiro › Adquirentes antes de importar.';
+            }
+        }
+
         $missing = [];
 
-        foreach (['acquirer' => 'Adquirente', 'payment_method' => 'Forma de recebimento', 'emission_date' => 'Emissão', 'due_date' => 'Vencimento', 'gross_amount' => 'Valor bruto'] as $field => $label) {
+        foreach (['payment_method' => 'Forma de recebimento', 'emission_date' => 'Emissão', 'gross_amount' => 'Valor bruto'] as $field => $label) {
             if (! array_key_exists($field, $headerMap)) {
                 $missing[] = $label;
             }
@@ -141,6 +164,11 @@ class CardReconciliationImportService
             );
         }
 
+        if ($acquirerResolutionError !== null) {
+            fclose($stream);
+            throw new InvalidArgumentException($acquirerResolutionError);
+        }
+
         $acquirerIndex = [];
 
         foreach (Acquirer::query()->where('company_id', $company->getKey())->where('is_active', true)->orderBy('name')->get() as $acquirer) {
@@ -164,9 +192,9 @@ class CardReconciliationImportService
         $duplicates = 0;
         $errors = [];
 
-        $processRow = function (array $row, int $rowLine) use ($company, $headerMap, $acquirers, $cardBrands, $user, &$imported, &$duplicates, &$errors): void {
+        $processRow = function (array $row, int $rowLine) use ($company, $headerMap, $acquirers, $cardBrands, $user, $defaultAcquirer, &$imported, &$duplicates, &$errors): void {
             try {
-                $acquired = $this->parseRow($row, $headerMap, $acquirers, $cardBrands, $user);
+                $acquired = $this->parseRow($row, $headerMap, $acquirers, $cardBrands, $user, $defaultAcquirer);
 
                 $record = CardReconciliation::query()->firstOrCreate(
                     [
@@ -218,7 +246,7 @@ class CardReconciliationImportService
      * @param  array<string, CardBrand>  $cardBrands
      * @return array{external_reference: string, attributes: array<string, mixed>}
      */
-    protected function parseRow(array $row, array $headerMap, array $acquirers, array $cardBrands, ?User $user = null): array
+    protected function parseRow(array $row, array $headerMap, array $acquirers, array $cardBrands, ?User $user = null, ?Acquirer $defaultAcquirer = null): array
     {
         $value = function (string $field) use ($row, $headerMap): string {
             if (! array_key_exists($field, $headerMap)) {
@@ -229,10 +257,17 @@ class CardReconciliationImportService
         };
 
         $acquirerName = $value('acquirer');
-        $acquirer = $acquirers[$this->normalizeName($acquirerName)] ?? null;
 
-        if ($acquirer === null) {
-            throw new InvalidArgumentException("adquirente \"{$acquirerName}\" não configurado nesta empresa.");
+        if ($acquirerName !== '') {
+            $acquirer = $acquirers[$this->normalizeName($acquirerName)] ?? null;
+
+            if ($acquirer === null) {
+                throw new InvalidArgumentException("adquirente \"{$acquirerName}\" não configurado nesta empresa.");
+            }
+        } elseif ($defaultAcquirer !== null) {
+            $acquirer = $defaultAcquirer;
+        } else {
+            throw new InvalidArgumentException('adquirente não informado e nenhum adquirente padrão selecionado.');
         }
 
         $method = $this->parsePaymentMethod($value('payment_method'));
@@ -245,7 +280,8 @@ class CardReconciliationImportService
             throw new InvalidArgumentException('data de emissão inválida.');
         }
 
-        $dueDate = $this->parseDate($value('due_date'));
+        $dueRaw = $value('due_date');
+        $dueDate = $dueRaw !== '' ? $this->parseDate($dueRaw) : $emissionDate;
 
         if ($dueDate === null) {
             throw new InvalidArgumentException('data de vencimento inválida.');
@@ -272,7 +308,7 @@ class CardReconciliationImportService
         }
 
         if ($feeRaw !== '') {
-            $feeCents = Money::toCents($feeRaw);
+            $feeCents = abs(Money::toCents($feeRaw));
         } elseif ($netRaw !== '') {
             $feeCents = $grossCents - Money::toCents($netRaw);
         } else {
@@ -294,6 +330,21 @@ class CardReconciliationImportService
 
         $saleNumber = $value('sale_number');
         $notes = $value('notes');
+        $noteParts = [];
+
+        if ($notes !== '') {
+            $noteParts[] = $notes;
+        }
+
+        foreach (['csv_status' => 'Status', 'csv_plan' => 'Plano', 'csv_origin' => 'Origem', 'csv_customer' => 'Dados adicionais'] as $field => $label) {
+            $extra = $value($field);
+
+            if ($extra !== '') {
+                $noteParts[] = "{$label}: {$extra}";
+            }
+        }
+
+        $notes = implode(' · ', $noteParts);
         $reference = 'csv:'.hash('sha256', implode('|', [
             $acquirer->getKey(),
             $saleNumber,
@@ -431,11 +482,15 @@ class CardReconciliationImportService
             $value = "{$matches[3]}/{$matches[2]}/{$matches[1]}";
         }
 
-        foreach (['d/m/Y', 'd/m/y', 'd-m-Y', 'Y/m/d'] as $format) {
-            $date = CarbonImmutable::createFromFormat('!'.$format, $value);
+        foreach (['d/m/Y H:i:s', 'd/m/Y H:i', 'd/m/Y', 'd/m/y H:i:s', 'd/m/y H:i', 'd/m/y', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y', 'Y/m/d H:i:s', 'Y/m/d H:i', 'Y/m/d'] as $format) {
+            try {
+                $date = CarbonImmutable::createFromFormat('!'.$format, $value);
+            } catch (Throwable) {
+                continue;
+            }
 
             if ($date !== false && $date->format($format) === $value) {
-                return $date;
+                return $date->startOfDay();
             }
         }
 

@@ -373,9 +373,18 @@ class CardReconciliationResource extends Resource
                     ->color('gray')
                     ->visible($canManage)
                     ->modalHeading('Importar lançamentos de cartão (CSV)')
-                    ->modalDescription('Envie o CSV da adquirente. Colunas obrigatórias: Adquirente; Forma de Recebimento; Emissão; Vencimento; Valor Bruto; e Taxa ou Valor Líquido. Opcionais: Venda; Bandeira (nome ou código do catálogo, ex.: Visa, Master, 002); Parcela (ex.: 1/3); Compensação; Observações. Sem a coluna Taxa, o sistema calcula a taxa real por Valor Bruto − Valor Líquido e compara com as taxas cadastradas no adquirente. Use ; ou , como separador.')
+                    ->modalDescription(new HtmlString('Envie o CSV da adquirente. Colunas obrigatórias: Forma de Recebimento (Crédito, Débito ou PIX); Emissão; Valor Bruto; e Taxa ou Valor Líquido — além de Adquirente, salvo quando você selecionar o Adquirente do arquivo ou houver um único adquirente ativo. Opcionais: Venda; Bandeira (nome ou código do catálogo, ex.: Visa, Master, 002); Parcela (ex.: 1/3); Vencimento (padrão = Emissão); Compensação; Observações. Relatórios nativos da InfinitePay (Data e hora, Meio - Meio, Meio - Bandeira, Meio - Parcelas, Valor (R$), Líquido (R$), Taxa Aplicada - Valor(R$)) também são reconhecidos. Sem a coluna Taxa, o sistema calcula a taxa real por Valor Bruto − Valor Líquido e compara com as taxas cadastradas no adquirente. Use ;, , ou tabulação como separador. <a href="'.e(asset('templates/conciliacao-cartoes-modelo.csv')).'" download style="text-decoration:underline;font-weight:600">Baixar modelo padrão de CSV</a>.'))
                     ->modalSubmitActionLabel('Importar')
                     ->schema([
+                        Forms\Components\Select::make('acquirer_id')
+                            ->label('Adquirente do arquivo')
+                            ->placeholder('Detectar pelo CSV ou único adquirente ativo')
+                            ->options(fn (): array => Acquirer::activeOptions())
+                            ->searchable()
+                            ->allowHtml()
+                            ->native(false)
+                            ->helperText('Opcional — use quando o CSV não tiver a coluna Adquirente (ex.: relatório da própria InfinitePay). Com apenas um adquirente ativo, ele é usado automaticamente.')
+                            ->columnSpanFull(),
                         Forms\Components\FileUpload::make('file')
                             ->label('Arquivo CSV')
                             ->validationAttribute('Arquivo CSV')
@@ -397,8 +406,12 @@ class CardReconciliationResource extends Resource
                             $path = is_array($state) ? (string) reset($state) : (string) $state;
                             abort_if($path === '', 422);
 
+                            $acquirer = filled($data['acquirer_id'] ?? null)
+                                ? Acquirer::query()->where('company_id', $company->getKey())->find($data['acquirer_id'])
+                                : null;
+
                             $content = Storage::disk('local')->get($path);
-                            $result = app(CardReconciliationImportService::class)->importCsv($company, (string) $content, auth()->user());
+                            $result = app(CardReconciliationImportService::class)->importCsv($company, (string) $content, auth()->user(), $acquirer);
                             Storage::disk('local')->delete($path);
 
                             $body = "{$result['imported']} importado(s), {$result['duplicates']} duplicado(s).";
