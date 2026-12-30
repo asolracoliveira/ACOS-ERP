@@ -2,8 +2,10 @@
 
 namespace App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 
+use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource;
 use App\Modules\Financeiro\Models\Acquirer;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -106,6 +108,12 @@ class ListAcquirers extends ListRecords
 
     public function getHeader(): ?View
     {
+        $company = Filament::getTenant();
+
+        if (! $company instanceof Company) {
+            return null;
+        }
+
         $columnConfig = collect($this->tableColumns)
             ->filter(fn (array $column): bool => ($column['type'] ?? null) === 'column'
                 && filled($column['label'] ?? null)
@@ -119,7 +127,7 @@ class ListAcquirers extends ListRecords
             ->values()
             ->all();
 
-        $summaryQuery = Acquirer::query();
+        $summaryQuery = Acquirer::query()->where('company_id', $company->getKey());
         $this->applyAcquirerFilters($summaryQuery, includeStatus: false);
         $this->applyAcquirerSearch($summaryQuery, trim((string) $this->tableSearch));
 
@@ -160,7 +168,7 @@ class ListAcquirers extends ListRecords
                 ['key' => 'active', 'label' => 'Ativos', 'value' => (clone $summaryQuery)->where('is_active', true)->count(), 'variant' => 'active'],
                 ['key' => 'inactive', 'label' => 'Inativos', 'value' => (clone $summaryQuery)->where('is_active', false)->count(), 'variant' => 'inactive'],
             ],
-            'searchPlaceholder' => 'Buscar por Nome ou Código',
+            'searchPlaceholder' => 'Buscar por Nome, Código ou Apelido no CSV',
             'searchAria' => 'Buscar adquirentes',
             'createUrl' => AcquirerResource::getUrl('create'),
             'createLabel' => 'Novo adquirente',
@@ -212,7 +220,9 @@ class ListAcquirers extends ListRecords
 
         $query->where(function (Builder $query) use ($term): void {
             $query->where('name', 'like', "%{$term}%")
-                ->orWhere('code', 'like', "%{$term}%");
+                ->orWhere('code', 'like', "%{$term}%")
+                ->orWhere('csv_alias', 'like', "%{$term}%")
+                ->orWhereHas('brand', fn (Builder $brand) => $brand->withTrashed()->where('name', 'like', "%{$term}%"));
         });
     }
 

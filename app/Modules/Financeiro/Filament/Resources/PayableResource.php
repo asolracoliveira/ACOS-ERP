@@ -12,7 +12,7 @@ class PayableResource extends FinancialAccountResource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 7;
 
     protected static ?string $modelLabel = 'Conta a pagar';
 

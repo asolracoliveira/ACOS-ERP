@@ -3,20 +3,27 @@
 namespace App\Modules\Financeiro\Models;
 
 use App\Modules\Core\Concerns\Auditable;
+use App\Modules\Core\Concerns\BelongsToCompany;
+use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
+use App\Modules\Vendas\Models\Sale;
+use App\Modules\Vendas\Models\SalesOrder;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
+    'company_id',
+    'acquirer_brand_id',
     'code',
     'name',
-    'logo',
+    'csv_alias',
     'is_active',
     'allows_installments',
     'max_installments',
@@ -25,7 +32,7 @@ use Illuminate\Support\Str;
 ])]
 class Acquirer extends Model
 {
-    use Auditable, HasUuids, SoftDeletes;
+    use Auditable, BelongsToCompany, HasUuids, SoftDeletes;
 
     protected static function booted(): void
     {
@@ -50,9 +57,24 @@ class Acquirer extends Model
         ];
     }
 
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(AcquirerBrand::class, 'acquirer_brand_id')->withTrashed();
+    }
+
     public function cardReconciliations(): HasMany
     {
         return $this->hasMany(CardReconciliation::class);
+    }
+
+    public function salesOrders(): HasMany
+    {
+        return $this->hasMany(SalesOrder::class);
+    }
+
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
     }
 
     public function fees(): HasMany
@@ -78,19 +100,7 @@ class Acquirer extends Model
 
     public function logoUrl(): ?string
     {
-        if (blank($this->logo)) {
-            return null;
-        }
-
-        if (Str::startsWith($this->logo, ['http://', 'https://', '/'])) {
-            return $this->logo;
-        }
-
-        if (Str::startsWith($this->logo, 'images/')) {
-            return asset($this->logo);
-        }
-
-        return Storage::disk('public')->url($this->logo);
+        return $this->brand?->logoUrl();
     }
 
     public function logoHtml(int $size = 50): string
@@ -131,7 +141,7 @@ class Acquirer extends Model
     }
 
     /**
-     * Rótulo HTML (logo + nome) para selects e listas de adquirentes.
+     * Rótulo HTML (logo + nome exibido) para selects e listas de adquirentes da empresa.
      */
     public function selectLabel(int $size = 50): string
     {
@@ -142,13 +152,22 @@ class Acquirer extends Model
     }
 
     /**
-     * Opções para selects: somente adquirentes ativos (inclui o atual mesmo se inativo na edição).
+     * Opções para selects: somente adquirentes ativos da empresa (inclui o atual mesmo se inativo na edição).
      *
      * @return array<string, string>
      */
-    public static function activeOptions(?self $include = null): array
+    public static function activeOptions(?self $include = null, ?Company $company = null): array
     {
-        $query = static::query()->orderBy('name');
+        $companyId = $company?->getKey() ?? $include?->company_id ?? Filament::getTenant()?->getKey();
+
+        if (blank($companyId)) {
+            return [];
+        }
+
+        $query = static::query()
+            ->where('company_id', $companyId)
+            ->with('brand')
+            ->orderBy('name');
 
         if ($include !== null) {
             $includeId = $include->getKey();
@@ -160,7 +179,7 @@ class Acquirer extends Model
             $query->where('is_active', true);
         }
 
-        return $query->get(['id', 'name', 'logo'])
+        return $query->get(['id', 'company_id', 'acquirer_brand_id', 'name', 'code', 'is_active'])
             ->mapWithKeys(fn (self $acquirer): array => [$acquirer->getKey() => $acquirer->selectLabel()])
             ->all();
     }

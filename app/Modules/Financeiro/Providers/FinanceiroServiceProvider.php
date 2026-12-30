@@ -4,6 +4,7 @@ namespace App\Modules\Financeiro\Providers;
 
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\AcquirerBrand;
 use App\Modules\Financeiro\Models\Bank;
 use App\Modules\Financeiro\Models\BankConnection;
 use App\Modules\Financeiro\Models\BankTransaction;
@@ -13,6 +14,7 @@ use App\Modules\Financeiro\Models\FinancialAccount;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\FinancialSettlement;
 use App\Modules\Financeiro\Models\PaymentMethod;
+use App\Modules\Financeiro\Policies\AcquirerBrandPolicy;
 use App\Modules\Financeiro\Policies\AcquirerPolicy;
 use App\Modules\Financeiro\Policies\BankConnectionPolicy;
 use App\Modules\Financeiro\Policies\BankPolicy;
@@ -62,6 +64,7 @@ class FinanceiroServiceProvider extends ModuleServiceProvider
     {
         parent::boot();
 
+        Gate::policy(AcquirerBrand::class, AcquirerBrandPolicy::class);
         Gate::policy(Acquirer::class, AcquirerPolicy::class);
         Gate::policy(Bank::class, BankPolicy::class);
         Gate::policy(BankConnection::class, BankConnectionPolicy::class);

@@ -8,7 +8,6 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Facades\Storage;
 
 class EditAcquirer extends EditRecord
 {
@@ -93,21 +92,6 @@ class EditAcquirer extends EditRecord
      */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $upload = $data['logo_upload'] ?? null;
-        $path = is_array($upload) ? (string) reset($upload) : (string) $upload;
-
-        if ($path !== '') {
-            $previous = $this->getRecord()->logo;
-
-            if (filled($previous) && ! str_starts_with((string) $previous, 'images/')) {
-                Storage::disk('public')->delete((string) $previous);
-            }
-
-            $data['logo'] = $path;
-        }
-
-        unset($data['logo_upload']);
-
         if (! ($data['allows_installments'] ?? false)) {
             $data['max_installments'] = 1;
         }

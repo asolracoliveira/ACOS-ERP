@@ -7,6 +7,7 @@ use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\AcquirerBrand;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -15,10 +16,12 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -32,13 +35,11 @@ class AcquirerResource extends Resource
 
     protected static ?string $model = Acquirer::class;
 
-    protected static bool $isScopedToTenant = false;
-
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Financeiro';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     protected static ?string $modelLabel = 'Adquirente';
 
@@ -57,32 +58,73 @@ class AcquirerResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        $companyId = fn (): ?string => Filament::getTenant()?->getKey();
+
         return $schema
             ->components([
                 Section::make('Dados do adquirente')
                     ->schema([
+                        Forms\Components\Select::make('acquirer_brand_id')
+                            ->label('Adquirente do catálogo')
+                            ->placeholder('Selecione no catálogo')
+                            ->options(fn (?Acquirer $record = null): array => AcquirerBrand::activeOptions($record?->brand))
+                            ->searchable()
+                            ->allowHtml()
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function (Set $set, mixed $state): void {
+                                if (blank($state)) {
+                                    return;
+                                }
+
+                                $brand = AcquirerBrand::query()->find($state);
+
+                                if ($brand !== null) {
+                                    $set('name', $brand->name);
+                                }
+                            })
+                            ->helperText('A logo vem do catálogo. Selecione a marca e ajuste o nome exibido para a modalidade (ex.: InfinityPay Tap ou InfinityPay Link).')
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 4]),
+                        Forms\Components\TextInput::make('name')
+                            ->label('Nome exibido')
+                            ->placeholder('Ex.: InfinityPay Tap')
+                            ->required()
+                            ->maxLength(255)
+                            ->unique(
+                                ignoreRecord: true,
+                                modifyRuleUsing: fn (Unique $rule): Unique => $rule
+                                    ->where('company_id', $companyId())
+                                    ->whereNull('deleted_at'),
+                            )
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 4]),
                         Forms\Components\TextInput::make('code')
                             ->label('Código')
                             ->placeholder('Automático se vazio')
                             ->maxLength(10)
                             ->unique(
                                 ignoreRecord: true,
-                                modifyRuleUsing: fn (Unique $rule): Unique => $rule->whereNull('deleted_at'),
+                                modifyRuleUsing: fn (Unique $rule): Unique => $rule
+                                    ->where('company_id', $companyId())
+                                    ->whereNull('deleted_at'),
                             )
-                            ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 3]),
-                        Forms\Components\TextInput::make('name')
-                            ->label('Adquirente')
-                            ->required()
+                            ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 2]),
+                        Forms\Components\TextInput::make('csv_alias')
+                            ->label('Apelido no CSV')
+                            ->placeholder('Ex.: InfinityPay')
                             ->maxLength(255)
+                            ->helperText('Opcional — nome usado no CSV da adquirente quando for diferente do nome exibido.')
                             ->unique(
                                 ignoreRecord: true,
-                                modifyRuleUsing: fn (Unique $rule): Unique => $rule->whereNull('deleted_at'),
+                                modifyRuleUsing: fn (Unique $rule): Unique => $rule
+                                    ->where('company_id', $companyId())
+                                    ->whereNull('deleted_at'),
                             )
-                            ->columnSpan(['default' => 12, 'sm' => 8, 'lg' => 6]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 4]),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
                             ->default(true)
-                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
                         Forms\Components\Toggle::make('allows_installments')
                             ->label('Parcelamento')
                             ->default(false)
@@ -109,22 +151,12 @@ class AcquirerResource extends Resource
                             ->default(30)
                             ->required()
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
-                        Forms\Components\FileUpload::make('logo_upload')
-                            ->label('Logo')
-                            ->disk('public')
-                            ->directory('acquirer-logos')
-                            ->image()
-                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
-                            ->maxSize(512)
-                            ->helperText('Opcional — envie PNG, JPG ou WebP para definir ou substituir o logo.')
-                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                         Forms\Components\Placeholder::make('current_logo')
-                            ->label('Logo atual')
-                            ->content(fn (?Acquirer $record): Htmlable => $record?->logoUrl()
-                                ? new HtmlString('<img src="'.e($record->logoUrl()).'" alt="Logo do adquirente" style="height:72px;max-width:200px;object-fit:contain">')
-                                : new HtmlString('<span style="color:#71717a;font-size:0.875rem">Sem logo cadastrado</span>'))
-                            ->visible(fn (?Acquirer $record): bool => $record !== null)
-                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
+                            ->label('Logo do catálogo')
+                            ->content(fn (?Acquirer $record): Htmlable => $record?->brand?->logoUrl()
+                                ? new HtmlString('<img src="'.e($record->brand->logoUrl()).'" alt="Logo do adquirente" style="height:72px;max-width:200px;object-fit:contain">')
+                                : new HtmlString('<span style="color:#71717a;font-size:0.875rem">Selecione uma marca no catálogo; a logo será exibida automaticamente.</span>'))
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 3]),
                     ])
                     ->columns(12)
                     ->dense()
@@ -241,6 +273,11 @@ class AcquirerResource extends Resource
                     ->placeholder('—')
                     ->visibleFrom('sm')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('csv_alias')
+                    ->label('Apelido no CSV')
+                    ->placeholder('—')
+                    ->visibleFrom('md')
+                    ->toggleable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('Ativo')
                     ->boolean()
@@ -272,8 +309,8 @@ class AcquirerResource extends Resource
                 ]),
             ])
             ->emptyStateIcon('heroicon-o-building-storefront')
-            ->emptyStateHeading('Nenhum adquirente cadastrado')
-            ->emptyStateDescription('Cadastre adquirentes para identificá-los na conciliação de cartões.');
+            ->emptyStateHeading('Nenhum adquirente ativado nesta empresa')
+            ->emptyStateDescription('Selecione uma marca no catálogo de adquirentes para configurar taxas, parcelas e começar a usar.');
     }
 
     public static function getPages(): array

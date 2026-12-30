@@ -82,11 +82,23 @@ class CardReconciliationImportService
             throw new InvalidArgumentException('Colunas obrigatórias ausentes no CSV: '.implode(', ', $missing).'.');
         }
 
-        $acquirers = Acquirer::query()
-            ->orderBy('name')
-            ->get()
-            ->mapWithKeys(fn (Acquirer $acquirer): array => [$this->normalizeName($acquirer->name) => $acquirer])
-            ->all();
+        $acquirerIndex = [];
+
+        foreach (Acquirer::query()->where('company_id', $company->getKey())->where('is_active', true)->orderBy('name')->get() as $acquirer) {
+            $nameKey = $this->normalizeName($acquirer->name);
+
+            if ($nameKey !== '' && ! isset($acquirerIndex[$nameKey])) {
+                $acquirerIndex[$nameKey] = $acquirer;
+            }
+
+            $aliasKey = $this->normalizeName((string) $acquirer->csv_alias);
+
+            if ($aliasKey !== '' && ! isset($acquirerIndex[$aliasKey])) {
+                $acquirerIndex[$aliasKey] = $acquirer;
+            }
+        }
+
+        $acquirers = $acquirerIndex;
 
         $imported = 0;
         $duplicates = 0;
@@ -152,7 +164,7 @@ class CardReconciliationImportService
         $acquirer = $acquirers[$this->normalizeName($acquirerName)] ?? null;
 
         if ($acquirer === null) {
-            throw new InvalidArgumentException("adquirente \"{$acquirerName}\" não encontrado no catálogo.");
+            throw new InvalidArgumentException("adquirente \"{$acquirerName}\" não configurado nesta empresa.");
         }
 
         $method = $this->parsePaymentMethod($value('payment_method'));

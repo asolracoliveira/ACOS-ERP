@@ -41,7 +41,7 @@ class SaleService
             $customer = $this->resolveCustomer($company, $data['customer_id'] ?? null);
             $seller = $this->resolveSeller($company, $data['seller_id'] ?? null);
             $paymentMethod = $this->resolvePaymentMethod($company, $data['payment_method_id'] ?? null);
-            $acquirer = $this->resolveAcquirer($data['acquirer_id'] ?? null);
+            $acquirer = $this->resolveAcquirer($company, $data['acquirer_id'] ?? null);
             $status = $this->enumValue(
                 SalesOrderStatus::class,
                 $data['status'] ?? SalesOrderStatus::Orcamento->value,
@@ -193,7 +193,7 @@ class SaleService
 
             $company = Company::query()->findOrFail($locked->company_id);
             $paymentMethod = $this->resolvePaymentMethod($company, $locked->payment_method_id, required: true);
-            $acquirer = $this->resolveAcquirer($locked->acquirer_id, required: $paymentMethod->isCard());
+            $acquirer = $this->resolveAcquirer($company, $locked->acquirer_id, required: $paymentMethod->isCard());
             $items = $locked->items()->get();
 
             if ($items->isEmpty()) {
@@ -477,7 +477,7 @@ class SaleService
     /**
      * @throws ValidationException
      */
-    protected function resolveAcquirer(mixed $id, bool $required = false): ?Acquirer
+    protected function resolveAcquirer(Company $company, mixed $id, bool $required = false): ?Acquirer
     {
         if (blank($id)) {
             if ($required) {
@@ -489,7 +489,9 @@ class SaleService
             return null;
         }
 
-        $acquirer = Acquirer::query()->find($id);
+        $acquirer = Acquirer::query()
+            ->where('company_id', $company->getKey())
+            ->find($id);
 
         if (! $acquirer) {
             throw ValidationException::withMessages([

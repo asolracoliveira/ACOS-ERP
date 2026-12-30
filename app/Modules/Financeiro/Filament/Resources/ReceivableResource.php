@@ -12,7 +12,7 @@ class ReceivableResource extends FinancialAccountResource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-down-tray';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 8;
 
     protected static ?string $modelLabel = 'Conta a receber';
 

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\AcquirerBrand;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource;
@@ -204,8 +205,16 @@ class VendasTest extends TestCase
         $outsider = User::factory()->withCompany($otherCompany, CompanyRole::Admin)->create();
         $customer = $company->customers()->create(['name' => 'Cliente Página Venda']);
         $paymentMethod = $company->paymentMethods()->create(['name' => 'Cartão 3x', 'type' => 'credit_card']);
-        $acquirer = Acquirer::query()->where('name', 'Bin')->firstOrFail();
-        $acquirer->update(['allows_installments' => true, 'max_installments' => 3]);
+        $brand = AcquirerBrand::query()->where('name', 'Bin')->firstOrFail();
+        $acquirer = Acquirer::create([
+            'company_id' => $company->id,
+            'acquirer_brand_id' => $brand->id,
+            'name' => 'Bin',
+            'code' => '1',
+            'is_active' => true,
+            'allows_installments' => true,
+            'max_installments' => 3,
+        ]);
         $serviceLayer = app(SaleService::class);
 
         $order = $serviceLayer->createOrder($company, [

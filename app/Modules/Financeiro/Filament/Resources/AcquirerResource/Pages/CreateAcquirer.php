@@ -6,6 +6,7 @@ use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource;
 use App\Modules\Financeiro\Models\Acquirer;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
 
@@ -55,15 +56,6 @@ class CreateAcquirer extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $upload = $data['logo_upload'] ?? null;
-        $path = is_array($upload) ? (string) reset($upload) : (string) $upload;
-
-        if ($path !== '') {
-            $data['logo'] = $path;
-        }
-
-        unset($data['logo_upload']);
-
         if (blank($data['code'] ?? null)) {
             $data['code'] = $this->nextCode();
         }
@@ -89,6 +81,7 @@ class CreateAcquirer extends CreateRecord
     protected function nextCode(): string
     {
         $max = Acquirer::withTrashed()
+            ->where('company_id', Filament::getTenant()?->getKey())
             ->pluck('code')
             ->filter(fn (mixed $code): bool => filled($code) && ctype_digit((string) $code))
             ->map(fn (mixed $code): int => (int) $code)
