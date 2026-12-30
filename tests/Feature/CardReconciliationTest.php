@@ -1308,6 +1308,34 @@ class CardReconciliationTest extends TestCase
             ->assertTableActionHidden('importCsv');
     }
 
+    public function test_import_csv_required_message_is_in_brazilian_portuguese(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $validator = validator(
+            ['file' => ''],
+            ['file' => 'required'],
+            [],
+            ['file' => 'Arquivo CSV'],
+        );
+
+        $this->assertSame('O campo Arquivo CSV é obrigatório.', $validator->errors()->first('file'));
+        $this->assertSame(
+            'O campo e-mail é obrigatório.',
+            validator(['email' => ''], ['email' => 'required'], [], ['email' => 'e-mail'])->errors()->first('email'),
+        );
+        $this->assertSame(
+            'O campo e-mail deve ser um endereço de e-mail válido.',
+            validator(['email' => 'invalido'], ['email' => 'email'], [], ['email' => 'e-mail'])->errors()->first('email'),
+        );
+
+        Livewire::test(ListCardReconciliations::class)
+            ->callTableAction('importCsv')
+            ->assertHasTableActionErrors(['file']);
+    }
+
     public function test_csv_import_parses_rows_deduplicates_and_reports_errors(): void
     {
         $company = Company::factory()->create();

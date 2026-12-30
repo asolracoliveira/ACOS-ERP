@@ -378,6 +378,7 @@ class CardReconciliationResource extends Resource
                     ->schema([
                         Forms\Components\FileUpload::make('file')
                             ->label('Arquivo CSV')
+                            ->validationAttribute('Arquivo CSV')
                             ->disk('local')
                             ->directory('card-imports/'.(Filament::getTenant()?->getKey() ?? 'tmp'))
                             ->visibility('private')
