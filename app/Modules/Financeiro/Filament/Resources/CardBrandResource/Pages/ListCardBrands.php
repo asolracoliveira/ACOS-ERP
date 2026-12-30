@@ -8,6 +8,7 @@ use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 
 class ListCardBrands extends ListRecords
 {
@@ -206,13 +207,25 @@ class ListCardBrands extends ListRecords
 
     protected function applyCardBrandSearch(Builder $query, string $term): void
     {
+        $term = trim($term);
+
         if ($term === '') {
             return;
         }
 
-        $query->where(function (Builder $query) use ($term): void {
-            $query->where('name', 'like', "%{$term}%")
-                ->orWhere('code', 'like', "%{$term}%");
+        // Busca sem diferenciar caixa e ignorando espaços/hífens (ex.: "samsungpay" encontra "Samsung Pay").
+        $normalized = Str::lower(Str::ascii($term));
+        $compact = preg_replace('/[^a-z0-9]+/', '', $normalized) ?? '';
+        $like = '%'.$normalized.'%';
+        $compactLike = '%'.$compact.'%';
+
+        $query->where(function (Builder $query) use ($like, $compact, $compactLike): void {
+            $query->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(code) LIKE ?', [$like]);
+
+            if ($compact !== '') {
+                $query->orWhereRaw("REPLACE(REPLACE(LOWER(name), ' ', ''), '-', '') LIKE ?", [$compactLike]);
+            }
         });
     }
 

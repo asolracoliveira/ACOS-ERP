@@ -58,14 +58,17 @@ class CardBrand extends Model
     public function logoHtml(int $size = 50): string
     {
         $url = $this->logoUrl();
+        $padding = $size >= 40 ? 3 : 1;
+        $radius = $size >= 40 ? 6 : 4;
+        $boxStyle = 'box-sizing:border-box;width:'.$size.'px;height:'.$size.'px;flex-shrink:0;border:1px solid #e4e4e7;border-radius:'.$radius.'px;background:#fff;';
 
         if ($url !== null) {
-            return '<img src="'.e($url).'" alt="" width="'.$size.'" height="'.$size.'" style="width:'.$size.'px;height:'.$size.'px;flex-shrink:0;object-fit:contain;border-radius:4px;background:#fff">';
+            return '<img src="'.e($url).'" alt="" width="'.$size.'" height="'.$size.'" style="'.$boxStyle.'object-fit:contain;padding:'.$padding.'px">';
         }
 
         $fontSize = max(9, (int) round($size * 0.42));
 
-        return '<span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:'.$size.'px;height:'.$size.'px;flex-shrink:0;border-radius:4px;background:#e4e4e7;color:#52525b;font-size:'.$fontSize.'px;font-weight:600;line-height:1">'.e($this->initials()).'</span>';
+        return '<span aria-hidden="true" style="'.$boxStyle.'display:inline-flex;align-items:center;justify-content:center;background:#e4e4e7;color:#52525b;font-size:'.$fontSize.'px;font-weight:600;line-height:1">'.e($this->initials()).'</span>';
     }
 
     public function initials(): string

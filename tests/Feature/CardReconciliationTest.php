@@ -200,6 +200,9 @@ class CardReconciliationTest extends TestCase
             ->assertSee('Buscar por Nome ou Código', false)
             ->assertSee('acos-columns-panel', false);
 
+        $this->assertDatabaseHas('card_brands', ['code' => '018', 'name' => 'Senff', 'logo' => 'images/card_brands/senff.png']);
+        $this->assertDatabaseMissing('card_brands', ['name' => 'Sênior']);
+
         $this->assertMatchesRegularExpression('/data-summary="total">\s*22\s*</', $html);
         $this->assertMatchesRegularExpression('/data-summary="active">\s*22\s*</', $html);
         $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
@@ -228,16 +231,28 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('American Express')
             ->set('tableSearch', 'Visa')
             ->assertSeeText('Visa')
-            ->assertSee('images/card_brands/visa.svg', false)
+            ->assertSee('images/card_brands/visa.png', false)
             ->set('tableSearch', 'Mastercard')
             ->assertSeeText('Mastercard')
             ->assertSee('images/card_brands/mastercard.png', false)
             ->set('tableSearch', 'Pix')
             ->assertSeeText('Pix')
-            ->assertSee('images/card_brands/pix.svg', false)
+            ->assertSee('images/card_brands/pix.png', false)
             ->set('tableSearch', 'Hipercard')
             ->assertSeeText('Hipercard')
-            ->assertSee('images/card_brands/hipercard.svg', false);
+            ->assertSee('images/card_brands/hipercard.png', false)
+            ->set('tableSearch', 'samsungpay')
+            ->assertSeeText('Samsung Pay')
+            ->assertSee('images/card_brands/samsungpay.png', false)
+            ->set('tableSearch', 'pluxee')
+            ->assertSeeText('Pluxee')
+            ->assertSee('images/card_brands/pluxee.png', false)
+            ->set('tableSearch', 'senff')
+            ->assertSeeText('Senff')
+            ->assertSee('images/card_brands/senff.png', false)
+            ->set('tableSearch', 'ticket')
+            ->assertSeeText('Ticket')
+            ->assertSee('images/card_brands/ticket.png', false);
 
         $this->get("/admin/{$company->id}/card-brands/create")
             ->assertOk()
