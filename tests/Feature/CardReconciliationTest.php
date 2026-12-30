@@ -1137,6 +1137,9 @@ class CardReconciliationTest extends TestCase
         $bin = $this->acquirer('Bin');
         $bin->update(['allows_installments' => true, 'max_installments' => 12, 'repayment_days' => 30]);
 
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+
         AcquirerFee::create([
             'acquirer_id' => $bin->id,
             'card_type' => CardPaymentMethod::Credit->value,
@@ -1176,6 +1179,7 @@ class CardReconciliationTest extends TestCase
             'customer_id' => $customer->id,
             'payment_method_id' => $credit->id,
             'acquirer_id' => $bin->id,
+            'card_brand_id' => $visa->id,
             'issue_date' => '2026-12-20',
             'installments' => 3,
             'first_due_date' => '2027-01-10',
@@ -1190,6 +1194,8 @@ class CardReconciliationTest extends TestCase
         $sale3x = $service->confirmOrder($order3x->refresh(), $admin);
 
         $this->assertSame($bin->id, $sale3x->acquirer_id);
+        $this->assertSame($visa->id, $sale3x->card_brand_id);
+        $this->assertSame($visa->id, $order3x->refresh()->card_brand_id);
         $records3x = CardReconciliation::query()->where('sale_id', $sale3x->id)->orderBy('installment_number')->get();
         $this->assertCount(3, $records3x);
         $this->assertSame([10000, 10000, 10000], $records3x->pluck('gross_amount_cents')->all());
@@ -1198,6 +1204,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(['2027-01-10', '2027-02-09', '2027-03-11'], $records3x->map(fn (CardReconciliation $item): string => $item->due_date->toDateString())->all());
         foreach ($records3x as $index => $record) {
             $this->assertSame($bin->id, $record->acquirer_id);
+            $this->assertSame($visa->id, $record->card_brand_id);
             $this->assertSame('1', $record->sale_number);
             $this->assertSame($index + 1, $record->installment_number);
             $this->assertSame(3, $record->total_installments);
@@ -1215,6 +1222,7 @@ class CardReconciliationTest extends TestCase
             'customer_id' => $customer->id,
             'payment_method_id' => $credit->id,
             'acquirer_id' => $bin->id,
+            'card_brand_id' => $mastercard->id,
             'issue_date' => '2026-12-21',
             'installments' => 6,
             'first_due_date' => '2027-01-20',
@@ -1227,6 +1235,7 @@ class CardReconciliationTest extends TestCase
             'unit_price_cents' => 60000,
         ]);
         $sale6x = $service->confirmOrder($order6x->refresh(), $admin);
+        $this->assertSame($mastercard->id, $sale6x->card_brand_id);
 
         $records6x = CardReconciliation::query()->where('sale_id', $sale6x->id)->orderBy('installment_number')->get();
         $this->assertCount(6, $records6x);
@@ -1234,6 +1243,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(62826, (int) $records6x->sum('gross_amount_cents'));
         $this->assertSame(2826, (int) $records6x->sum('fee_amount_cents'));
         foreach ($records6x as $record) {
+            $this->assertSame($mastercard->id, $record->card_brand_id);
             $this->assertSame(10000, $record->net_amount_cents);
             $this->assertSame(10471, $record->gross_amount_cents);
             $this->assertSame(471, $record->fee_amount_cents);
@@ -1247,6 +1257,7 @@ class CardReconciliationTest extends TestCase
             'customer_id' => $customer->id,
             'payment_method_id' => $debit->id,
             'acquirer_id' => $bin->id,
+            'card_brand_id' => $mastercard->id,
             'issue_date' => '2026-12-22',
             'installments' => 1,
             'first_due_date' => '2026-12-23',
@@ -1260,6 +1271,8 @@ class CardReconciliationTest extends TestCase
         ]);
         $saleDebit = $service->confirmOrder($orderDebit->refresh(), $admin);
         $debitRecord = CardReconciliation::query()->where('sale_id', $saleDebit->id)->firstOrFail();
+        $this->assertSame($mastercard->id, $saleDebit->card_brand_id);
+        $this->assertSame($mastercard->id, $debitRecord->card_brand_id);
         $this->assertSame(5000, $debitRecord->gross_amount_cents);
         $this->assertSame(75, $debitRecord->fee_amount_cents);
         $this->assertSame(4925, $debitRecord->net_amount_cents);
@@ -1276,6 +1289,7 @@ class CardReconciliationTest extends TestCase
         $orderPix = $service->createOrder($company, [
             'customer_id' => $customer->id,
             'payment_method_id' => $pix->id,
+            'card_brand_id' => $visa->id,
             'issue_date' => '2026-12-23',
             'installments' => 1,
             'first_due_date' => '2026-12-23',
@@ -1287,23 +1301,30 @@ class CardReconciliationTest extends TestCase
             'quantity' => 1,
             'unit_price_cents' => 7000,
         ]);
+        $this->assertNull($orderPix->refresh()->card_brand_id);
         $salePix = $service->confirmOrder($orderPix->refresh(), $admin);
+        $this->assertNull($salePix->card_brand_id);
         $this->assertSame(0, CardReconciliation::query()->where('sale_id', $salePix->id)->count());
 
         $this->get("/admin/{$company->id}/sales/{$sale3x->id}")
             ->assertOk()
             ->assertSeeText('Conciliação de cartões')
-            ->assertSeeText('Estabelecimento (absorve)');
+            ->assertSeeText('Estabelecimento (absorve)')
+            ->assertSeeText('Bandeira')
+            ->assertSeeText('Visa');
 
         $this->get("/admin/{$company->id}/sales/{$sale6x->id}")
             ->assertOk()
             ->assertSeeText('Conciliação de cartões')
-            ->assertSeeText('Cliente (repassa)');
+            ->assertSeeText('Cliente (repassa)')
+            ->assertSeeText('Mastercard');
 
         $this->get("/admin/{$company->id}/card-reconciliations")
             ->assertOk()
             ->assertSeeText('Absorvida')
-            ->assertSeeText('Repassada');
+            ->assertSeeText('Repassada')
+            ->assertSee('images/card_brands/visa.png', false)
+            ->assertSee('images/card_brands/mastercard.png', false);
     }
 
     public function test_card_sale_requires_acquirer_and_respects_installment_limit(): void
@@ -1381,6 +1402,17 @@ class CardReconciliationTest extends TestCase
             'installments',
         );
 
+        $this->assertValidationError(
+            fn () => $service->createOrder($company, [
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+                'acquirer_id' => $bin->id,
+                'card_brand_id' => '00000000-0000-0000-0000-000000000000',
+                'issue_date' => '2026-12-20',
+            ]),
+            'card_brand_id',
+        );
+
         $this->assertSame(0, CardReconciliation::query()->count());
     }
 
@@ -1424,14 +1456,17 @@ class CardReconciliationTest extends TestCase
         $customer = $company->customers()->create(['name' => 'Cliente Formulário', 'is_active' => true]);
         $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
         $bin = $this->acquirer('Bin');
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
 
         Livewire::test(CreateSalesOrder::class)
             ->assertFormFieldHidden('acquirer_id')
+            ->assertFormFieldHidden('card_brand_id')
             ->fillForm([
                 'customer_id' => $customer->id,
                 'payment_method_id' => $credit->id,
             ])
             ->assertFormFieldVisible('acquirer_id')
+            ->assertFormFieldVisible('card_brand_id')
             ->call('create')
             ->assertHasFormErrors(['acquirer_id']);
 
@@ -1440,6 +1475,7 @@ class CardReconciliationTest extends TestCase
                 'customer_id' => $customer->id,
                 'payment_method_id' => $credit->id,
                 'acquirer_id' => $bin->id,
+                'card_brand_id' => $visa->id,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -1449,6 +1485,7 @@ class CardReconciliationTest extends TestCase
             'customer_id' => $customer->id,
             'payment_method_id' => $credit->id,
             'acquirer_id' => $bin->id,
+            'card_brand_id' => $visa->id,
         ]);
     }
 

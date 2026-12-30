@@ -71,6 +71,11 @@ class EditSalesOrder extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         $data['updated_by'] = auth()->id();
+
+        if (! SalesOrderResource::isCardPaymentMethod($data['payment_method_id'] ?? $record->payment_method_id)) {
+            $data['card_brand_id'] = null;
+        }
+
         $record->update($data);
 
         return app(SaleService::class)->recalculateTotals($record->refresh(), auth()->user());

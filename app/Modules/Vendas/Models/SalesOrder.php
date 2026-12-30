@@ -8,6 +8,7 @@ use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'expected_delivery_date',
     'payment_method_id',
     'acquirer_id',
+    'card_brand_id',
     'payment_terms',
     'installments',
     'first_due_date',
@@ -81,6 +83,11 @@ class SalesOrder extends Model
     public function acquirer(): BelongsTo
     {
         return $this->belongsTo(Acquirer::class)->withTrashed();
+    }
+
+    public function cardBrand(): BelongsTo
+    {
+        return $this->belongsTo(CardBrand::class)->withTrashed();
     }
 
     public function items(): HasMany

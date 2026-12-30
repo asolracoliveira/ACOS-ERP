@@ -10,6 +10,7 @@ use App\Modules\Estoque\Models\Product;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Services\CardReconciliationService;
 use App\Modules\Vendas\Enums\SaleItemType;
@@ -42,6 +43,7 @@ class SaleService
             $seller = $this->resolveSeller($company, $data['seller_id'] ?? null);
             $paymentMethod = $this->resolvePaymentMethod($company, $data['payment_method_id'] ?? null);
             $acquirer = $this->resolveAcquirer($company, $data['acquirer_id'] ?? null);
+            $cardBrand = $paymentMethod?->isCard() ? $this->resolveCardBrand($data['card_brand_id'] ?? null) : null;
             $status = $this->enumValue(
                 SalesOrderStatus::class,
                 $data['status'] ?? SalesOrderStatus::Orcamento->value,
@@ -75,6 +77,7 @@ class SaleService
                 'expected_delivery_date' => $expectedDeliveryDate?->toDateString(),
                 'payment_method_id' => $paymentMethod?->getKey(),
                 'acquirer_id' => $acquirer?->getKey(),
+                'card_brand_id' => $cardBrand?->getKey(),
                 'payment_terms' => $paymentTerms,
                 'installments' => $installments,
                 'first_due_date' => $firstDueDate?->toDateString(),
@@ -194,6 +197,7 @@ class SaleService
             $company = Company::query()->findOrFail($locked->company_id);
             $paymentMethod = $this->resolvePaymentMethod($company, $locked->payment_method_id, required: true);
             $acquirer = $this->resolveAcquirer($company, $locked->acquirer_id, required: $paymentMethod->isCard());
+            $cardBrand = $paymentMethod->isCard() ? $this->resolveCardBrand($locked->card_brand_id) : null;
             $items = $locked->items()->get();
 
             if ($items->isEmpty()) {
@@ -242,6 +246,7 @@ class SaleService
                 'seller_id' => $locked->seller_id,
                 'payment_method_id' => $paymentMethod->getKey(),
                 'acquirer_id' => $paymentMethod->isCard() ? $acquirer?->getKey() : null,
+                'card_brand_id' => $cardBrand?->getKey(),
                 'issue_date' => $locked->issue_date?->toDateString(),
                 'expected_delivery_date' => $locked->expected_delivery_date?->toDateString(),
                 'payment_terms' => $locked->payment_terms,
@@ -472,6 +477,26 @@ class SaleService
         }
 
         return $paymentMethod;
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function resolveCardBrand(mixed $id): ?CardBrand
+    {
+        if (blank($id)) {
+            return null;
+        }
+
+        $cardBrand = CardBrand::withTrashed()->find($id);
+
+        if (! $cardBrand) {
+            throw ValidationException::withMessages([
+                'card_brand_id' => 'Selecione uma bandeira válida.',
+            ]);
+        }
+
+        return $cardBrand;
     }
 
     /**

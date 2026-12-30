@@ -140,6 +140,7 @@ class CardReconciliationService
                 ],
                 [
                     'acquirer_id' => $acquirer->getKey(),
+                    'card_brand_id' => $sale->card_brand_id,
                     'sale_id' => $sale->getKey(),
                     'sale_number' => (string) $sale->number,
                     'payment_method' => $cardType->value,

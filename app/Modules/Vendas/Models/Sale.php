@@ -8,6 +8,7 @@ use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'seller_id',
     'payment_method_id',
     'acquirer_id',
+    'card_brand_id',
     'issue_date',
     'expected_delivery_date',
     'payment_terms',
@@ -81,6 +83,11 @@ class Sale extends Model
     public function acquirer(): BelongsTo
     {
         return $this->belongsTo(Acquirer::class)->withTrashed();
+    }
+
+    public function cardBrand(): BelongsTo
+    {
+        return $this->belongsTo(CardBrand::class)->withTrashed();
     }
 
     public function cardReconciliations(): HasMany

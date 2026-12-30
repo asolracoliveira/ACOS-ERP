@@ -74,6 +74,9 @@ class SaleResource extends Resource
                         TextEntry::make('acquirer.name')
                             ->label('Adquirente')
                             ->placeholder('—'),
+                        TextEntry::make('cardBrand.name')
+                            ->label('Bandeira')
+                            ->placeholder('—'),
                         TextEntry::make('payment_terms')
                             ->label('Condições / prazos de pagamento')
                             ->placeholder('—'),
@@ -118,6 +121,9 @@ class SaleResource extends Resource
                             ->schema([
                                 TextEntry::make('acquirer.name')
                                     ->label('Adquirente')
+                                    ->placeholder('—'),
+                                TextEntry::make('cardBrand.name')
+                                    ->label('Bandeira')
                                     ->placeholder('—'),
                                 TextEntry::make('installment_number')
                                     ->label('Parcela')

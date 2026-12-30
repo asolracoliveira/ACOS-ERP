@@ -9,6 +9,7 @@ use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages;
@@ -128,6 +129,16 @@ class SalesOrderResource extends Resource
                                 ? 'Nenhum adquirente ativo nesta empresa. Ative a marca desejada em Financeiro › Adquirentes › Novo adquirente.'
                                 : 'Usado para gerar automaticamente as parcelas na Conciliação de cartões.')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('card_brand_id')
+                            ->label('Bandeira')
+                            ->placeholder('Selecione a bandeira')
+                            ->options(fn (?SalesOrder $record = null): array => CardBrand::activeOptions($record?->cardBrand))
+                            ->searchable()
+                            ->allowHtml()
+                            ->native(false)
+                            ->visible(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
+                            ->helperText('Opcional — usada na Conciliação de cartões.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('installments')
                             ->label('Parcelas')
                             ->numeric()
@@ -141,7 +152,7 @@ class SalesOrderResource extends Resource
                             ->label('Condições / prazos de pagamento')
                             ->placeholder('Ex.: 30/60/90 dias')
                             ->maxLength(255)
-                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\DatePicker::make('first_due_date')
                             ->label('1º vencimento')
                             ->default(fn (): string => today()->toDateString())
