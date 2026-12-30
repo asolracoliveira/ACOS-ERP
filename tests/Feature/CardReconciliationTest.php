@@ -203,11 +203,12 @@ class CardReconciliationTest extends TestCase
         $this->assertDatabaseHas('card_brands', ['code' => '018', 'name' => 'Senff', 'logo' => 'images/card_brands/senff.png']);
         $this->assertDatabaseMissing('card_brands', ['name' => 'Sênior']);
 
-        $this->assertMatchesRegularExpression('/data-summary="total">\s*22\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-summary="active">\s*22\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*21\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*21\s*</', $html);
         $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
 
-        $this->assertSame(22, CardBrand::query()->count());
+        $this->assertSame(21, CardBrand::query()->count());
+        $this->assertDatabaseMissing('card_brands', ['name' => 'Sodexo']);
         $this->assertSame([
             ['code' => '001', 'name' => 'American Express'],
             ['code' => '002', 'name' => 'Visa'],
