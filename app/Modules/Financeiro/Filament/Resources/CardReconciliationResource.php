@@ -9,6 +9,7 @@ use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Services\CardReconciliationImportService;
 use App\Modules\Financeiro\Services\CardReconciliationService;
@@ -59,7 +60,7 @@ class CardReconciliationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['acquirer.fees']);
+        return parent::getEloquentQuery()->with(['acquirer.fees', 'cardBrand']);
     }
 
     public static function form(Schema $schema): Schema
@@ -82,6 +83,14 @@ class CardReconciliationResource extends Resource
                             ->options(CardPaymentMethod::options())
                             ->default(CardPaymentMethod::Credit->value)
                             ->required()
+                            ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('card_brand_id')
+                            ->label('Bandeira')
+                            ->placeholder('Selecione a bandeira')
+                            ->options(fn (?CardReconciliation $record = null): array => CardBrand::activeOptions($record?->cardBrand))
+                            ->searchable()
+                            ->allowHtml()
                             ->native(false)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('sale_number')
@@ -151,7 +160,7 @@ class CardReconciliationResource extends Resource
                         Forms\Components\Textarea::make('notes')
                             ->label('Observações')
                             ->rows(2)
-                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 9]),
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                     ])
                     ->columns(12)
                     ->dense()
@@ -212,6 +221,24 @@ class CardReconciliationResource extends Resource
                         .'</span>'
                     ))
                     ->html()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('card_brand_id')
+                    ->label('Bandeira')
+                    ->state(function (CardReconciliation $record): HtmlString {
+                        $brand = $record->cardBrand;
+
+                        if ($brand === null) {
+                            return new HtmlString('—');
+                        }
+
+                        return new HtmlString(
+                            '<span class="acos-bank-cell">'.$brand->logoHtml(50).'<span class="acos-bank-cell-name">'.e($brand->name).'</span></span>'
+                        );
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraCellAttributes(['style' => 'min-width: 132px; white-space: nowrap;'])
+                    ->extraHeaderAttributes(['style' => 'min-width: 132px;'])
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('compensation_date')
                     ->label('Compensação')
@@ -346,7 +373,7 @@ class CardReconciliationResource extends Resource
                     ->color('gray')
                     ->visible($canManage)
                     ->modalHeading('Importar lançamentos de cartão (CSV)')
-                    ->modalDescription('Envie o CSV da adquirente. Colunas obrigatórias: Adquirente; Forma de Recebimento; Emissão; Vencimento; Valor Bruto; e Taxa ou Valor Líquido. Opcionais: Venda; Parcela (ex.: 1/3); Compensação; Observações. Sem a coluna Taxa, o sistema calcula a taxa real por Valor Bruto − Valor Líquido e compara com as taxas cadastradas no adquirente. Use ; ou , como separador.')
+                    ->modalDescription('Envie o CSV da adquirente. Colunas obrigatórias: Adquirente; Forma de Recebimento; Emissão; Vencimento; Valor Bruto; e Taxa ou Valor Líquido. Opcionais: Venda; Bandeira (nome ou código do catálogo, ex.: Visa, Master, 002); Parcela (ex.: 1/3); Compensação; Observações. Sem a coluna Taxa, o sistema calcula a taxa real por Valor Bruto − Valor Líquido e compara com as taxas cadastradas no adquirente. Use ; ou , como separador.')
                     ->modalSubmitActionLabel('Importar')
                     ->schema([
                         Forms\Components\FileUpload::make('file')

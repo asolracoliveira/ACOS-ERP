@@ -7,6 +7,7 @@ use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,8 @@ class ListCardReconciliations extends ListRecords
 
     public string $acquirerFilter = '';
 
+    public string $brandFilter = '';
+
     public string $statusFilter = '';
 
     public string $methodFilter = '';
@@ -31,6 +34,12 @@ class ListCardReconciliations extends ListRecords
     public string $trashedFilter = '';
 
     public function updatedAcquirerFilter(): void
+    {
+        $this->resetPage();
+        $this->deselectAllTableRecords();
+    }
+
+    public function updatedBrandFilter(): void
     {
         $this->resetPage();
         $this->deselectAllTableRecords();
@@ -63,6 +72,7 @@ class ListCardReconciliations extends ListRecords
     public function resetCadastroFilters(): void
     {
         $this->acquirerFilter = '';
+        $this->brandFilter = '';
         $this->statusFilter = '';
         $this->methodFilter = '';
         $this->periodFilter = '';
@@ -175,6 +185,17 @@ class ListCardReconciliations extends ListRecords
                 'options' => ['' => 'Todos'] + Acquirer::withTrashed()->orderBy('name')->pluck('name', 'id')->all(),
             ],
             [
+                'id' => 'acos-filter-brand',
+                'label' => 'Bandeira',
+                'prop' => 'brandFilter',
+                'options' => ['' => 'Todas'] + CardBrand::withTrashed()
+                    ->orderBy('code')
+                    ->orderBy('name')
+                    ->get()
+                    ->mapWithKeys(fn (CardBrand $brand): array => [$brand->getKey() => $brand->displayLabel()])
+                    ->all(),
+            ],
+            [
                 'id' => 'acos-filter-status',
                 'label' => 'Status',
                 'prop' => 'statusFilter',
@@ -212,6 +233,7 @@ class ListCardReconciliations extends ListRecords
 
         $activeFilterCount = collect([
             $this->acquirerFilter,
+            $this->brandFilter,
             $this->statusFilter,
             $this->methodFilter,
             $this->periodFilter,
@@ -231,7 +253,7 @@ class ListCardReconciliations extends ListRecords
                 ['key' => 'fees', 'label' => 'Total em taxas', 'value' => 'R$ '.Money::formatCents($feeCents), 'variant' => 'danger'],
                 ['key' => 'net', 'label' => 'Total líquido', 'value' => 'R$ '.Money::formatCents($netCents), 'variant' => 'active'],
             ],
-            'searchPlaceholder' => 'Buscar por Venda, Adquirente ou Observação',
+            'searchPlaceholder' => 'Buscar por Venda, Adquirente, Bandeira ou Observação',
             'searchAria' => 'Buscar conciliação de cartões',
             'createUrl' => CardReconciliationResource::getUrl('create'),
             'createLabel' => 'Novo lançamento',
@@ -260,6 +282,10 @@ class ListCardReconciliations extends ListRecords
     {
         if ($this->acquirerFilter !== '') {
             $query->where('acquirer_id', $this->acquirerFilter);
+        }
+
+        if ($this->brandFilter !== '') {
+            $query->where('card_brand_id', $this->brandFilter);
         }
 
         if ($this->statusFilter !== '') {
@@ -322,7 +348,10 @@ class ListCardReconciliations extends ListRecords
             $query->where('sale_number', 'like', $like)
                 ->orWhere('notes', 'like', $like)
                 ->orWhere('external_reference', 'like', $like)
-                ->orWhereHas('acquirer', fn (Builder $acquirer) => $acquirer->withTrashed()->where('name', 'like', $like));
+                ->orWhereHas('acquirer', fn (Builder $acquirer) => $acquirer->withTrashed()->where('name', 'like', $like))
+                ->orWhereHas('cardBrand', fn (Builder $brand) => $brand->withTrashed()->where(function (Builder $brand) use ($like): void {
+                    $brand->where('name', 'like', $like)->orWhere('code', 'like', $like);
+                }));
         });
     }
 

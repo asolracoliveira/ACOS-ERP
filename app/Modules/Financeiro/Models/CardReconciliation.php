@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'company_id',
     'acquirer_id',
+    'card_brand_id',
     'sale_id',
     'sale_number',
     'payment_method',
@@ -82,6 +83,11 @@ class CardReconciliation extends Model
     public function acquirer(): BelongsTo
     {
         return $this->belongsTo(Acquirer::class)->withTrashed();
+    }
+
+    public function cardBrand(): BelongsTo
+    {
+        return $this->belongsTo(CardBrand::class)->withTrashed();
     }
 
     public function sale(): BelongsTo

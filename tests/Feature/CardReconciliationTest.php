@@ -573,7 +573,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Total líquido')
             ->assertSeeText('Importar CSV')
             ->assertDontSeeText('Gerar de vendas')
-            ->assertSee('Buscar por Venda, Adquirente ou Observação', false)
+            ->assertSee('Buscar por Venda, Adquirente, Bandeira ou Observação', false)
             ->assertSee('acos-columns-panel', false)
             ->assertSee('acos-list-header--card-reconciliations', false);
 
@@ -587,6 +587,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Dados do lançamento')
             ->assertSeeText('Adquirente')
             ->assertSeeText('Forma de recebimento')
+            ->assertSeeText('Bandeira')
             ->assertSeeText('Venda')
             ->assertSeeText('Emissão')
             ->assertSeeText('Vencimento')
@@ -602,6 +603,8 @@ class CardReconciliationTest extends TestCase
 
         $bin = $this->acquirer('Bin');
         $cielo = $this->acquirer('Cielo');
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
         $today = today()->toDateString();
         $nearDue = today()->addDays(5)->toDateString();
         $farDue = today()->addDays(60)->toDateString();
@@ -610,6 +613,7 @@ class CardReconciliationTest extends TestCase
             ->fillForm([
                 'acquirer_id' => $bin->id,
                 'payment_method' => CardPaymentMethod::Credit->value,
+                'card_brand_id' => $visa->id,
                 'sale_number' => '403',
                 'emission_date' => $today,
                 'due_date' => $nearDue,
@@ -626,6 +630,8 @@ class CardReconciliationTest extends TestCase
         $first = CardReconciliation::query()->where('sale_number', '403')->firstOrFail();
         $this->assertSame($company->id, $first->company_id);
         $this->assertSame($bin->id, $first->acquirer_id);
+        $this->assertSame($visa->id, $first->card_brand_id);
+        $this->assertSame('Visa', $first->cardBrand?->name);
         $this->assertSame(CardPaymentMethod::Credit, $first->payment_method);
         $this->assertSame(CardReconciliationStatus::Pending, $first->status);
         $this->assertSame(100000, $first->gross_amount_cents);
@@ -640,6 +646,7 @@ class CardReconciliationTest extends TestCase
             ->fillForm([
                 'acquirer_id' => $cielo->id,
                 'payment_method' => CardPaymentMethod::Debit->value,
+                'card_brand_id' => $mastercard->id,
                 'sale_number' => '500',
                 'emission_date' => $today,
                 'due_date' => $farDue,
@@ -655,6 +662,8 @@ class CardReconciliationTest extends TestCase
 
         $second = CardReconciliation::query()->where('sale_number', '500')->firstOrFail();
         $this->assertSame(CardPaymentMethod::Debit, $second->payment_method);
+        $this->assertSame($mastercard->id, $second->card_brand_id);
+        $this->assertSame('Mastercard', $second->cardBrand?->name);
         $this->assertSame(CardReconciliationStatus::Reconciled, $second->status);
         $this->assertSame(49000, $second->net_amount_cents);
         $this->assertEqualsWithDelta(2.0, $second->actual_fee_percent, 0.0001);
@@ -676,6 +685,12 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Comparação')
             ->assertSee('images/acquirers/bin.svg', false)
             ->assertSee('images/acquirers/cielo.svg', false)
+            ->assertSeeText('Bandeira')
+            ->assertSeeText('Visa')
+            ->assertSeeText('Mastercard')
+            ->assertSee('images/card_brands/visa.png', false)
+            ->assertSee('images/card_brands/mastercard.png', false)
+            ->assertSee('acos-filter-brand', false)
             ->assertSeeText('R$ 1.000,00')
             ->assertSeeText('2,50%')
             ->assertSeeText('R$ 25,00')
@@ -701,11 +716,18 @@ class CardReconciliationTest extends TestCase
             ->assertCanSeeTableRecords([$first])
             ->assertCanNotSeeTableRecords([$second])
             ->set('acquirerFilter', '')
+            ->set('brandFilter', $visa->id)
+            ->assertCanSeeTableRecords([$first])
+            ->assertCanNotSeeTableRecords([$second])
+            ->set('brandFilter', '')
             ->set('statusFilter', CardReconciliationStatus::Reconciled->value)
             ->assertCanSeeTableRecords([$second])
             ->assertCanNotSeeTableRecords([$first])
             ->set('statusFilter', '')
             ->set('tableSearch', '403')
+            ->assertCanSeeTableRecords([$first])
+            ->assertCanNotSeeTableRecords([$second])
+            ->set('tableSearch', 'Visa')
             ->assertCanSeeTableRecords([$first])
             ->assertCanNotSeeTableRecords([$second])
             ->set('tableSearch', '')
@@ -718,6 +740,7 @@ class CardReconciliationTest extends TestCase
         Livewire::test(EditCardReconciliation::class, ['record' => $first->getRouteKey()])
             ->assertFormSet(['sale_number' => '403'])
             ->fillForm([
+                'card_brand_id' => $mastercard->id,
                 'gross_amount_cents' => '1.200,00',
                 'fee_amount_cents' => '36,00',
             ])
@@ -726,6 +749,7 @@ class CardReconciliationTest extends TestCase
             ->assertRedirect(CardReconciliationResource::getUrl('index'));
 
         $first->refresh();
+        $this->assertSame($mastercard->id, $first->card_brand_id);
         $this->assertSame(120000, $first->gross_amount_cents);
         $this->assertSame(3600, $first->fee_amount_cents);
         $this->assertSame(116400, $first->net_amount_cents);
@@ -891,8 +915,8 @@ class CardReconciliationTest extends TestCase
         }
 
         Storage::fake('local');
-        $uiCsv = "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Parcela;Valor Bruto;Taxa;Compensação;Observações\n"
-            ."Ton;900;Crédito;15/12/2026;15/01/2027;1/1;300,00;6,00;;Via tela\n";
+        $uiCsv = "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Parcela;Valor Bruto;Taxa;Compensação;Observações;Bandeira\n"
+            ."Ton;900;Crédito;15/12/2026;15/01/2027;1/1;300,00;6,00;;Via tela;Elo\n";
 
         Livewire::test(ListCardReconciliations::class)
             ->callTableAction('importCsv', data: [
@@ -903,8 +927,47 @@ class CardReconciliationTest extends TestCase
 
         $tonRecord = CardReconciliation::query()->where('sale_number', '900')->firstOrFail();
         $this->assertSame($tonAcquirer->id, $tonRecord->acquirer_id);
+        $this->assertSame(CardBrand::query()->where('name', 'Elo')->value('id'), $tonRecord->card_brand_id);
         $this->assertSame(29400, $tonRecord->net_amount_cents);
         $this->assertEqualsWithDelta(2.0, $tonRecord->actual_fee_percent, 0.0001);
+    }
+
+    public function test_csv_import_resolves_card_brand_by_name_code_and_alias_and_reports_unknown_brand(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+        $bin = $this->acquirer('Bin');
+
+        $csv = "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Parcela;Valor Bruto;Taxa;Bandeira\n"
+            ."Bin;801;Crédito;10/12/2026;10/01/2027;1/1;1.000,00;25,00;Visa\n"
+            ."Bin;802;Crédito;10/12/2026;10/01/2027;1/1;1.000,00;25,00;master\n"
+            ."Bin;803;Débito;10/12/2026;10/01/2027;1/1;1.000,00;25,00;002\n"
+            ."Bin;804;Crédito;10/12/2026;10/01/2027;1/1;1.000,00;25,00;Amex\n"
+            ."Bin;805;Crédito;10/12/2026;10/01/2027;1/1;1.000,00;25,00;Bandeira Inexistente\n";
+
+        $result = app(CardReconciliationImportService::class)->importCsv($company, $csv, $admin);
+
+        $this->assertSame(4, $result['imported']);
+        $this->assertSame(0, $result['duplicates']);
+        $this->assertCount(1, $result['errors']);
+        $this->assertStringContainsString('Linha 6', $result['errors'][0]);
+        $this->assertStringContainsString('bandeira "Bandeira Inexistente"', $result['errors'][0]);
+
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        $amex = CardBrand::query()->where('name', 'American Express')->firstOrFail();
+
+        $this->assertSame($visa->id, CardReconciliation::query()->where('sale_number', '801')->firstOrFail()->card_brand_id);
+        $this->assertSame($mastercard->id, CardReconciliation::query()->where('sale_number', '802')->firstOrFail()->card_brand_id);
+        $this->assertSame($visa->id, CardReconciliation::query()->where('sale_number', '803')->firstOrFail()->card_brand_id);
+        $this->assertSame($amex->id, CardReconciliation::query()->where('sale_number', '804')->firstOrFail()->card_brand_id);
+        $this->assertSame(4, CardReconciliation::query()->where('acquirer_id', $bin->id)->count());
+
+        $html = $this->get("/admin/{$company->id}/card-reconciliations")->assertOk()->getContent();
+        $this->assertStringContainsString('images/card_brands/visa.png', $html);
+        $this->assertStringContainsString('images/card_brands/mastercard.png', $html);
+        $this->assertStringContainsString('American Express', $html);
     }
 
     public function test_csv_import_calculates_actual_fee_from_net_and_compares_with_registered_rates(): void

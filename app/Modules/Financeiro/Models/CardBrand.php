@@ -4,6 +4,7 @@ namespace App\Modules\Financeiro\Models;
 
 use App\Modules\Core\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -31,6 +32,30 @@ class CardBrand extends Model
     public function acquirers(): BelongsToMany
     {
         return $this->belongsToMany(Acquirer::class, 'acquirer_card_brand')->withTimestamps();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function activeOptions(?self $include = null): array
+    {
+        $query = static::query()->orderBy('code')->orderBy('name');
+
+        if ($include !== null) {
+            $includeId = $include->getKey();
+
+            $query->withTrashed()->where(function (Builder $query) use ($includeId): void {
+                $query->where(function (Builder $query): void {
+                    $query->where('is_active', true)->whereNull('deleted_at');
+                })->orWhereKey($includeId);
+            });
+        } else {
+            $query->where('is_active', true);
+        }
+
+        return $query->get()
+            ->mapWithKeys(fn (self $brand): array => [$brand->getKey() => $brand->selectLabel(24)])
+            ->all();
     }
 
     public function displayLabel(): string

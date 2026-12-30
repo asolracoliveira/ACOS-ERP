@@ -7,6 +7,7 @@ use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -25,6 +26,7 @@ class CardReconciliationImportService
         'acquirer' => ['adquirente', 'acquirer', 'operadora', 'credenciadora'],
         'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'nsu'],
         'payment_method' => ['forma de recebimento', 'forma recebimento', 'forma de pagamento', 'forma pagamento', 'modalidade', 'tipo', 'payment method'],
+        'card_brand' => ['bandeira', 'bandeira do cartao', 'bandeira cartao', 'card brand', 'card_brand', 'brand', 'rede', 'scheme'],
         'emission_date' => ['emissao', 'data de emissao', 'data emissao', 'data da venda', 'data venda', 'emission date', 'emission_date'],
         'due_date' => ['vencimento', 'data de vencimento', 'data vencimento', 'due date', 'due_date'],
         'installment' => ['parcela', 'parcelas', 'installment', 'installment number'],
@@ -34,6 +36,20 @@ class CardReconciliationImportService
         'fee_amount' => ['taxa', 'taxa real', 'taxa cobrada', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'mdr'],
         'net_amount' => ['valor liquido', 'valor liquido a receber', 'liquido', 'valor recebido', 'net', 'net amount', 'net_amount'],
         'notes' => ['observacoes', 'observacao', 'notas', 'notes', 'descricao'],
+    ];
+
+    /**
+     * Apelidos usuais das bandeiras (chave compacta => aliases adicionais).
+     *
+     * @var array<string, list<string>>
+     */
+    protected array $cardBrandAliases = [
+        'americanexpress' => ['amex'],
+        'dinersclub' => ['diners'],
+        'mastercard' => ['master', 'mc'],
+        'applepay' => ['apple'],
+        'googlepay' => ['google'],
+        'samsungpay' => ['samsung'],
     ];
 
     /**
@@ -99,6 +115,7 @@ class CardReconciliationImportService
         }
 
         $acquirers = $acquirerIndex;
+        $cardBrands = $this->buildCardBrandIndex();
 
         $imported = 0;
         $duplicates = 0;
@@ -113,7 +130,7 @@ class CardReconciliationImportService
             }
 
             try {
-                $acquired = $this->parseRow($row, $headerMap, $acquirers, $user);
+                $acquired = $this->parseRow($row, $headerMap, $acquirers, $cardBrands, $user);
 
                 $record = CardReconciliation::query()->firstOrCreate(
                     [
@@ -148,9 +165,10 @@ class CardReconciliationImportService
      * @param  list<?string>  $row
      * @param  array<string, int>  $headerMap
      * @param  array<string, Acquirer>  $acquirers
+     * @param  array<string, CardBrand>  $cardBrands
      * @return array{external_reference: string, attributes: array<string, mixed>}
      */
-    protected function parseRow(array $row, array $headerMap, array $acquirers, ?User $user = null): array
+    protected function parseRow(array $row, array $headerMap, array $acquirers, array $cardBrands, ?User $user = null): array
     {
         $value = function (string $field) use ($row, $headerMap): string {
             if (! array_key_exists($field, $headerMap)) {
@@ -168,6 +186,8 @@ class CardReconciliationImportService
         }
 
         $method = $this->parsePaymentMethod($value('payment_method'));
+
+        $cardBrand = $this->resolveCardBrand($value('card_brand'), $cardBrands);
 
         $emissionDate = $this->parseDate($value('emission_date'));
 
@@ -237,6 +257,7 @@ class CardReconciliationImportService
 
         $attributes = [
             'acquirer_id' => $acquirer->getKey(),
+            'card_brand_id' => $cardBrand?->getKey(),
             'sale_number' => $saleNumber !== '' ? mb_substr($saleNumber, 0, 40) : null,
             'payment_method' => $method->value,
             'emission_date' => $emissionDate->toDateString(),
@@ -259,6 +280,51 @@ class CardReconciliationImportService
             'external_reference' => $reference,
             'attributes' => $attributes,
         ];
+    }
+
+    /**
+     * @return array<string, CardBrand>
+     */
+    protected function buildCardBrandIndex(): array
+    {
+        $index = [];
+
+        foreach (CardBrand::query()->where('is_active', true)->orderBy('code')->orderBy('name')->get() as $brand) {
+            $nameKey = $this->normalizeCompact((string) $brand->name);
+            $keys = [
+                $this->normalizeCompact((string) $brand->code),
+                $nameKey,
+                ...($this->cardBrandAliases[$nameKey] ?? []),
+            ];
+
+            foreach ($keys as $key) {
+                if ($key !== '' && ! isset($index[$key])) {
+                    $index[$key] = $brand;
+                }
+            }
+        }
+
+        return $index;
+    }
+
+    /**
+     * @param  array<string, CardBrand>  $cardBrands
+     */
+    protected function resolveCardBrand(string $value, array $cardBrands): ?CardBrand
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        $brand = $cardBrands[$this->normalizeCompact($value)] ?? null;
+
+        if ($brand === null) {
+            throw new InvalidArgumentException("bandeira \"{$value}\" não encontrada no catálogo de bandeiras.");
+        }
+
+        return $brand;
     }
 
     protected function parsePaymentMethod(string $value): CardPaymentMethod
@@ -377,6 +443,11 @@ class CardReconciliationImportService
         $value = preg_replace('/[^a-z0-9]+/', ' ', $value) ?? '';
 
         return trim($value);
+    }
+
+    protected function normalizeCompact(string $value): string
+    {
+        return preg_replace('/[^a-z0-9]+/', '', Str::lower(Str::ascii(trim($value)))) ?? '';
     }
 
     /**
