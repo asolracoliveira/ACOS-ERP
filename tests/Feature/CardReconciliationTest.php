@@ -219,6 +219,9 @@ class CardReconciliationTest extends TestCase
             $this->assertNotNull($cardBrand->logo, "Logo ausente para {$cardBrand->name}");
             $this->assertFileExists(public_path($cardBrand->logo), "Arquivo de logo ausente para {$cardBrand->name}");
             $this->assertStringContainsString('images/card_brands/', (string) $cardBrand->logoUrl());
+            $dimensions = getimagesize(public_path($cardBrand->logo));
+            $this->assertIsArray($dimensions, "Logo inválida para {$cardBrand->name}");
+            $this->assertSame($dimensions[0], $dimensions[1], "Logo não quadrada para {$cardBrand->name}");
         }
 
         Livewire::test(ListCardBrands::class)

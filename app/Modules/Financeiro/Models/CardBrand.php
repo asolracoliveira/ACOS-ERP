@@ -58,7 +58,7 @@ class CardBrand extends Model
     public function logoHtml(int $size = 50): string
     {
         $url = $this->logoUrl();
-        $padding = $size >= 40 ? 3 : 1;
+        $padding = $size >= 40 ? 2 : 1;
         $radius = $size >= 40 ? 6 : 4;
         $boxStyle = 'box-sizing:border-box;width:'.$size.'px;height:'.$size.'px;flex-shrink:0;border:1px solid #e4e4e7;border-radius:'.$radius.'px;background:#fff;';
 
