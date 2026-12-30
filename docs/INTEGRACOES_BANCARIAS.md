@@ -1,13 +1,13 @@
 # ACOS-ERP — Estudo de Integrações Bancárias e Conciliação
 
-Data: 29/12/2026
-Status: estudo atualizado em 29/12/2026 — **Open Finance descartado**; **Fase 1 implementada** (base genérica + OFX/CSV + Inter API saldo/extrato + conciliação); **C6 Bank API com estrutura implementada** (D-106/D-107/D-108; aguardando conta/credenciais/homologação C6 para validação real); **Banco Cora em seguida** (depois do C6, quando o cliente optar pelo Cora Pro).
+Data: 30/12/2026
+Status: estudo atualizado em 30/12/2026 — **Open Finance descartado**; **Fase 1 implementada** (base genérica + OFX/CSV + Inter API saldo/extrato + conciliação); **C6 Bank API com estrutura implementada** (D-106/D-107/D-108; aguardando conta/credenciais/homologação C6 para validação real); **Banco Cora em seguida** (depois do C6, quando o cliente optar pelo Cora Pro); **PayPal pesquisado, documentado e incluído no catálogo de adquirentes** (D-113; instituição de pagamento credenciadora com APIs REST oficiais, conector nativo ainda não implementado).
 
 ## 1. Objetivo
 Definir a arquitetura base para:
 - sincronizar saldo e extrato bancário das contas financeiras;
 - conciliar transações bancárias com baixas de contas a pagar/receber e recebíveis;
-- suportar clientes com contas em Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica Federal, Sicoob, Sicredi, Inter, Nubank, Cora, C6 Bank e instituições de pagamento como Mercado Pago, PagBank, InfinitePay, Stone e Ton;
+- suportar clientes com contas em Itaú, Bradesco, Santander, Banco do Brasil, Caixa Econômica Federal, Sicoob, Sicredi, Inter, Nubank, Cora, C6 Bank e instituições de pagamento e adquirentes como Mercado Pago, PagBank, InfinitePay, Stone, Ton e PayPal;
 - priorizar **importação OFX/CSV** (manual, universal e de visualização clara no sistema) e **APIs diretas** (Inter primeiro; Cora quando o cliente pagar o Cora Pro; demais sob demanda); **Open Finance/agregadores foi descartado**.
 
 ## 2. Métodos de integração avaliados
@@ -17,7 +17,7 @@ Definir a arquitetura base para:
 | **OFX/CSV** (importação de extrato) | Universal (qualquer banco/adquirente que exporte) | Manual (upload) | Baixo | Base imediata, fallback e Nubank/Ton |
 | **API própria do banco** (Inter, Cora, C6, BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) | Só o banco respectivo | Total | Alto (onboarding, certificado A1/token, homologação, manutenção) | Onde a instituição é estratégica ou não há Open Finance; Inter é o primeiro |
 | **Open Finance via agregador** (ex.: Pluggy, TecnoSpeed, Belvo) — **DESCARTADO em 29/12/2026** | Muitas instituições com uma integração; consentimento do cliente no app | Total (saldo/extrato/cartões) | Mensalidade do agregador (Pluggy Dados: ref. a partir de R$ 2.500/mês, até 500 conexões ativas) | **Não será utilizado** — decisão registrada em D-093; mantido apenas como referência de estudo |
-| **APIs de adquirentes/PSPs** (Mercado Pago, PagBank, Stone) | Vendas, taxas, recebíveis, chargebacks, saldo da conta digital | Total/webhooks | Médio (credenciais por lojista, layouts específicos) | Conciliação detalhada de vendas/recebíveis (além do extrato bancário) |
+| **APIs de adquirentes/PSPs** (Mercado Pago, PagBank, Stone, PayPal) | Vendas, taxas, recebíveis, chargebacks, saldo da conta digital | Total/webhooks | Médio (credenciais por lojista, layouts específicos) | Conciliação detalhada de vendas/recebíveis (além do extrato bancário) |
 
 ## 3. Matriz por instituição
 
@@ -39,6 +39,7 @@ Definir a arquitetura base para:
 | **Stone** | Sim (API de Conciliação — arquivo XML diário/Pix, consentimento do lojista, sem sandbox) + pagamentos | Sim (Empresarial — Stone Pagamentos) | XML de conciliação | API de Conciliação para vendas/taxas; Open Finance para extrato |
 | **InfinitePay** | Sim, mas somente InfiniteTap/Checkout Integrado (aceitação) | Sim (Empresarial — contas/transações/cartões) | App/OFX/CSV | Sem API pública de extrato encontrada; Open Finance cobre extrato |
 | **Ton** | Não encontrada API pública de extrato/conciliação; grupo Stone | Não aparece na cobertura Pluggy | Exportação pelo app (validar) | Tratar via OFX/CSV/arquivo; validar com suporte Ton/Stone |
+| **PayPal** | **Sim — REST APIs oficiais** (`developer.paypal.com`; OAuth2 `client_credentials`) | Não é banco; instituição de pagamento (não consta como banco no Open Finance) | Relatórios/CSV (Activity Download, BRR, Settlement, TDR; dashboard/SFTP) | **Instituição de pagamento**, não banco: autorizada pelo BCB (CNPJ 10.878.448/0001-66) como emissora de moeda eletrônica e **credenciadora (adquirente)** desde jun/2025; oferece Pix a PMEs em 2026. APIs: Orders v2, Payments, Webhooks, Transaction Search v1 (`/v1/reporting/transactions`), balances e relatórios de conciliação. Incluído no catálogo de adquirentes em 30/12/2026 (marca 13); conector nativo ainda não implementado |
 
 ## 4. Arquitetura recomendada (base pronta para novos conectores)
 
@@ -57,7 +58,7 @@ Princípio: **um núcleo genérico de conciliação + conectores plugáveis**. N
 - **Fase 1 (entregue em 29/12/2026):** núcleo base + **importação OFX/CSV** + **Inter API** (saldo e extrato somente leitura) com OAuth2+mTLS, credenciais criptografadas e ambiente sandbox/produção, além de telas de conexões e conciliação bancária (ver seção 7).
 - **Fase 2 (próxima integração — prioridade):** **C6 Bank API** — API oficial confirmada (D-106); conta PJ com base forte no varejo; começar por saldo/extrato somente leitura e evoluir para Boleto/Bolepix, PIX e conciliação C6 Pay; requer homologação no portal C6 Developers e credenciais no Web Banking C6 Empresas (provedor previsto `c6_api` já adicionado ao enum).
 - **Fase 3 (depois do C6):** **Cora API direta** quando o cliente optar por contratar/pagar o Cora Pro (saldo/extrato/boletos/QR Pix/pagamentos/transferências).
-- **Fase 4:** APIs de **conciliação de vendas** sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML); Ton/InfinitePay via OFX/CSV (e validação com o cliente).
+- **Fase 4:** APIs de **conciliação de vendas** sob demanda: Mercado Pago (relatórios/webhooks), PagBank (EDI JSON/webhooks), Stone (Conciliação XML), **PayPal** (REST APIs — Transaction Search v1/balances/relatórios BRR/Settlement/Activity Download); Ton/InfinitePay via OFX/CSV (e validação com o cliente).
 - **Fase 5:** APIs bancárias diretas adicionais (BB, Bradesco, Santander, Itaú, Sicoob, Sicredi) somente sob demanda de clientes específicos (saldo/extrato/pagamentos/PIX/cobrança), sempre mantendo OFX/CSV como caminho universal para Nubank, Caixa e qualquer instituição não integrada por API.
 
 ## 5. Viabilidade e recomendação
@@ -82,6 +83,14 @@ Princípio: **um núcleo genérico de conciliação + conectores plugáveis**. N
 - C6 Bank — APIs de integração: https://www.c6bank.com.br/apis-integracao/
 - C6 Bank — Blog API C6 Bank: https://www.c6bank.com.br/blog/api-c6-bank
 - C6 Bank — Integração GestãoClick (parceiro/homologação): https://www.c6bank.com.br/blog/integracao-gestaoclick-c6-bank
+- PayPal — Documentação para desenvolvedores (REST APIs): https://developer.paypal.com/api/rest/
+- PayPal — Transaction Search v1: https://developer.paypal.com/api/transaction-search/v1/
+- PayPal — Reports overview: https://developer.paypal.com/reports/overview
+- PayPal — Activity Download report: https://developer.paypal.com/reports/activity-download
+- PayPal — Settlement report: https://developer.paypal.com/reports/settlement
+- PayPal — Webhooks/eventos: https://developer.paypal.com/api/rest/webhooks/event-names
+- PayPal Brasil — Contrato de Credenciamento: https://www.paypal.com/br/legalhub/paypal/acquiring-agreement?locale.x=pt_BR
+- PayPal do Brasil Instituição de Pagamento — Demonstrações financeiras 1º semestre/2026: https://www.paypalobjects.com/marketing/web25/br/informacoes-financeiras/2026/1h26.pdf
 
 ## 7. Status da implementação — Fase 1 entregue (29/12/2026)
 
@@ -108,8 +117,9 @@ Implementado no módulo Financeiro (commit `63ce1c4`, migration `2026_12_29_0000
 1. **C6 Bank API (prioridade da próxima integração)** — confirmada em D-106, eleita em D-107 e com **estrutura implementada em D-108** (`C6BankClient`, provedor `c6_api` disponível, credenciais na tela e sincronização de saldo/extrato em janelas de 30 dias): falta a ACOtech ter conta C6 Empresas (PJ), cadastro/homologação no C6 Developers e credenciais no Web Banking C6 Empresas para validação real; depois evoluir para Boleto/Bolepix, PIX e conciliação C6 Pay.
 2. **Cora API direta (depois do C6)** quando o cliente contratar o Cora Pro (R$ 44,90/mês), reutilizando conexões/importação/conciliação.
 3. **Inter PIX/boletos/pagamentos** somente com nova integração contendo os escopos adicionais.
-4. **APIs de conciliação de vendas** sob demanda (Mercado Pago, PagBank, Stone).
-5. **Agendamento** de sincronização (job diário) e regras de conciliação automática mais amplas (contraparte/documento/data) conforme volume.
+4. **APIs de conciliação de vendas** sob demanda (Mercado Pago, PagBank, Stone, PayPal).
+5. **PayPal (adquirente):** avaliar conector nativo de conciliação via REST APIs (Transaction Search v1/balances) e relatórios (BRR/Settlement/Activity Download) quando houver demanda e conta comercial PayPal Brasil com credenciais REST; sem mTLS.
+6. **Agendamento** de sincronização (job diário) e regras de conciliação automática mais amplas (contraparte/documento/data) conforme volume.
 
 ### 7.4 C6 Bank — API confirmada (29/12/2026, D-106)
 - **Sim, o C6 Bank tem API oficial para conta PJ (C6 Empresas):** portal `developers.c6bank.com.br` com **Autenticação** (OAuth2 `client_credentials` + **mTLS obrigatório**, `POST /v1/auth`), **Saldo & Extrato** (`/v1/statement`), **PIX** e **PIX Automático**, **Boleto Bancário** (`/v1/bank_slips`), **Bolepix** (`/v2/bank_slips`), **Checkout C6 Pay** (`/v1/checkouts`), **Transações e Recebíveis C6 Pay** (conciliação de vendas/adquirência), **Agendamento de Pagamentos/DDA** e **Notificações/Webhooks** (`/v1/webhooks`); há também TEF PayGo.
@@ -117,3 +127,14 @@ Implementado no módulo Financeiro (commit `63ce1c4`, migration `2026_12_29_0000
 - **Credenciais e homologação:** cadastro no portal C6 Developers → credenciais de teste/sandbox → envio de evidências/validação técnica → assinatura do termo de responsabilidade → liberação de produção. Para ERPs, as credenciais são geradas no Web Banking em **Integrações via API** pelo usuário Master: **Client ID, Client Secret e certificado/chave** (certificado de download único), com permissões de Boleto, PIX e Extrato; a integração é divulgada como gratuita para ERPs.
 - **Encaixe no ACOS-ERP (implementado em 29/12/2026 — D-108):** `C6BankClient` + `BankSyncService` com provedor `c6_api` disponível no formulário de conexões (campos de credenciais e ambiente para Inter e C6), credenciais criptografadas, saldo (`/v1/statement/balance`) e extrato (`/v1/statement/`) fatiado em janelas de 30 dias, `reference` como ID externo e `operation_type` para direção. Estrutura testada com `Http::fake` (117 testes/3983 asserções). **Ainda sem validação real:** requer conta C6 Empresas (PJ), cadastro/homologação no C6 Developers e credenciais no Web Banking; depois Boleto/Bolepix, PIX e conciliação C6 Pay.
 - **Fontes:** https://developers.c6bank.com.br/ · https://www.c6bank.com.br/apis-integracao/ · https://www.c6bank.com.br/blog/api-c6-bank · https://www.c6bank.com.br/blog/integracao-gestaoclick-c6-bank
+
+### 7.5 PayPal — pesquisa, enquadramento e APIs (30/12/2026, D-113)
+- **O que é:** o **PayPal do Brasil Instituição de Pagamento Ltda.** (CNPJ 10.878.448/0001-66) é **instituição de pagamento**, **não banco**, autorizada pelo Banco Central e em atividade desde 2019 como emissora de moeda eletrônica; desde **junho de 2025** também está autorizada a atuar como **credenciadora (adquirente)** — assume o risco e liquida diretamente transações com bandeiras e bancos. Em 2026 passou a oferecer **Pix** para pequenas e médias empresas no PayPal Complete Payments (PCP), além de cartões, checkout online, links e QR Code. Por isso entrou no **Catálogo de adquirentes** do ACOS-ERP (marca `13`, logo `public/images/acquirers/paypal.svg`) e **não** no catálogo de Bancos.
+- **Tem API? Sim, tem APIs oficiais e robustas:** PayPal REST APIs com **OAuth2 `client_credentials`** (Client ID + Client Secret, sem mTLS), ambientes **sandbox** (`https://api-m.sandbox.paypal.com`) e **produção** (`https://api-m.paypal.com`), token em `POST /v1/oauth2/token`.
+  - **Pagamentos:** Orders v2 (`/v2/checkout/orders`), Payments v2 (autorização/captura/reembolso), Checkout, Invoicing, Subscriptions.
+  - **Conciliação/extrato:** **Transaction Search v1** — `GET /v1/reporting/transactions` (janela máxima de **31 dias** por consulta, últimos **3 anos**, atraso de até 3 horas; escopo `https://uri.paypal.com/services/reporting/search/read`; retorna bruto, taxa PayPal, líquido, status, tipo de instrumento, IDs de transação/ordem); `GET /v1/reporting/balances` (saldos por moeda) e resumos diários/líquidos.
+  - **Webhooks:** eventos de pagamentos, pedidos, disputas, assinaturas e marketplaces.
+  - **Relatórios:** **Balance Reconciliation Report (BRR)**, **Settlement Report (STL)**, **Disbursement Reconciliation Report (DRR)**, **Activity Download (ADR/TDR — CSV/TAB/PDF)** e relatórios de disputas; on-demand pelo dashboard ou por assinatura via **SFTP** (`/ppreports/outgoing`), sendo que alguns exigem solicitação ao gerente de conta/aprovação.
+- **Encaixe no ACOS-ERP:** incluído como marca no **Catálogo de adquirentes** (migration `000049`, `acquirer_brands` = 13 marcas). Como o conector nativo ainda não foi implementado, cada empresa já pode ativar o PayPal em **Financeiro › Adquirentes** (nome exibido, apelido CSV, taxas/parcelas/quem paga e bandeiras aceitas) e alimentar a conciliação via **CSV** (Activity Download/Transaction Detail) ou **vendas** do sistema. Um conector nativo futuro (`paypal_api`) pode usar Transaction Search v1/balances para saldo e lançamentos (com taxa real) e reaproveitar a conciliação de cartões; sem necessidade de certificado mTLS, apenas credenciais REST da conta comercial PayPal Brasil.
+- **Limitações/observações:** não é banco (não substitui conta bancária/OFX bancário); a conta comercial e as credenciais REST precisam ser habilitadas no PayPal Developer; relatórios SFTP dependem de aprovação/assinatura; o Transaction Search traz dados de transações PayPal (incluindo cartão e Pix), mas o layout pode variar por tipo de conta/produto — validar com conta real antes de mapear um conector.
+- **Fontes:** além das listadas na seção 6 — https://developer.paypal.com/reports/overview · https://developer.paypal.com/api/transaction-search/v1 · https://developer.paypal.com/api/rest/integration · https://www.paypal.com/br/legalhub/paypal/acquiring-agreement?locale.x=pt_BR · https://www.paypalobjects.com/marketing/web25/br/informacoes-financeiras/2026/1h26.pdf · reportagens de jun/2025 (Finsiders) e abr/2026 (O Globo) sobre credenciamento e Pix.
