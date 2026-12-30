@@ -331,6 +331,10 @@ class CardReconciliationImportService
     {
         $normalized = Str::lower(Str::ascii(trim($value)));
 
+        if (str_contains($normalized, 'pix')) {
+            return CardPaymentMethod::Pix;
+        }
+
         if (str_contains($normalized, 'debito') || str_contains($normalized, 'debit')) {
             return CardPaymentMethod::Debit;
         }
@@ -339,7 +343,7 @@ class CardReconciliationImportService
             return CardPaymentMethod::Credit;
         }
 
-        throw new InvalidArgumentException("forma de recebimento \"{$value}\" inválida (use Crédito ou Débito).");
+        throw new InvalidArgumentException("forma de recebimento \"{$value}\" inválida (use Crédito, Débito ou PIX).");
     }
 
     /**

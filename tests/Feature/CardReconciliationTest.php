@@ -345,6 +345,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Limite de parcelas')
             ->assertSeeText('Prazo (repasse) em dias')
             ->assertSeeText('Taxas por tipo e parcelas')
+            ->assertSeeText('PIX da maquininha')
             ->assertSeeText('Bandeiras')
             ->assertSeeText('Salvar e inserir novo')
             ->assertDontSeeText('Administradora');
@@ -383,6 +384,14 @@ class CardReconciliationTest extends TestCase
                         'fee_bearer' => CardFeeBearer::Customer->value,
                         'is_active' => true,
                     ],
+                    [
+                        'card_type' => CardPaymentMethod::Pix->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '1,10',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                    ],
                 ],
                 'cardBrands' => [$visa->id, $mastercard->id],
             ])
@@ -405,17 +414,23 @@ class CardReconciliationTest extends TestCase
         );
 
         $tapFees = $tap->fees()->get();
-        $this->assertCount(2, $tapFees);
-        $firstFee = $tapFees->firstWhere('installment_from', 1);
-        $secondFee = $tapFees->firstWhere('installment_from', 4);
+        $this->assertCount(3, $tapFees);
+        $firstFee = $tapFees->first(fn (AcquirerFee $fee): bool => $fee->card_type === CardPaymentMethod::Credit && $fee->installment_from === 1);
+        $secondFee = $tapFees->first(fn (AcquirerFee $fee): bool => $fee->card_type === CardPaymentMethod::Credit && $fee->installment_from === 4);
+        $pixFee = $tapFees->first(fn (AcquirerFee $fee): bool => $fee->card_type === CardPaymentMethod::Pix);
         $this->assertNotNull($firstFee);
         $this->assertNotNull($secondFee);
+        $this->assertNotNull($pixFee);
         $this->assertSame('3.25', (string) $firstFee->fee_percent);
         $this->assertSame(CardFeeBearer::Merchant, $firstFee->fee_bearer);
         $this->assertSame('4.50', (string) $secondFee->fee_percent);
         $this->assertSame(CardFeeBearer::Customer, $secondFee->fee_bearer);
         $this->assertSame(3, $firstFee->installment_to);
         $this->assertSame(6, $secondFee->installment_to);
+        $this->assertSame('1.10', (string) $pixFee->fee_percent);
+        $this->assertSame(CardFeeBearer::Merchant, $pixFee->fee_bearer);
+        $this->assertSame(CardPaymentMethod::Pix, $pixFee->card_type);
+        $this->assertSame(1, $pixFee->installment_to);
 
         Livewire::test(CreateAcquirer::class)
             ->fillForm(['acquirer_brand_id' => $infinitePay->id])
@@ -549,6 +564,74 @@ class CardReconciliationTest extends TestCase
         $this->assertCount(1, Acquirer::activeOptions(null, $company));
         $this->assertFalse($brandPolicy->forceDelete($admin, $infinitePay));
         $this->assertTrue($brandPolicy->forceDelete($admin, AcquirerBrand::query()->where('name', 'Ton')->firstOrFail()));
+    }
+
+    public function test_pix_pos_fee_type_is_available_for_manual_and_csv_card_reconciliation(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $this->assertSame(['credit' => 'Crédito', 'debit' => 'Débito', 'pix' => 'PIX'], CardPaymentMethod::options());
+
+        $bin = $this->acquirer('Bin');
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Pix->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 1.10,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+        $bin->refresh()->load('fees');
+
+        $pixFee = $bin->feeFor(CardPaymentMethod::Pix, 1);
+        $this->assertNotNull($pixFee);
+        $this->assertEqualsWithDelta(1.10, (float) $pixFee->fee_percent, 0.0001);
+        $this->assertNull($bin->feeFor(CardPaymentMethod::Credit, 1));
+
+        $today = today()->toDateString();
+
+        $this->get("/admin/{$company->id}/card-reconciliations/create")->assertOk();
+
+        Livewire::test(CreateCardReconciliation::class)
+            ->fillForm([
+                'acquirer_id' => $bin->id,
+                'payment_method' => CardPaymentMethod::Pix->value,
+                'sale_number' => 'PIX-1',
+                'emission_date' => $today,
+                'due_date' => $today,
+                'installment_number' => 1,
+                'total_installments' => 1,
+                'gross_amount_cents' => '100,00',
+                'fee_amount_cents' => '1,10',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $manual = CardReconciliation::query()->where('sale_number', 'PIX-1')->firstOrFail();
+        $this->assertSame(CardPaymentMethod::Pix, $manual->payment_method);
+        $this->assertEqualsWithDelta(1.10, $manual->expectedFeePercent(), 0.0001);
+        $this->assertSame(0, $manual->feeDifferenceCents());
+
+        $csv = "Adquirente;Venda;Forma de Recebimento;Emissão;Vencimento;Parcela;Valor Bruto;Taxa;Compensação;Observações\n"
+            ."Bin;PIX-2;PIX;10/12/2026;10/12/2026;1/1;200,00;2,20;;PIX maquininha\n";
+
+        $result = app(CardReconciliationImportService::class)->importCsv($company, $csv, $admin);
+
+        $this->assertSame(1, $result['imported']);
+        $this->assertSame([], $result['errors']);
+
+        $imported = CardReconciliation::query()->where('sale_number', 'PIX-2')->firstOrFail();
+        $this->assertSame(CardPaymentMethod::Pix, $imported->payment_method);
+        $this->assertEqualsWithDelta(1.10, $imported->expectedFeePercent(), 0.0001);
+        $this->assertSame(0, $imported->feeDifferenceCents());
+
+        $this->get("/admin/{$company->id}/card-reconciliations")
+            ->assertOk()
+            ->assertSeeText('PIX')
+            ->assertSeeText('PIX-1');
     }
 
     public function test_card_reconciliation_follows_layout_and_crud_with_calculated_net_and_actual_rate(): void

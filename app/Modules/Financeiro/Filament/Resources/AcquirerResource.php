@@ -163,7 +163,7 @@ class AcquirerResource extends Resource
                     ->dense()
                     ->columnSpanFull(),
                 Section::make('Taxas por tipo e parcelas')
-                    ->description('Cadastre a taxa percentual acordada por tipo de cartão e faixa de parcelas e defina quem paga a taxa: o estabelecimento absorve ou o cliente paga. Ex.: Crédito 1 a 3x com taxa absorvida e 4 a 6x repassada ao cliente. O CSV e as vendas usam estas regras.')
+                    ->description('Cadastre a taxa percentual acordada por tipo — Crédito, Débito ou PIX da maquininha — e faixa de parcelas e defina quem paga a taxa: o estabelecimento absorve ou o cliente paga. Ex.: Crédito 1 a 3x com taxa absorvida e 4 a 6x repassada ao cliente. O CSV e as vendas usam estas regras.')
                     ->schema([
                         Forms\Components\Repeater::make('fees')
                             ->label('Taxas cadastradas')
@@ -209,7 +209,7 @@ class AcquirerResource extends Resource
                                     ->native(false)
                                     ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
                                 Forms\Components\Toggle::make('is_active')
-                                    ->label('Cartão ativo')
+                                    ->label('Ativo')
                                     ->default(true)
                                     ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
                             ])
