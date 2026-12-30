@@ -192,22 +192,31 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Filtrar')
             ->assertSeeText('Alternar colunas')
             ->assertSeeText('American Express')
-            ->assertSeeText('Visa')
-            ->assertSeeText('Mastercard')
             ->assertSeeText('Elo')
+            ->assertSeeText('Diners Club')
+            ->assertSeeText('Alelo')
+            ->assertSeeText('Apple Pay')
+            ->assertSee('images/card_brands/elo.png', false)
             ->assertSee('Buscar por Nome ou Código', false)
             ->assertSee('acos-columns-panel', false);
 
-        $this->assertMatchesRegularExpression('/data-summary="total">\s*4\s*</', $html);
-        $this->assertMatchesRegularExpression('/data-summary="active">\s*4\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="total">\s*22\s*</', $html);
+        $this->assertMatchesRegularExpression('/data-summary="active">\s*22\s*</', $html);
         $this->assertMatchesRegularExpression('/data-summary="inactive">\s*0\s*</', $html);
 
+        $this->assertSame(22, CardBrand::query()->count());
         $this->assertSame([
             ['code' => '001', 'name' => 'American Express'],
             ['code' => '002', 'name' => 'Visa'],
             ['code' => '003', 'name' => 'Mastercard'],
             ['code' => '004', 'name' => 'Elo'],
-        ], CardBrand::query()->orderBy('code')->get(['code', 'name'])->map->toArray()->all());
+        ], CardBrand::query()->whereIn('code', ['001', '002', '003', '004'])->orderBy('code')->get(['code', 'name'])->map->toArray()->all());
+
+        foreach (CardBrand::query()->get() as $cardBrand) {
+            $this->assertNotNull($cardBrand->logo, "Logo ausente para {$cardBrand->name}");
+            $this->assertFileExists(public_path($cardBrand->logo), "Arquivo de logo ausente para {$cardBrand->name}");
+            $this->assertStringContainsString('images/card_brands/', (string) $cardBrand->logoUrl());
+        }
 
         Livewire::test(ListCardBrands::class)
             ->set('tableSearch', 'Elo')
@@ -216,7 +225,19 @@ class CardReconciliationTest extends TestCase
             ->set('tableSearch', '004')
             ->assertSeeText('Elo')
             ->set('tableSearch', 'American')
-            ->assertSeeText('American Express');
+            ->assertSeeText('American Express')
+            ->set('tableSearch', 'Visa')
+            ->assertSeeText('Visa')
+            ->assertSee('images/card_brands/visa.svg', false)
+            ->set('tableSearch', 'Mastercard')
+            ->assertSeeText('Mastercard')
+            ->assertSee('images/card_brands/mastercard.png', false)
+            ->set('tableSearch', 'Pix')
+            ->assertSeeText('Pix')
+            ->assertSee('images/card_brands/pix.svg', false)
+            ->set('tableSearch', 'Hipercard')
+            ->assertSeeText('Hipercard')
+            ->assertSee('images/card_brands/hipercard.svg', false);
 
         $this->get("/admin/{$company->id}/card-brands/create")
             ->assertOk()
@@ -229,26 +250,26 @@ class CardReconciliationTest extends TestCase
 
         Livewire::test(CreateCardBrand::class)
             ->fillForm([
-                'name' => 'Hipercard',
+                'name' => 'Hipercard Plus',
                 'is_active' => true,
             ])
             ->call('create')
             ->assertHasNoFormErrors()
             ->assertRedirect(CardBrandResource::getUrl('index'));
 
-        $hipercard = CardBrand::query()->where('name', 'Hipercard')->firstOrFail();
-        $this->assertSame('005', $hipercard->code);
+        $hipercard = CardBrand::query()->where('name', 'Hipercard Plus')->firstOrFail();
+        $this->assertSame('023', $hipercard->code);
         $this->assertTrue($hipercard->is_active);
 
         Livewire::test(EditCardBrand::class, ['record' => $hipercard->getRouteKey()])
-            ->assertFormSet(['name' => 'Hipercard', 'code' => '005'])
-            ->fillForm(['name' => 'Hipercard Editado', 'is_active' => false])
+            ->assertFormSet(['name' => 'Hipercard Plus', 'code' => '023'])
+            ->fillForm(['name' => 'Hipercard Plus Editado', 'is_active' => false])
             ->call('save')
             ->assertHasNoFormErrors()
             ->assertRedirect(CardBrandResource::getUrl('index'));
 
         $hipercard->refresh();
-        $this->assertSame('Hipercard Editado', $hipercard->name);
+        $this->assertSame('Hipercard Plus Editado', $hipercard->name);
         $this->assertFalse($hipercard->is_active);
 
         $brand = AcquirerBrand::query()->where('name', 'Bin')->firstOrFail();

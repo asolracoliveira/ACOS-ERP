@@ -19,6 +19,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
 
 class CardBrandResource extends Resource
@@ -69,6 +71,22 @@ class CardBrandResource extends Resource
                             ->label('Ativo')
                             ->default(true)
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\FileUpload::make('logo_upload')
+                            ->label('Logo')
+                            ->disk('public')
+                            ->directory('card-brand-logos')
+                            ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                            ->maxSize(512)
+                            ->helperText('Opcional — envie PNG, JPG ou WebP para definir ou substituir o logo da bandeira.')
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
+                        Forms\Components\Placeholder::make('current_logo')
+                            ->label('Logo atual')
+                            ->content(fn (?CardBrand $record): Htmlable => $record?->logoUrl()
+                                ? new HtmlString('<img src="'.e($record->logoUrl()).'" alt="Logo da bandeira" style="height:72px;max-width:200px;object-fit:contain">')
+                                : new HtmlString('<span style="color:#71717a;font-size:0.875rem">Sem logo cadastrado</span>'))
+                            ->visible(fn (?CardBrand $record): bool => $record !== null)
+                            ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 6]),
                     ])
                     ->columns(12)
                     ->dense()
@@ -87,7 +105,11 @@ class CardBrandResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Bandeira')
-                    ->searchable(false)
+                    ->formatStateUsing(fn (string $state, CardBrand $record): HtmlString => new HtmlString(
+                        '<span class="acos-bank-cell">'.$record->logoHtml(50).'<span class="acos-bank-cell-name">'.e($state).'</span></span>'
+                    ))
+                    ->html()
+                    ->wrap()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('code')

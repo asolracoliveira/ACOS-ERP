@@ -50,6 +50,15 @@ class CreateCardBrand extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        $upload = $data['logo_upload'] ?? null;
+        $path = is_array($upload) ? (string) reset($upload) : (string) $upload;
+
+        if ($path !== '') {
+            $data['logo'] = $path;
+        }
+
+        unset($data['logo_upload']);
+
         if (blank($data['code'] ?? null)) {
             $max = CardBrand::withTrashed()
                 ->pluck('code')
