@@ -10,8 +10,8 @@ enum CardFeeBearer: string
     public function label(): string
     {
         return match ($this) {
-            self::Merchant => 'Estabelecimento (absorve)',
-            self::Customer => 'Cliente (repassa)',
+            self::Merchant => 'Estabelecimento',
+            self::Customer => 'Cliente',
         };
     }
 

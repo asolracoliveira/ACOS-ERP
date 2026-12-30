@@ -1779,14 +1779,14 @@ class CardReconciliationTest extends TestCase
         $this->get("/admin/{$company->id}/sales/{$sale3x->id}")
             ->assertOk()
             ->assertSeeText('Conciliação de cartões')
-            ->assertSeeText('Estabelecimento (absorve)')
+            ->assertSeeText('Estabelecimento')
             ->assertSeeText('Bandeira')
             ->assertSeeText('Visa');
 
         $this->get("/admin/{$company->id}/sales/{$sale6x->id}")
             ->assertOk()
             ->assertSeeText('Conciliação de cartões')
-            ->assertSeeText('Cliente (repassa)')
+            ->assertSeeText('Cliente')
             ->assertSeeText('Mastercard');
 
         $this->get("/admin/{$company->id}/card-reconciliations")
