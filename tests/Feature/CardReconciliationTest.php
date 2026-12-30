@@ -1321,6 +1321,37 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(0, CardReconciliation::query()->count());
     }
 
+    public function test_sales_order_form_explains_when_company_has_no_active_acquirer(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $customer = $company->customers()->create(['name' => 'Cliente Sem Adquirente', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+
+        $this->assertSame([], Acquirer::activeOptions());
+
+        Livewire::test(CreateSalesOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+            ])
+            ->assertFormFieldVisible('acquirer_id')
+            ->assertSeeText('Nenhum adquirente ativo nesta empresa. Ative a marca desejada em Financeiro › Adquirentes › Novo adquirente.');
+
+        $bin = $this->acquirer('Bin');
+        $this->assertArrayHasKey($bin->id, Acquirer::activeOptions());
+
+        Livewire::test(CreateSalesOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+            ])
+            ->assertFormFieldVisible('acquirer_id')
+            ->assertSeeText('Usado para gerar automaticamente as parcelas na Conciliação de cartões.');
+    }
+
     public function test_sales_order_form_shows_acquirer_for_card_payment_and_requires_it(): void
     {
         $company = Company::factory()->create();

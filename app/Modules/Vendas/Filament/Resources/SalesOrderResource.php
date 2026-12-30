@@ -115,14 +115,18 @@ class SalesOrderResource extends Resource
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Select::make('acquirer_id')
                             ->label('Adquirente')
-                            ->placeholder('Selecione o adquirente')
+                            ->placeholder(fn (): string => Acquirer::activeOptions() === []
+                                ? 'Nenhum adquirente ativo nesta empresa'
+                                : 'Selecione o adquirente')
                             ->options(fn (?SalesOrder $record = null): array => Acquirer::activeOptions($record?->acquirer))
                             ->searchable()
                             ->allowHtml()
                             ->native(false)
                             ->visible(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
                             ->required(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
-                            ->helperText('Usado para gerar automaticamente as parcelas na Conciliação de cartões.')
+                            ->helperText(fn (): string => Acquirer::activeOptions() === []
+                                ? 'Nenhum adquirente ativo nesta empresa. Ative a marca desejada em Financeiro › Adquirentes › Novo adquirente.'
+                                : 'Usado para gerar automaticamente as parcelas na Conciliação de cartões.')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('installments')
                             ->label('Parcelas')
