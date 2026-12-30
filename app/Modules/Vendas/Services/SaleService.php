@@ -7,8 +7,11 @@ use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Estoque\Models\Product;
+use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
+use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\PaymentMethod;
+use App\Modules\Financeiro\Services\CardReconciliationService;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Models\Sale;
@@ -38,6 +41,7 @@ class SaleService
             $customer = $this->resolveCustomer($company, $data['customer_id'] ?? null);
             $seller = $this->resolveSeller($company, $data['seller_id'] ?? null);
             $paymentMethod = $this->resolvePaymentMethod($company, $data['payment_method_id'] ?? null);
+            $acquirer = $this->resolveAcquirer($data['acquirer_id'] ?? null);
             $status = $this->enumValue(
                 SalesOrderStatus::class,
                 $data['status'] ?? SalesOrderStatus::Orcamento->value,
@@ -70,6 +74,7 @@ class SaleService
                 'issue_date' => $issueDate->toDateString(),
                 'expected_delivery_date' => $expectedDeliveryDate?->toDateString(),
                 'payment_method_id' => $paymentMethod?->getKey(),
+                'acquirer_id' => $acquirer?->getKey(),
                 'payment_terms' => $paymentTerms,
                 'installments' => $installments,
                 'first_due_date' => $firstDueDate?->toDateString(),
@@ -188,6 +193,7 @@ class SaleService
 
             $company = Company::query()->findOrFail($locked->company_id);
             $paymentMethod = $this->resolvePaymentMethod($company, $locked->payment_method_id, required: true);
+            $acquirer = $this->resolveAcquirer($locked->acquirer_id, required: $paymentMethod->isCard());
             $items = $locked->items()->get();
 
             if ($items->isEmpty()) {
@@ -211,6 +217,20 @@ class SaleService
             $this->installments($locked->installments);
             $this->intervalDays($locked->interval_days);
 
+            if ($paymentMethod->isCard() && $acquirer !== null && $paymentMethod->cardType() === CardPaymentMethod::Credit) {
+                if (! $acquirer->allows_installments && $locked->installments > 1) {
+                    throw ValidationException::withMessages([
+                        'installments' => 'O adquirente selecionado não permite parcelamento.',
+                    ]);
+                }
+
+                if ($locked->installments > $acquirer->max_installments) {
+                    throw ValidationException::withMessages([
+                        'installments' => 'O adquirente selecionado permite no máximo '.$acquirer->max_installments.' parcelas.',
+                    ]);
+                }
+            }
+
             $actorId = $user?->getKey() ?? auth()->id();
             $confirmedAt = CarbonImmutable::now();
             $sale = Sale::create([
@@ -221,6 +241,7 @@ class SaleService
                 'customer_id' => $locked->customer_id,
                 'seller_id' => $locked->seller_id,
                 'payment_method_id' => $paymentMethod->getKey(),
+                'acquirer_id' => $paymentMethod->isCard() ? $acquirer?->getKey() : null,
                 'issue_date' => $locked->issue_date?->toDateString(),
                 'expected_delivery_date' => $locked->expected_delivery_date?->toDateString(),
                 'payment_terms' => $locked->payment_terms,
@@ -256,6 +277,8 @@ class SaleService
                 'confirmed_at' => $confirmedAt,
                 'updated_by' => $actorId,
             ]);
+
+            app(CardReconciliationService::class)->generateFromSale($sale->refresh());
 
             return $sale->refresh();
         });
@@ -449,6 +472,32 @@ class SaleService
         }
 
         return $paymentMethod;
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function resolveAcquirer(mixed $id, bool $required = false): ?Acquirer
+    {
+        if (blank($id)) {
+            if ($required) {
+                throw ValidationException::withMessages([
+                    'acquirer_id' => 'Selecione o adquirente para vendas no cartão.',
+                ]);
+            }
+
+            return null;
+        }
+
+        $acquirer = Acquirer::query()->find($id);
+
+        if (! $acquirer) {
+            throw ValidationException::withMessages([
+                'acquirer_id' => 'Selecione um adquirente válido.',
+            ]);
+        }
+
+        return $acquirer;
     }
 
     protected function installments(mixed $value): int

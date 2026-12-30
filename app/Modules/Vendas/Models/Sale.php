@@ -7,6 +7,8 @@ use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
+use App\Modules\Financeiro\Models\Acquirer;
+use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -23,6 +25,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'customer_id',
     'seller_id',
     'payment_method_id',
+    'acquirer_id',
     'issue_date',
     'expected_delivery_date',
     'payment_terms',
@@ -73,6 +76,16 @@ class Sale extends Model
     public function paymentMethod(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class);
+    }
+
+    public function acquirer(): BelongsTo
+    {
+        return $this->belongsTo(Acquirer::class)->withTrashed();
+    }
+
+    public function cardReconciliations(): HasMany
+    {
+        return $this->hasMany(CardReconciliation::class, 'sale_id')->orderBy('installment_number');
     }
 
     public function salesOrder(): BelongsTo

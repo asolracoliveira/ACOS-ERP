@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource;
@@ -203,6 +204,8 @@ class VendasTest extends TestCase
         $outsider = User::factory()->withCompany($otherCompany, CompanyRole::Admin)->create();
         $customer = $company->customers()->create(['name' => 'Cliente Página Venda']);
         $paymentMethod = $company->paymentMethods()->create(['name' => 'Cartão 3x', 'type' => 'credit_card']);
+        $acquirer = Acquirer::query()->where('name', 'Bin')->firstOrFail();
+        $acquirer->update(['allows_installments' => true, 'max_installments' => 3]);
         $serviceLayer = app(SaleService::class);
 
         $order = $serviceLayer->createOrder($company, [
@@ -210,6 +213,7 @@ class VendasTest extends TestCase
             'issue_date' => '2026-12-27',
             'expected_delivery_date' => '2027-01-15',
             'payment_method_id' => $paymentMethod->id,
+            'acquirer_id' => $acquirer->id,
             'payment_terms' => '3x sem juros',
             'installments' => 3,
             'first_due_date' => '2027-01-27',
@@ -301,6 +305,7 @@ class VendasTest extends TestCase
             ->assertSeeText('3x')
             ->assertSeeText('Entrega combinada para 15/01.')
             ->assertSeeText('Item vendido')
+            ->assertSeeText('Conciliação de cartões')
             ->assertSeeText('150.00');
 
         $this->actingAs($reader)

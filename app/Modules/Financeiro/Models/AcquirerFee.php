@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Models;
 
 use App\Modules\Core\Concerns\Auditable;
+use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'installment_from',
     'installment_to',
     'fee_percent',
+    'fee_bearer',
     'is_active',
 ])]
 class AcquirerFee extends Model
@@ -27,6 +29,7 @@ class AcquirerFee extends Model
             $fee->installment_from = max(1, (int) $fee->installment_from);
             $fee->installment_to = max($fee->installment_from, (int) $fee->installment_to);
             $fee->fee_percent = max(0, round((float) $fee->fee_percent, 2));
+            $fee->fee_bearer = $fee->fee_bearer ?: CardFeeBearer::Merchant->value;
         });
     }
 
@@ -37,6 +40,7 @@ class AcquirerFee extends Model
             'installment_from' => 'integer',
             'installment_to' => 'integer',
             'fee_percent' => 'decimal:2',
+            'fee_bearer' => CardFeeBearer::class,
             'is_active' => 'boolean',
         ];
     }

@@ -31,10 +31,16 @@ class EditSalesOrder extends EditRecord
                 ->visible(fn (): bool => (bool) auth()->user()?->can('confirm', $this->getRecord()))
                 ->action(function (): void {
                     $sale = app(SaleService::class)->confirmOrder($this->getRecord(), auth()->user());
+                    $cardCount = $sale->cardReconciliations()->count();
+                    $body = sprintf('Venda #%04d gerada com sucesso.', $sale->number);
+
+                    if ($cardCount > 0) {
+                        $body .= " {$cardCount} parcela(s) enviada(s) para a Conciliação de cartões.";
+                    }
 
                     Notification::make()
                         ->title('Pedido confirmado')
-                        ->body(sprintf('Venda #%04d gerada com sucesso.', $sale->number))
+                        ->body($body)
                         ->success()
                         ->send();
 

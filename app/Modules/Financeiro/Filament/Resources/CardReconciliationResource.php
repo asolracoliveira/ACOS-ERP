@@ -234,7 +234,7 @@ class CardReconciliationResource extends Resource
                     ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
                         '<span class="acos-reconciliation-cell">'
                         .'<span class="acos-reconciliation-title">'.e(number_format((float) $record->actual_fee_percent, 2, ',', '.')).'%</span>'
-                        .'<span class="acos-reconciliation-subtitle">R$ '.e(Money::formatCents($record->fee_amount_cents)).'</span>'
+                        .'<span class="acos-reconciliation-subtitle">R$ '.e(Money::formatCents($record->fee_amount_cents)).($record->fee_bearer ? ' · '.e($record->fee_bearer->shortLabel()) : '').'</span>'
                         .'</span>'
                     ))
                     ->html()

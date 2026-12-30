@@ -3,6 +3,7 @@
 namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
@@ -70,7 +71,7 @@ class AcquirerResource extends Resource
                             )
                             ->columnSpan(['default' => 12, 'sm' => 4, 'lg' => 3]),
                         Forms\Components\TextInput::make('name')
-                            ->label('Administradora')
+                            ->label('Adquirente')
                             ->required()
                             ->maxLength(255)
                             ->unique(
@@ -129,7 +130,7 @@ class AcquirerResource extends Resource
                     ->dense()
                     ->columnSpanFull(),
                 Section::make('Taxas por tipo e parcelas')
-                    ->description('Cadastre a taxa percentual acordada por tipo de cartão e faixa de parcelas. No CSV, o sistema calcula a taxa real cobrada e compara com estas taxas.')
+                    ->description('Cadastre a taxa percentual acordada por tipo de cartão e faixa de parcelas e defina quem paga a taxa: o estabelecimento absorve ou o cliente paga. Ex.: Crédito 1 a 3x com taxa absorvida e 4 a 6x repassada ao cliente. O CSV e as vendas usam estas regras.')
                     ->schema([
                         Forms\Components\Repeater::make('fees')
                             ->label('Taxas cadastradas')
@@ -140,7 +141,7 @@ class AcquirerResource extends Resource
                                     ->default(CardPaymentMethod::Credit->value)
                                     ->required()
                                     ->native(false)
-                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
                                 Forms\Components\TextInput::make('installment_from')
                                     ->label('Parcelas de')
                                     ->numeric()
@@ -166,7 +167,14 @@ class AcquirerResource extends Resource
                                     ->formatStateUsing(fn (mixed $state): string => number_format((float) ($state ?? 0), 2, ',', '.'))
                                     ->dehydrateStateUsing(fn (mixed $state): float => self::normalizeFeePercent($state))
                                     ->rule('regex:/^\d{1,3}([.,]\d{1,2})?$/')
-                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
+                                Forms\Components\Select::make('fee_bearer')
+                                    ->label('Quem paga a taxa?')
+                                    ->options(CardFeeBearer::options())
+                                    ->default(CardFeeBearer::Merchant->value)
+                                    ->required()
+                                    ->native(false)
+                                    ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
                                 Forms\Components\Toggle::make('is_active')
                                     ->label('Cartão ativo')
                                     ->default(true)

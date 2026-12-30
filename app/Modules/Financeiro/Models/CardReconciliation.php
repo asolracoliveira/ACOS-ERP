@@ -5,8 +5,10 @@ namespace App\Modules\Financeiro\Models;
 use App\Models\User;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
+use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
+use App\Modules\Vendas\Models\Sale;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'company_id',
     'acquirer_id',
+    'sale_id',
     'sale_number',
     'payment_method',
     'emission_date',
@@ -25,6 +28,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'compensation_date',
     'gross_amount_cents',
     'fee_amount_cents',
+    'fee_bearer',
     'actual_fee_percent',
     'net_amount_cents',
     'status',
@@ -60,6 +64,7 @@ class CardReconciliation extends Model
     {
         return [
             'payment_method' => CardPaymentMethod::class,
+            'fee_bearer' => CardFeeBearer::class,
             'status' => CardReconciliationStatus::class,
             'emission_date' => 'date',
             'due_date' => 'date',
@@ -77,6 +82,11 @@ class CardReconciliation extends Model
     public function acquirer(): BelongsTo
     {
         return $this->belongsTo(Acquirer::class)->withTrashed();
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
     }
 
     public function reconciledBy(): BelongsTo

@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
+use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages;
@@ -28,6 +29,7 @@ use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -47,6 +49,15 @@ class SalesOrderResource extends Resource
     protected static ?string $modelLabel = 'Pedido de venda';
 
     protected static ?string $pluralModelLabel = 'Pedidos de venda';
+
+    public static function isCardPaymentMethod(mixed $paymentMethodId): bool
+    {
+        if (blank($paymentMethodId)) {
+            return false;
+        }
+
+        return PaymentMethod::query()->find($paymentMethodId)?->isCard() ?? false;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -99,7 +110,19 @@ class SalesOrderResource extends Resource
                                 : [])
                             ->searchable()
                             ->nullable()
+                            ->live()
                             ->native(false)
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\Select::make('acquirer_id')
+                            ->label('Adquirente')
+                            ->placeholder('Selecione o adquirente')
+                            ->options(fn (?SalesOrder $record = null): array => Acquirer::activeOptions($record?->acquirer))
+                            ->searchable()
+                            ->allowHtml()
+                            ->native(false)
+                            ->visible(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
+                            ->required(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
+                            ->helperText('Usado para gerar automaticamente as parcelas na Conciliação de cartões.')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('installments')
                             ->label('Parcelas')
@@ -136,7 +159,7 @@ class SalesOrderResource extends Resource
                         Forms\Components\Textarea::make('negotiation_notes')
                             ->label('Informações da negociação')
                             ->rows(3)
-                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 9]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                     ])
                     ->columns(12)
                     ->dense()
@@ -181,6 +204,12 @@ class SalesOrderResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('paymentMethod.name')
                     ->label('Forma de pagamento')
+                    ->placeholder('—')
+                    ->wrap()
+                    ->visibleFrom('2xl')
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('acquirer.name')
+                    ->label('Adquirente')
                     ->placeholder('—')
                     ->wrap()
                     ->visibleFrom('2xl')
@@ -236,10 +265,16 @@ class SalesOrderResource extends Resource
                         abort_unless((bool) auth()->user()?->can('confirm', $record), 403);
 
                         $sale = app(SaleService::class)->confirmOrder($record, auth()->user());
+                        $cardCount = $sale->cardReconciliations()->count();
+                        $body = sprintf('Venda #%04d gerada com sucesso.', $sale->number);
+
+                        if ($cardCount > 0) {
+                            $body .= " {$cardCount} parcela(s) enviada(s) para a Conciliação de cartões.";
+                        }
 
                         Notification::make()
                             ->title('Pedido confirmado')
-                            ->body(sprintf('Venda #%04d gerada com sucesso.', $sale->number))
+                            ->body($body)
                             ->success()
                             ->send();
                     }),

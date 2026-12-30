@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource;
@@ -18,13 +19,19 @@ use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource\Pages\L
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\AcquirerFee;
 use App\Modules\Financeiro\Models\CardReconciliation;
+use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Policies\AcquirerPolicy;
 use App\Modules\Financeiro\Policies\CardReconciliationPolicy;
 use App\Modules\Financeiro\Services\CardReconciliationImportService;
+use App\Modules\Financeiro\Services\CardReconciliationService;
+use App\Modules\Vendas\Enums\SaleItemType;
+use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages\CreateSalesOrder;
+use App\Modules\Vendas\Services\SaleService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -114,7 +121,7 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Novo adquirente')
             ->assertSeeText('Dados do adquirente')
             ->assertSeeText('Código')
-            ->assertSeeText('Administradora')
+            ->assertSeeText('Adquirente')
             ->assertSeeText('Ativo')
             ->assertSeeText('Parcelamento')
             ->assertSeeText('Limite de parcelas')
@@ -139,6 +146,7 @@ class CardReconciliationTest extends TestCase
                         'installment_from' => 1,
                         'installment_to' => 1,
                         'fee_percent' => '3,25',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
                         'is_active' => true,
                     ],
                     [
@@ -146,6 +154,7 @@ class CardReconciliationTest extends TestCase
                         'installment_from' => 1,
                         'installment_to' => 1,
                         'fee_percent' => '1,50',
+                        'fee_bearer' => CardFeeBearer::Customer->value,
                         'is_active' => true,
                     ],
                 ],
@@ -178,7 +187,9 @@ class CardReconciliationTest extends TestCase
         $this->assertNotNull($creditFee);
         $this->assertNotNull($debitFee);
         $this->assertSame('3.25', (string) $creditFee->fee_percent);
+        $this->assertSame(CardFeeBearer::Merchant, $creditFee->fee_bearer);
         $this->assertSame('1.50', (string) $debitFee->fee_percent);
+        $this->assertSame(CardFeeBearer::Customer, $debitFee->fee_bearer);
         $this->assertSame(1, $creditFee->installment_from);
         $this->assertSame(1, $creditFee->installment_to);
 
@@ -212,6 +223,7 @@ class CardReconciliationTest extends TestCase
                         'installment_from' => 2,
                         'installment_to' => 6,
                         'fee_percent' => '4,99',
+                        'fee_bearer' => CardFeeBearer::Customer->value,
                         'is_active' => true,
                     ],
                 ],
@@ -232,6 +244,7 @@ class CardReconciliationTest extends TestCase
         $this->assertSame(2, $updatedFee->installment_from);
         $this->assertSame(6, $updatedFee->installment_to);
         $this->assertSame('4.99', (string) $updatedFee->fee_percent);
+        $this->assertSame(CardFeeBearer::Customer, $updatedFee->fee_bearer);
         $this->assertSame([['code' => '001', 'description' => 'Visa']], $acquirer->brands);
 
         Livewire::test(EditAcquirer::class, ['record' => $acquirer->getRouteKey()])
@@ -616,6 +629,7 @@ class CardReconciliationTest extends TestCase
             'installment_from' => 1,
             'installment_to' => 1,
             'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
             'is_active' => true,
         ]);
         AcquirerFee::create([
@@ -624,6 +638,7 @@ class CardReconciliationTest extends TestCase
             'installment_from' => 2,
             'installment_to' => 6,
             'fee_percent' => 4.50,
+            'fee_bearer' => CardFeeBearer::Customer->value,
             'is_active' => true,
         ]);
         AcquirerFee::create([
@@ -632,6 +647,7 @@ class CardReconciliationTest extends TestCase
             'installment_from' => 1,
             'installment_to' => 1,
             'fee_percent' => 1.50,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
             'is_active' => true,
         ]);
 
@@ -688,6 +704,299 @@ class CardReconciliationTest extends TestCase
             ->assertSeeText('Igual à prevista');
     }
 
+    public function test_sale_confirmation_generates_card_reconciliation_with_absorbed_and_passed_fees(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $bin = $this->acquirer('Bin');
+        $bin->update(['allows_installments' => true, 'max_installments' => 12, 'repayment_days' => 30]);
+
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 3,
+            'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 4,
+            'installment_to' => 6,
+            'fee_percent' => 4.50,
+            'fee_bearer' => CardFeeBearer::Customer->value,
+            'is_active' => true,
+        ]);
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Debit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 1.50,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+
+        $customer = $company->customers()->create(['name' => 'Cliente Cartão', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $debit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Débito')->firstOrFail();
+        $pix = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'PIX')->firstOrFail();
+        $service = app(SaleService::class);
+
+        // Crédito 3x: até 3x o estabelecimento absorve a taxa de 3%.
+        $order3x = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $bin->id,
+            'issue_date' => '2026-12-20',
+            'installments' => 3,
+            'first_due_date' => '2027-01-10',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($order3x, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço 3x',
+            'quantity' => 1,
+            'unit_price_cents' => 30000,
+        ]);
+        $sale3x = $service->confirmOrder($order3x->refresh(), $admin);
+
+        $this->assertSame($bin->id, $sale3x->acquirer_id);
+        $records3x = CardReconciliation::query()->where('sale_id', $sale3x->id)->orderBy('installment_number')->get();
+        $this->assertCount(3, $records3x);
+        $this->assertSame([10000, 10000, 10000], $records3x->pluck('gross_amount_cents')->all());
+        $this->assertSame([300, 300, 300], $records3x->pluck('fee_amount_cents')->all());
+        $this->assertSame([9700, 9700, 9700], $records3x->pluck('net_amount_cents')->all());
+        $this->assertSame(['2027-01-10', '2027-02-09', '2027-03-11'], $records3x->map(fn (CardReconciliation $item): string => $item->due_date->toDateString())->all());
+        foreach ($records3x as $index => $record) {
+            $this->assertSame($bin->id, $record->acquirer_id);
+            $this->assertSame('1', $record->sale_number);
+            $this->assertSame($index + 1, $record->installment_number);
+            $this->assertSame(3, $record->total_installments);
+            $this->assertSame(CardPaymentMethod::Credit, $record->payment_method);
+            $this->assertSame(CardFeeBearer::Merchant, $record->fee_bearer);
+            $this->assertSame(CardReconciliationStatus::Pending, $record->status);
+            $this->assertSame("sale:{$sale3x->id}:".($index + 1), $record->external_reference);
+            $this->assertEqualsWithDelta(3.0, $record->actual_fee_percent, 0.0001);
+            $this->assertEqualsWithDelta(3.0, $record->expectedFeePercent(), 0.0001);
+            $this->assertSame(0, $record->feeDifferenceCents());
+        }
+
+        // Crédito 6x: de 4 a 6x o cliente paga a taxa de 4,5% (valor bruto majorado; líquido = parcela da venda).
+        $order6x = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $bin->id,
+            'issue_date' => '2026-12-21',
+            'installments' => 6,
+            'first_due_date' => '2027-01-20',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($order6x, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço 6x',
+            'quantity' => 1,
+            'unit_price_cents' => 60000,
+        ]);
+        $sale6x = $service->confirmOrder($order6x->refresh(), $admin);
+
+        $records6x = CardReconciliation::query()->where('sale_id', $sale6x->id)->orderBy('installment_number')->get();
+        $this->assertCount(6, $records6x);
+        $this->assertSame(60000, (int) $records6x->sum('net_amount_cents'));
+        $this->assertSame(62826, (int) $records6x->sum('gross_amount_cents'));
+        $this->assertSame(2826, (int) $records6x->sum('fee_amount_cents'));
+        foreach ($records6x as $record) {
+            $this->assertSame(10000, $record->net_amount_cents);
+            $this->assertSame(10471, $record->gross_amount_cents);
+            $this->assertSame(471, $record->fee_amount_cents);
+            $this->assertSame(CardFeeBearer::Customer, $record->fee_bearer);
+            $this->assertEqualsWithDelta(4.5, $record->expectedFeePercent(), 0.0001);
+            $this->assertSame(0, $record->feeDifferenceCents());
+        }
+
+        // Débito 1x: estabelecimento absorve 1,5%.
+        $orderDebit = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $debit->id,
+            'acquirer_id' => $bin->id,
+            'issue_date' => '2026-12-22',
+            'installments' => 1,
+            'first_due_date' => '2026-12-23',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($orderDebit, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço débito',
+            'quantity' => 1,
+            'unit_price_cents' => 5000,
+        ]);
+        $saleDebit = $service->confirmOrder($orderDebit->refresh(), $admin);
+        $debitRecord = CardReconciliation::query()->where('sale_id', $saleDebit->id)->firstOrFail();
+        $this->assertSame(5000, $debitRecord->gross_amount_cents);
+        $this->assertSame(75, $debitRecord->fee_amount_cents);
+        $this->assertSame(4925, $debitRecord->net_amount_cents);
+        $this->assertSame(CardFeeBearer::Merchant, $debitRecord->fee_bearer);
+        $this->assertEqualsWithDelta(1.5, $debitRecord->actual_fee_percent, 0.0001);
+
+        // Idempotência: gerar novamente não duplica.
+        $again = app(CardReconciliationService::class)->generateFromSale($sale3x->refresh());
+        $this->assertSame(0, $again['created']);
+        $this->assertSame(3, $again['skipped']);
+        $this->assertSame(10, CardReconciliation::query()->count());
+
+        // PIX não gera conciliação de cartões.
+        $orderPix = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $pix->id,
+            'issue_date' => '2026-12-23',
+            'installments' => 1,
+            'first_due_date' => '2026-12-23',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($orderPix, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço PIX',
+            'quantity' => 1,
+            'unit_price_cents' => 7000,
+        ]);
+        $salePix = $service->confirmOrder($orderPix->refresh(), $admin);
+        $this->assertSame(0, CardReconciliation::query()->where('sale_id', $salePix->id)->count());
+
+        $this->get("/admin/{$company->id}/sales/{$sale3x->id}")
+            ->assertOk()
+            ->assertSeeText('Conciliação de cartões')
+            ->assertSeeText('Estabelecimento (absorve)');
+
+        $this->get("/admin/{$company->id}/sales/{$sale6x->id}")
+            ->assertOk()
+            ->assertSeeText('Conciliação de cartões')
+            ->assertSeeText('Cliente (repassa)');
+
+        $this->get("/admin/{$company->id}/card-reconciliations")
+            ->assertOk()
+            ->assertSeeText('Absorvida')
+            ->assertSeeText('Repassada');
+    }
+
+    public function test_card_sale_requires_acquirer_and_respects_installment_limit(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $bin = $this->acquirer('Bin');
+        $bin->update(['allows_installments' => true, 'max_installments' => 6]);
+        $customer = $company->customers()->create(['name' => 'Cliente Validação', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $service = app(SaleService::class);
+
+        $orderWithoutAcquirer = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'issue_date' => '2026-12-20',
+            'installments' => 3,
+            'first_due_date' => '2027-01-10',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($orderWithoutAcquirer, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço sem adquirente',
+            'quantity' => 1,
+            'unit_price_cents' => 10000,
+        ]);
+
+        $this->assertValidationError(
+            fn () => $service->confirmOrder($orderWithoutAcquirer->refresh(), $admin),
+            'acquirer_id',
+        );
+
+        $orderTooMany = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $bin->id,
+            'issue_date' => '2026-12-20',
+            'installments' => 7,
+            'first_due_date' => '2027-01-10',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($orderTooMany, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço acima do limite',
+            'quantity' => 1,
+            'unit_price_cents' => 10000,
+        ]);
+
+        $this->assertValidationError(
+            fn () => $service->confirmOrder($orderTooMany->refresh(), $admin),
+            'installments',
+        );
+
+        $bin->update(['allows_installments' => false, 'max_installments' => 1]);
+        $orderNoInstallments = $service->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $bin->id,
+            'issue_date' => '2026-12-20',
+            'installments' => 2,
+            'first_due_date' => '2027-01-10',
+            'interval_days' => 30,
+        ]);
+        $service->addItem($orderNoInstallments, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço sem parcelamento',
+            'quantity' => 1,
+            'unit_price_cents' => 10000,
+        ]);
+
+        $this->assertValidationError(
+            fn () => $service->confirmOrder($orderNoInstallments->refresh(), $admin),
+            'installments',
+        );
+
+        $this->assertSame(0, CardReconciliation::query()->count());
+    }
+
+    public function test_sales_order_form_shows_acquirer_for_card_payment_and_requires_it(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $customer = $company->customers()->create(['name' => 'Cliente Formulário', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $bin = $this->acquirer('Bin');
+
+        Livewire::test(CreateSalesOrder::class)
+            ->assertFormFieldHidden('acquirer_id')
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+            ])
+            ->assertFormFieldVisible('acquirer_id')
+            ->call('create')
+            ->assertHasFormErrors(['acquirer_id']);
+
+        Livewire::test(CreateSalesOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+                'acquirer_id' => $bin->id,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('sales_orders', [
+            'company_id' => $company->id,
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $bin->id,
+        ]);
+    }
+
     public function test_card_reconciliation_is_scoped_by_company_and_policies_enforce_roles(): void
     {
         $company = Company::factory()->create();
@@ -737,6 +1046,16 @@ class CardReconciliationTest extends TestCase
         $this->assertTrue($cardPolicy->update($financeiro, $local));
         $this->assertFalse($cardPolicy->update($leitura, $local));
         $this->assertFalse($cardPolicy->update($admin, $foreign));
+    }
+
+    private function assertValidationError(callable $callback, string $key): void
+    {
+        try {
+            $callback();
+            $this->fail("Expected ValidationException for field [{$key}].");
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey($key, $exception->errors());
+        }
     }
 
     private function setUpTenant(Company $company, User $user): void

@@ -4,6 +4,8 @@ namespace App\Modules\Vendas\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\CardFeeBearer;
+use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Filament\Resources\SaleResource\Pages;
@@ -69,6 +71,9 @@ class SaleResource extends Resource
                         TextEntry::make('paymentMethod.name')
                             ->label('Forma de pagamento')
                             ->placeholder('—'),
+                        TextEntry::make('acquirer.name')
+                            ->label('Adquirente')
+                            ->placeholder('—'),
                         TextEntry::make('payment_terms')
                             ->label('Condições / prazos de pagamento')
                             ->placeholder('—'),
@@ -104,6 +109,40 @@ class SaleResource extends Resource
                             ->columnSpanFull(),
                     ])
                     ->columns(3),
+                Section::make('Conciliação de cartões')
+                    ->columnSpanFull()
+                    ->visible(fn (?Sale $record): bool => $record !== null && $record->cardReconciliations()->exists())
+                    ->schema([
+                        RepeatableEntry::make('cardReconciliations')
+                            ->hiddenLabel()
+                            ->schema([
+                                TextEntry::make('acquirer.name')
+                                    ->label('Adquirente')
+                                    ->placeholder('—'),
+                                TextEntry::make('installment_number')
+                                    ->label('Parcela')
+                                    ->formatStateUsing(fn (int|string $state, CardReconciliation $record): string => "{$state}/{$record->total_installments}"),
+                                TextEntry::make('due_date')
+                                    ->label('Vencimento')
+                                    ->date('d/m/Y'),
+                                TextEntry::make('gross_amount_cents')
+                                    ->label('Valor bruto')
+                                    ->money('BRL', divideBy: 100),
+                                TextEntry::make('fee_amount_cents')
+                                    ->label('Taxa')
+                                    ->money('BRL', divideBy: 100),
+                                TextEntry::make('actual_fee_percent')
+                                    ->label('Taxa real')
+                                    ->formatStateUsing(fn (mixed $state): string => number_format((float) $state, 2, ',', '.').'%'),
+                                TextEntry::make('fee_bearer')
+                                    ->label('Quem paga')
+                                    ->formatStateUsing(fn (?CardFeeBearer $state): string => $state?->label() ?? '—'),
+                                TextEntry::make('net_amount_cents')
+                                    ->label('Valor líquido')
+                                    ->money('BRL', divideBy: 100),
+                            ])
+                            ->columns(4),
+                    ]),
                 Section::make('Itens da venda')
                     ->columnSpanFull()
                     ->schema([

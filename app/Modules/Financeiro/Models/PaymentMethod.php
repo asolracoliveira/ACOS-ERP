@@ -5,6 +5,7 @@ namespace App\Modules\Financeiro\Models;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\PaymentMethodPurpose;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -180,6 +181,30 @@ class PaymentMethod extends Model
     /**
      * Indica se o meio de pagamento pode ser usado na direção informada.
      */
+    public function cardType(): ?CardPaymentMethod
+    {
+        $label = Str::lower(Str::ascii(trim(((string) $this->type).' '.((string) $this->name))));
+
+        if (! str_contains($label, 'cartao') && ! str_contains($label, 'card')) {
+            return null;
+        }
+
+        if (str_contains($label, 'debito') || str_contains($label, 'debit')) {
+            return CardPaymentMethod::Debit;
+        }
+
+        if (str_contains($label, 'credito') || str_contains($label, 'credit')) {
+            return CardPaymentMethod::Credit;
+        }
+
+        return null;
+    }
+
+    public function isCard(): bool
+    {
+        return $this->cardType() !== null;
+    }
+
     public function isAvailableFor(FinancialEntryDirection $direction): bool
     {
         $purpose = $this->purpose instanceof PaymentMethodPurpose

@@ -76,6 +76,7 @@ class EditAcquirer extends EditRecord
                 'installment_from' => $fee->installment_from,
                 'installment_to' => $fee->installment_to,
                 'fee_percent' => (float) $fee->fee_percent,
+                'fee_bearer' => $fee->fee_bearer?->value ?? 'merchant',
                 'is_active' => $fee->is_active,
             ])
             ->values()
@@ -141,6 +142,7 @@ class EditAcquirer extends EditRecord
                 'installment_from' => max(1, (int) ($row['installment_from'] ?? 1)),
                 'installment_to' => max(1, (int) ($row['installment_to'] ?? 1)),
                 'fee_percent' => AcquirerResource::normalizeFeePercent($row['fee_percent']),
+                'fee_bearer' => (string) ($row['fee_bearer'] ?? 'merchant'),
                 'is_active' => (bool) ($row['is_active'] ?? true),
             ])
             ->values()
