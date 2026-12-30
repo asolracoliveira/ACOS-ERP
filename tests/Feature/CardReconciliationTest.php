@@ -1336,6 +1336,70 @@ class CardReconciliationTest extends TestCase
             ->assertHasTableActionErrors(['file']);
     }
 
+    public function test_csv_import_handles_preamble_utf16_spreadsheet_detection_and_extra_aliases(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+        $bin = $this->acquirer('Bin');
+        $service = app(CardReconciliationImportService::class);
+
+        // Relatório com linhas de título antes do cabeçalho e aliases alternativos.
+        $csv = "Relatório de vendas - InfinitePay\n\n"
+            ."Data da transação;Tipo de pagamento;Data de vencimento;Valor bruto;Taxa;Bandeira;Adquirente;Número da transação\n"
+            ."29/12/2026;Crédito;29/01/2027;150,00;6,69;Mastercard;Bin;T-1\n";
+
+        $result = $service->importCsv($company, $csv, $admin);
+
+        $this->assertSame(1, $result['imported']);
+        $this->assertSame(0, $result['duplicates']);
+        $this->assertSame([], $result['errors']);
+
+        $record = CardReconciliation::query()->where('sale_number', 'T-1')->firstOrFail();
+        $this->assertSame($bin->id, $record->acquirer_id);
+        $this->assertSame(CardPaymentMethod::Credit, $record->payment_method);
+        $this->assertSame('2026-12-29', $record->emission_date->toDateString());
+        $this->assertSame('2027-01-29', $record->due_date->toDateString());
+        $this->assertSame(15000, $record->gross_amount_cents);
+        $this->assertSame(669, $record->fee_amount_cents);
+        $this->assertSame(CardBrand::query()->where('name', 'Mastercard')->value('id'), $record->card_brand_id);
+
+        // CSV salvo como UTF-16 LE (com BOM) e separado por tabulação.
+        $utf16 = "\xFF\xFE".mb_convert_encoding(
+            "Adquirente\tForma de Recebimento\tEmissão\tVencimento\tValor Bruto\tTaxa\tVenda\n"
+            ."Bin\tDébito\t30/12/2026\t31/12/2026\t200,00\t4,00\tT-2\n",
+            'UTF-16LE',
+            'UTF-8',
+        );
+        $utf16Result = $service->importCsv($company, $utf16, $admin);
+
+        $this->assertSame(1, $utf16Result['imported']);
+        $this->assertSame([], $utf16Result['errors']);
+
+        $utf16Record = CardReconciliation::query()->where('sale_number', 'T-2')->firstOrFail();
+        $this->assertSame(CardPaymentMethod::Debit, $utf16Record->payment_method);
+        $this->assertSame(20000, $utf16Record->gross_amount_cents);
+        $this->assertSame(400, $utf16Record->fee_amount_cents);
+
+        // Planilha XLSX/XLS renomeada para CSV gera erro claro.
+        try {
+            $service->importCsv($company, "PK\x03\x04conteudo-binario", $admin);
+            $this->fail('Era esperado erro para planilha disfarçada de CSV.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('planilha (XLSX/XLS)', $exception->getMessage());
+        }
+
+        // Cabeçalho não reconhecido mostra os cabeçalhos encontrados e o separador detectado.
+        try {
+            $service->importCsv($company, "Coluna A;Coluna B\n1;2\n", $admin);
+            $this->fail('Era esperado erro de colunas obrigatórias.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('Colunas obrigatórias ausentes no CSV', $exception->getMessage());
+            $this->assertStringContainsString('Cabeçalhos encontrados: Coluna A, Coluna B', $exception->getMessage());
+            $this->assertStringContainsString('Separador detectado: ;', $exception->getMessage());
+        }
+    }
+
     public function test_csv_import_parses_rows_deduplicates_and_reports_errors(): void
     {
         $company = Company::factory()->create();

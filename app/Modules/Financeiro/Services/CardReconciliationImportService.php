@@ -23,19 +23,19 @@ class CardReconciliationImportService
      * @var array<string, list<string>>
      */
     protected array $headerAliases = [
-        'acquirer' => ['adquirente', 'acquirer', 'operadora', 'credenciadora'],
-        'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'nsu'],
-        'payment_method' => ['forma de recebimento', 'forma recebimento', 'forma de pagamento', 'forma pagamento', 'modalidade', 'tipo', 'payment method'],
+        'acquirer' => ['adquirente', 'acquirer', 'operadora', 'credenciadora', 'maquininha', 'recebedor', 'subadquirente'],
+        'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'nsu', 'id da venda', 'codigo da venda', 'codigo venda', 'numero da transacao', 'numero transacao', 'id da transacao', 'id transacao', 'transaction id'],
+        'payment_method' => ['forma de recebimento', 'forma recebimento', 'forma de pagamento', 'forma pagamento', 'modalidade', 'tipo', 'payment method', 'meio de pagamento', 'meio pagamento', 'tipo de pagamento', 'tipo pagamento', 'tipo de transacao', 'tipo transacao', 'transaction type'],
         'card_brand' => ['bandeira', 'bandeira do cartao', 'bandeira cartao', 'card brand', 'card_brand', 'brand', 'rede', 'scheme'],
-        'emission_date' => ['emissao', 'data de emissao', 'data emissao', 'data da venda', 'data venda', 'emission date', 'emission_date'],
-        'due_date' => ['vencimento', 'data de vencimento', 'data vencimento', 'due date', 'due_date'],
-        'installment' => ['parcela', 'parcelas', 'installment', 'installment number'],
-        'total_installments' => ['total de parcelas', 'total parcelas', 'total installments', 'total_installments'],
-        'compensation_date' => ['compensacao', 'data de compensacao', 'data compensacao', 'compensation date', 'compensation_date'],
-        'gross_amount' => ['valor bruto', 'bruto', 'valor da venda', 'valor venda', 'valor', 'gross', 'gross amount', 'gross_amount'],
-        'fee_amount' => ['taxa', 'taxa real', 'taxa cobrada', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'mdr'],
-        'net_amount' => ['valor liquido', 'valor liquido a receber', 'liquido', 'valor recebido', 'net', 'net amount', 'net_amount'],
-        'notes' => ['observacoes', 'observacao', 'notas', 'notes', 'descricao'],
+        'emission_date' => ['emissao', 'data de emissao', 'data emissao', 'data da venda', 'data venda', 'emission date', 'emission_date', 'data', 'data da transacao', 'data transacao', 'data do pedido', 'data pedido', 'data de criacao', 'data criacao', 'created at', 'transaction date'],
+        'due_date' => ['vencimento', 'data de vencimento', 'data vencimento', 'due date', 'due_date', 'data prevista', 'data prevista de recebimento', 'data prevista recebimento'],
+        'installment' => ['parcela', 'parcelas', 'installment', 'installment number', 'parcela atual', 'numero da parcela', 'numero parcela', 'parcela numero'],
+        'total_installments' => ['total de parcelas', 'total parcelas', 'total installments', 'total_installments', 'parcelas totais', 'qtd de parcelas', 'qtd parcelas', 'quantidade de parcelas', 'quantidade parcelas'],
+        'compensation_date' => ['compensacao', 'data de compensacao', 'data compensacao', 'compensation date', 'compensation_date', 'data do pagamento', 'data pagamento', 'data de pagamento', 'data de recebimento', 'data recebimento', 'data de credito', 'data credito', 'data da liquidacao', 'data liquidacao', 'payment date', 'settlement date', 'pago em'],
+        'gross_amount' => ['valor bruto', 'bruto', 'valor da venda', 'valor venda', 'valor', 'gross', 'gross amount', 'gross_amount', 'valor total', 'valor da transacao', 'valor transacao', 'valor do pagamento', 'valor pagamento', 'valor original', 'total', 'valor bruto da venda', 'valor bruto venda'],
+        'fee_amount' => ['taxa', 'taxa real', 'taxa cobrada', 'valor da taxa', 'valor taxa', 'fee', 'fee amount', 'fee_amount', 'desconto', 'descontos', 'valor dos descontos', 'mdr', 'taxas', 'custo', 'custo da transacao', 'taxa da transacao', 'taxa r'],
+        'net_amount' => ['valor liquido', 'valor liquido a receber', 'liquido', 'valor recebido', 'net', 'net amount', 'net_amount', 'valor a receber', 'valor a receber liquido', 'valor creditado', 'valor de recebimento', 'valor recebimento', 'valor liquido da venda', 'valor liquido venda', 'total liquido', 'total a receber'],
+        'notes' => ['observacoes', 'observacao', 'notas', 'notes', 'descricao', 'detalhes', 'informacoes', 'informacoes adicionais', 'historico'],
     ];
 
     /**
@@ -57,10 +57,14 @@ class CardReconciliationImportService
      */
     public function importCsv(Company $company, string $content, ?User $user = null): array
     {
-        $content = preg_replace('/^\xEF\xBB\xBF/', '', $content) ?? $content;
+        $content = $this->normalizeCsvEncoding($content);
 
         if (trim($content) === '') {
             throw new InvalidArgumentException('Arquivo CSV vazio.');
+        }
+
+        if ($this->looksLikeSpreadsheet($content)) {
+            throw new InvalidArgumentException('O arquivo enviado parece ser uma planilha (XLSX/XLS), não um CSV. Exporte a planilha como CSV e envie novamente.');
         }
 
         $delimiter = $this->detectDelimiter($content);
@@ -73,14 +77,40 @@ class CardReconciliationImportService
         fwrite($stream, $content);
         rewind($stream);
 
-        $headerRow = fgetcsv($stream, 0, $delimiter);
+        $line = 0;
+        $sample = [];
 
-        if (! is_array($headerRow) || $headerRow === [null]) {
+        while (count($sample) < 50 && ($row = fgetcsv($stream, 0, $delimiter)) !== false) {
+            $line++;
+
+            if (! is_array($row) || $this->isEmptyRow($row)) {
+                continue;
+            }
+
+            $sample[] = ['line' => $line, 'row' => $row];
+        }
+
+        if ($sample === []) {
             fclose($stream);
             throw new InvalidArgumentException('Arquivo CSV sem cabeçalho.');
         }
 
-        $headerMap = $this->mapHeaders($headerRow);
+        $headerIndex = 0;
+        $bestScore = -1;
+        $headerMap = [];
+
+        foreach ($sample as $index => $item) {
+            $map = $this->mapHeaders($item['row']);
+            $score = count($map);
+
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $headerIndex = $index;
+                $headerMap = $map;
+            }
+        }
+
+        $headerRow = $sample[$headerIndex]['row'];
         $missing = [];
 
         foreach (['acquirer' => 'Adquirente', 'payment_method' => 'Forma de recebimento', 'emission_date' => 'Emissão', 'due_date' => 'Vencimento', 'gross_amount' => 'Valor bruto'] as $field => $label) {
@@ -95,7 +125,20 @@ class CardReconciliationImportService
 
         if ($missing !== []) {
             fclose($stream);
-            throw new InvalidArgumentException('Colunas obrigatórias ausentes no CSV: '.implode(', ', $missing).'.');
+
+            $foundHeaders = array_values(array_filter(
+                array_map(fn (mixed $header): string => trim((string) $header), $headerRow),
+                fn (string $header): bool => $header !== '',
+            ));
+
+            $delimiterLabel = $delimiter === "\t" ? 'tabulação' : $delimiter;
+            $foundText = $foundHeaders !== [] ? implode(', ', array_slice($foundHeaders, 0, 15)) : 'nenhum';
+
+            throw new InvalidArgumentException(
+                'Colunas obrigatórias ausentes no CSV: '.implode(', ', $missing)
+                .'. Cabeçalhos encontrados: '.$foundText
+                .'. Separador detectado: '.$delimiterLabel.'.'
+            );
         }
 
         $acquirerIndex = [];
@@ -120,15 +163,8 @@ class CardReconciliationImportService
         $imported = 0;
         $duplicates = 0;
         $errors = [];
-        $line = 1;
 
-        while (($row = fgetcsv($stream, 0, $delimiter)) !== false) {
-            $line++;
-
-            if (! is_array($row) || $this->isEmptyRow($row)) {
-                continue;
-            }
-
+        $processRow = function (array $row, int $rowLine) use ($company, $headerMap, $acquirers, $cardBrands, $user, &$imported, &$duplicates, &$errors): void {
             try {
                 $acquired = $this->parseRow($row, $headerMap, $acquirers, $cardBrands, $user);
 
@@ -146,10 +182,24 @@ class CardReconciliationImportService
                     $duplicates++;
                 }
             } catch (InvalidArgumentException $exception) {
-                $errors[] = "Linha {$line}: {$exception->getMessage()}";
+                $errors[] = "Linha {$rowLine}: {$exception->getMessage()}";
             } catch (Throwable $exception) {
-                $errors[] = "Linha {$line}: não foi possível importar o lançamento.";
+                $errors[] = "Linha {$rowLine}: não foi possível importar o lançamento.";
             }
+        };
+
+        foreach (array_slice($sample, $headerIndex + 1) as $item) {
+            $processRow($item['row'], $item['line']);
+        }
+
+        while (($row = fgetcsv($stream, 0, $delimiter)) !== false) {
+            $line++;
+
+            if (! is_array($row) || $this->isEmptyRow($row)) {
+                continue;
+            }
+
+            $processRow($row, $line);
         }
 
         fclose($stream);
@@ -422,23 +472,61 @@ class CardReconciliationImportService
         return $map;
     }
 
+    protected function normalizeCsvEncoding(string $content): string
+    {
+        if (str_starts_with($content, "\xFF\xFE")) {
+            return mb_convert_encoding(substr($content, 2), 'UTF-8', 'UTF-16LE');
+        }
+
+        if (str_starts_with($content, "\xFE\xFF")) {
+            return mb_convert_encoding(substr($content, 2), 'UTF-8', 'UTF-16BE');
+        }
+
+        return preg_replace('/^\xEF\xBB\xBF/', '', $content) ?? $content;
+    }
+
+    protected function looksLikeSpreadsheet(string $content): bool
+    {
+        return str_starts_with($content, "PK\x03\x04")
+            || str_starts_with($content, "\xD0\xCF\x11\xE0");
+    }
+
     protected function detectDelimiter(string $content): string
     {
-        $firstLine = strtok($content, "\r\n");
+        $lines = preg_split('/\r\n|\r|\n/', $content) ?: [];
+        $sample = [];
 
-        if ($firstLine === false) {
+        foreach ($lines as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            $sample[] = $line;
+
+            if (count($sample) >= 30) {
+                break;
+            }
+        }
+
+        $scores = [';' => 0, ',' => 0, "\t" => 0];
+
+        foreach ($sample as $line) {
+            $clean = preg_replace('/"(?:[^"]|"")*"/', '', $line) ?? $line;
+
+            foreach (array_keys($scores) as $delimiter) {
+                $scores[$delimiter] += substr_count($clean, $delimiter);
+            }
+        }
+
+        if ($scores[';'] > 0 && $scores[';'] >= $scores[','] && $scores[';'] >= $scores["\t"]) {
             return ';';
         }
 
-        $semicolons = substr_count($firstLine, ';');
-        $commas = substr_count($firstLine, ',');
-        $tabs = substr_count($firstLine, "\t");
-
-        if ($semicolons >= $commas && $semicolons >= $tabs) {
-            return ';';
+        if ($scores[','] > 0 && $scores[','] >= $scores["\t"]) {
+            return ',';
         }
 
-        return $tabs > $commas ? "\t" : ',';
+        return $scores["\t"] > 0 ? "\t" : ';';
     }
 
     protected function normalizeName(string $value): string
