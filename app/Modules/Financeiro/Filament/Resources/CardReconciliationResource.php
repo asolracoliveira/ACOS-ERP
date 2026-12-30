@@ -282,17 +282,19 @@ class CardReconciliationResource extends Resource
                         }
 
                         $difference = (int) $record->feeDifferenceCents();
-                        $differenceText = $difference === 0
+                        $roundingOnly = $record->hasRoundingOnlyFeeDifference();
+                        $differenceText = $roundingOnly
                             ? 'Igual à prevista'
                             : ($difference > 0 ? '+' : '-').'R$ '.Money::formatCents(abs($difference)).($difference > 0 ? ' acima' : ' abaixo');
-                        $differenceClass = $difference > 0
-                            ? ' acos-reconciliation-diff--danger'
-                            : ($difference < 0 ? ' acos-reconciliation-diff--success' : '');
+                        $differenceClass = $roundingOnly
+                            ? ''
+                            : ($difference > 0 ? ' acos-reconciliation-diff--danger' : ($difference < 0 ? ' acos-reconciliation-diff--success' : ''));
+                        $roundingTitle = $roundingOnly && $difference !== 0 ? ' title="Diferença considerada arredondamento de centavos"' : '';
 
                         return new HtmlString(
                             '<span class="acos-reconciliation-cell">'
                             .'<span class="acos-reconciliation-title">Prevista '.e(number_format($expected, 2, ',', '.')).'%</span>'
-                            .'<span class="acos-reconciliation-subtitle acos-reconciliation-diff'.$differenceClass.'">'.e($differenceText).'</span>'
+                            .'<span class="acos-reconciliation-subtitle acos-reconciliation-diff'.$differenceClass.'"'.$roundingTitle.'>'.e($differenceText).'</span>'
                             .'</span>'
                         );
                     })

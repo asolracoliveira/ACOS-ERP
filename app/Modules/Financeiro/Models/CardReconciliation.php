@@ -139,4 +139,11 @@ class CardReconciliation extends Model
 
         return $expected === null ? null : $this->fee_amount_cents - $expected;
     }
+
+    public function hasRoundingOnlyFeeDifference(int $toleranceCents = 1): bool
+    {
+        $difference = $this->feeDifferenceCents();
+
+        return $difference !== null && abs($difference) <= $toleranceCents;
+    }
 }

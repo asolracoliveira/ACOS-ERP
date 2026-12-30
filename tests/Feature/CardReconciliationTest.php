@@ -1407,6 +1407,18 @@ class CardReconciliationTest extends TestCase
         $this->setUpTenant($company, $admin);
 
         $infinitePay = $this->acquirer('InfinitePay');
+        $infinitePay->update(['allows_installments' => true, 'max_installments' => 12]);
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        $brandFee = AcquirerFee::create([
+            'acquirer_id' => $infinitePay->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 3,
+            'installment_to' => 3,
+            'fee_percent' => 6.12,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+        $brandFee->cardBrands()->attach($mastercard->id);
         $service = app(CardReconciliationImportService::class);
 
         $this->assertFileExists(public_path('templates/conciliacao-cartoes-modelo.csv'));
@@ -1442,6 +1454,14 @@ CSV;
         $this->assertStringContainsString('Plano: 1 Dia Útil', (string) $record->notes);
         $this->assertStringContainsString('Origem: InfiniteTap', (string) $record->notes);
         $this->assertStringContainsString('Dados adicionais: MV: ANTONIO CARLOS DE OLIVEIRA', (string) $record->notes);
+        $this->assertSame(-1, $record->feeDifferenceCents());
+        $this->assertTrue($record->hasRoundingOnlyFeeDifference());
+
+        $this->get("/admin/{$company->id}/card-reconciliations")
+            ->assertOk()
+            ->assertSeeText('Prevista 6,12%')
+            ->assertSeeText('Igual à prevista')
+            ->assertDontSeeText('-R$ 0,01 abaixo');
 
         $duplicate = $service->importCsv($company, $csv, $admin);
         $this->assertSame(0, $duplicate['imported']);
@@ -1481,6 +1501,54 @@ CSV;
             'sale_number' => '284854',
             'acquirer_id' => $infinitePay->id,
         ]);
+    }
+
+    public function test_card_reconciliation_comparison_treats_one_cent_difference_as_rounding(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $bin = $this->acquirer('Bin');
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+
+        $belowOneCent = $this->cardRecord($company, $bin, [
+            'sale_number' => 'ROUND-BELOW-1',
+            'gross_amount_cents' => 100000,
+            'fee_amount_cents' => 2999,
+        ]);
+        $aboveOneCent = $this->cardRecord($company, $bin, [
+            'sale_number' => 'ROUND-ABOVE-1',
+            'gross_amount_cents' => 100000,
+            'fee_amount_cents' => 3001,
+        ]);
+        $belowTwoCents = $this->cardRecord($company, $bin, [
+            'sale_number' => 'ROUND-BELOW-2',
+            'gross_amount_cents' => 100000,
+            'fee_amount_cents' => 2998,
+        ]);
+
+        $this->assertSame(-1, $belowOneCent->feeDifferenceCents());
+        $this->assertSame(1, $aboveOneCent->feeDifferenceCents());
+        $this->assertSame(-2, $belowTwoCents->feeDifferenceCents());
+        $this->assertTrue($belowOneCent->hasRoundingOnlyFeeDifference());
+        $this->assertTrue($aboveOneCent->hasRoundingOnlyFeeDifference());
+        $this->assertFalse($belowTwoCents->hasRoundingOnlyFeeDifference());
+
+        $this->get("/admin/{$company->id}/card-reconciliations")
+            ->assertOk()
+            ->assertSeeText('Igual à prevista')
+            ->assertDontSeeText('-R$ 0,01 abaixo')
+            ->assertDontSeeText('+R$ 0,01 acima')
+            ->assertSeeText('-R$ 0,02 abaixo');
     }
 
     public function test_csv_import_parses_rows_deduplicates_and_reports_errors(): void
