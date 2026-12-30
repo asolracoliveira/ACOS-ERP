@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'acquirer_id',
@@ -48,6 +49,14 @@ class AcquirerFee extends Model
     public function acquirer(): BelongsTo
     {
         return $this->belongsTo(Acquirer::class);
+    }
+
+    public function cardBrands(): BelongsToMany
+    {
+        return $this->belongsToMany(CardBrand::class, 'acquirer_fee_card_brand')
+            ->withTrashed()
+            ->withTimestamps()
+            ->orderBy('card_brands.name');
     }
 
     public function rangeLabel(): string

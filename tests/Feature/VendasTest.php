@@ -7,6 +7,7 @@ use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\AcquirerBrand;
+use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource;
@@ -216,6 +217,7 @@ class VendasTest extends TestCase
             'max_installments' => 3,
         ]);
         $serviceLayer = app(SaleService::class);
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
 
         $order = $serviceLayer->createOrder($company, [
             'customer_id' => $customer->id,
@@ -223,6 +225,7 @@ class VendasTest extends TestCase
             'expected_delivery_date' => '2027-01-15',
             'payment_method_id' => $paymentMethod->id,
             'acquirer_id' => $acquirer->id,
+            'card_brand_id' => $visa->id,
             'payment_terms' => '3x sem juros',
             'installments' => 3,
             'first_due_date' => '2027-01-27',
@@ -310,6 +313,8 @@ class VendasTest extends TestCase
             ->assertOk()
             ->assertSeeText('Dados da venda')
             ->assertSeeText('Condições da negociação')
+            ->assertSeeText('Bandeira')
+            ->assertSeeText('Visa')
             ->assertSeeText('3x sem juros')
             ->assertSeeText('3x')
             ->assertSeeText('Entrega combinada para 15/01.')
@@ -366,11 +371,13 @@ class VendasTest extends TestCase
         );
 
         $creditCard = $company->paymentMethods()->where('name', 'Cartão de Crédito')->firstOrFail();
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
 
         $order = app(SaleService::class)->createOrder($company, [
             'customer_id' => $customer->id,
             'issue_date' => '2026-12-27',
             'payment_method_id' => $creditCard->id,
+            'card_brand_id' => $visa->id,
         ]);
 
         $this->assertSame($creditCard->id, $order->payment_method_id);

@@ -88,7 +88,7 @@ class Acquirer extends Model
         return $this->hasMany(AcquirerFee::class)->orderBy('card_type')->orderBy('installment_from')->orderBy('installment_to');
     }
 
-    public function feeFor(CardPaymentMethod $cardType, int $installments): ?AcquirerFee
+    public function feeFor(CardPaymentMethod $cardType, int $installments, CardBrand|string|null $cardBrand = null): ?AcquirerFee
     {
         $installments = max(1, $installments);
 
@@ -97,11 +97,24 @@ class Acquirer extends Model
         }
 
         $fees = $this->relationLoaded('fees') ? $this->fees : $this->fees()->get();
+        $fees->loadMissing('cardBrands');
 
-        return $fees->first(fn (AcquirerFee $fee): bool => $fee->is_active
+        $matching = $fees->filter(fn (AcquirerFee $fee): bool => $fee->is_active
             && $fee->card_type === $cardType
             && $installments >= $fee->installment_from
             && $installments <= $fee->installment_to);
+
+        $brandId = $cardBrand instanceof CardBrand ? $cardBrand->getKey() : $cardBrand;
+
+        if (filled($brandId)) {
+            $brandFee = $matching->first(fn (AcquirerFee $fee): bool => $fee->cardBrands->contains('id', $brandId));
+
+            if ($brandFee !== null) {
+                return $brandFee;
+            }
+        }
+
+        return $matching->first(fn (AcquirerFee $fee): bool => $fee->cardBrands->isEmpty());
     }
 
     public function logoUrl(): ?string

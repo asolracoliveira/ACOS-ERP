@@ -39,6 +39,7 @@ use App\Modules\Financeiro\Services\CardReconciliationService;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages\CreateSalesOrder;
 use App\Modules\Vendas\Services\SaleService;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -632,6 +633,392 @@ class CardReconciliationTest extends TestCase
             ->assertOk()
             ->assertSeeText('PIX')
             ->assertSeeText('PIX-1');
+    }
+
+    public function test_acquirer_fees_are_specific_by_card_brand_with_generic_fallback_and_edit_sync(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = AcquirerBrand::query()->where('name', 'InfinitePay')->firstOrFail();
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        $elo = CardBrand::query()->where('name', 'Elo')->firstOrFail();
+        $amex = CardBrand::query()->where('name', 'American Express')->firstOrFail();
+
+        Livewire::test(CreateAcquirer::class)
+            ->fillForm([
+                'acquirer_brand_id' => $infinitePay->id,
+                'name' => 'InfinitePay Inicial',
+                'code' => '13',
+                'is_active' => true,
+                'allows_installments' => true,
+                'max_installments' => 12,
+                'repayment_days' => 30,
+                'fees' => [
+                    [
+                        'card_type' => CardPaymentMethod::Pix->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '0,00',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Debit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '1,37',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$visa->id, $mastercard->id],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Debit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '2,58',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$elo->id, $amex->id],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '3,15',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$visa->id, $mastercard->id],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '4,91',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$elo->id, $amex->id],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 3,
+                        'installment_to' => 3,
+                        'fee_percent' => '9,00',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [],
+                    ],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $acquirer = Acquirer::query()->where('name', 'InfinitePay Inicial')->firstOrFail();
+
+        $debitVisa = $acquirer->fees()->where('card_type', CardPaymentMethod::Debit->value)->where('installment_from', 1)->get()->first(fn (AcquirerFee $fee): bool => (string) $fee->fee_percent === '1.37');
+        $this->assertNotNull($debitVisa);
+        $this->assertSame(['Mastercard', 'Visa'], $debitVisa->cardBrands()->pluck('name')->all());
+
+        $creditVisa = $acquirer->feeFor(CardPaymentMethod::Credit, 1, $visa);
+        $creditMaster = $acquirer->feeFor(CardPaymentMethod::Credit, 1, $mastercard);
+        $creditElo = $acquirer->feeFor(CardPaymentMethod::Credit, 1, $elo);
+        $creditAmex = $acquirer->feeFor(CardPaymentMethod::Credit, 1, $amex);
+        $this->assertNotNull($creditVisa);
+        $this->assertNotNull($creditMaster);
+        $this->assertNotNull($creditElo);
+        $this->assertNotNull($creditAmex);
+        $this->assertSame('3.15', (string) $creditVisa->fee_percent);
+        $this->assertSame('3.15', (string) $creditMaster->fee_percent);
+        $this->assertSame('4.91', (string) $creditElo->fee_percent);
+        $this->assertSame('4.91', (string) $creditAmex->fee_percent);
+        $this->assertTrue($creditVisa->is($creditMaster));
+        $this->assertTrue($creditElo->is($creditAmex));
+
+        // Sem taxa específica para 3x, usa a taxa genérica (sem bandeiras).
+        $fallback = $acquirer->feeFor(CardPaymentMethod::Credit, 3, $visa);
+        $this->assertNotNull($fallback);
+        $this->assertSame('9.00', (string) $fallback->fee_percent);
+        $this->assertTrue($fallback->cardBrands->isEmpty());
+
+        $this->assertNull($acquirer->feeFor(CardPaymentMethod::Credit, 2, $visa));
+
+        // Débito: Elo usa a linha dele (2,58), não a de Visa/Mastercard.
+        $debitElo = $acquirer->feeFor(CardPaymentMethod::Debit, 1, $elo);
+        $this->assertNotNull($debitElo);
+        $this->assertSame('2.58', (string) $debitElo->fee_percent);
+
+        // PIX é genérico (todas as bandeiras).
+        $pix = $acquirer->feeFor(CardPaymentMethod::Pix, 1, $visa);
+        $this->assertNotNull($pix);
+        $this->assertSame('0.00', (string) $pix->fee_percent);
+        $this->assertTrue($pix->cardBrands->isEmpty());
+
+        // Edição: bandeiras da taxa são preenchidas e sincronizadas ao salvar.
+        Livewire::test(EditAcquirer::class, ['record' => $acquirer->getRouteKey()])
+            ->fillForm([
+                'acquirer_brand_id' => $infinitePay->id,
+                'name' => 'InfinitePay Inicial',
+                'code' => '13',
+                'is_active' => true,
+                'allows_installments' => true,
+                'max_installments' => 12,
+                'repayment_days' => 30,
+                'fees' => [
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 1,
+                        'fee_percent' => '3,99',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$elo->id],
+                    ],
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $acquirer->refresh();
+        $editedFee = $acquirer->fees()->firstOrFail();
+        $this->assertSame('3.99', (string) $editedFee->fee_percent);
+        $this->assertSame(['Elo'], $editedFee->cardBrands()->pluck('name')->all());
+        $this->assertNotNull($acquirer->feeFor(CardPaymentMethod::Credit, 1, $elo));
+        $this->assertNull($acquirer->feeFor(CardPaymentMethod::Credit, 1, $visa));
+        $this->assertNull($acquirer->feeFor(CardPaymentMethod::Credit, 1));
+    }
+
+    public function test_acquirer_fee_overlap_validation_and_generate_installments_modal(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = AcquirerBrand::query()->where('name', 'InfinitePay')->firstOrFail();
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        $elo = CardBrand::query()->where('name', 'Elo')->firstOrFail();
+
+        $baseForm = [
+            'acquirer_brand_id' => $infinitePay->id,
+            'name' => 'InfinitePay Gerar',
+            'code' => '13',
+            'is_active' => true,
+            'allows_installments' => true,
+            'max_installments' => 12,
+            'repayment_days' => 30,
+        ];
+
+        // Faixas sobrepostas para o mesmo tipo e mesma bandeira são bloqueadas.
+        Livewire::test(CreateAcquirer::class)
+            ->fillForm($baseForm + [
+                'fees' => [
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 2,
+                        'fee_percent' => '3,00',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$visa->id],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 2,
+                        'installment_to' => 3,
+                        'fee_percent' => '4,00',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$visa->id],
+                    ],
+                ],
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['fees']);
+
+        $this->assertDatabaseMissing('acquirers', ['name' => 'InfinitePay Gerar']);
+
+        // Botão "Gerar parcelas (1x a 12x)": pré-preenche o repeater e salva as linhas.
+        Livewire::test(CreateAcquirer::class)
+            ->fillForm($baseForm)
+            ->callAction(
+                TestAction::make('generateInstallments')->schemaComponent('fees-section'),
+                data: [
+                    'card_type' => CardPaymentMethod::Credit->value,
+                    'card_brands' => [$visa->id, $mastercard->id],
+                    'fee_bearer' => CardFeeBearer::Merchant->value,
+                    'is_active' => true,
+                    'rate_1' => '3,15',
+                    'rate_2' => '5,39',
+                    'rate_3' => '6,12',
+                    'rate_4' => '6,85',
+                    'rate_5' => '7,57',
+                    'rate_6' => '8,28',
+                    'rate_7' => '8,99',
+                    'rate_8' => '9,69',
+                    'rate_9' => '10,38',
+                    'rate_10' => '11,06',
+                    'rate_11' => '11,74',
+                    'rate_12' => '12,40',
+                ],
+            )
+            ->assertHasNoFormErrors()
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $acquirer = Acquirer::query()->where('name', 'InfinitePay Gerar')->firstOrFail();
+        $creditFees = $acquirer->fees()->where('card_type', CardPaymentMethod::Credit->value)->orderBy('installment_from')->get();
+
+        $this->assertCount(12, $creditFees);
+        $this->assertSame(range(1, 12), $creditFees->pluck('installment_from')->all());
+        $this->assertSame(range(1, 12), $creditFees->pluck('installment_to')->all());
+        $this->assertSame(
+            ['3.15', '5.39', '6.12', '6.85', '7.57', '8.28', '8.99', '9.69', '10.38', '11.06', '11.74', '12.40'],
+            $creditFees->map(fn (AcquirerFee $fee): string => (string) $fee->fee_percent)->all(),
+        );
+        foreach ($creditFees as $fee) {
+            $this->assertSame(['Mastercard', 'Visa'], $fee->cardBrands()->pluck('name')->all());
+        }
+
+        // Faixas sobrepostas com bandeiras diferentes são permitidas (Visa x Elo).
+        Livewire::test(CreateAcquirer::class)
+            ->fillForm(array_merge($baseForm, ['name' => 'InfinitePay Bandeiras']) + [
+                'fees' => [
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 2,
+                        'fee_percent' => '3,00',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$visa->id],
+                    ],
+                    [
+                        'card_type' => CardPaymentMethod::Credit->value,
+                        'installment_from' => 1,
+                        'installment_to' => 2,
+                        'fee_percent' => '4,00',
+                        'fee_bearer' => CardFeeBearer::Merchant->value,
+                        'is_active' => true,
+                        'cardBrands' => [$elo->id],
+                    ],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $branded = Acquirer::query()->where('name', 'InfinitePay Bandeiras')->firstOrFail();
+        $this->assertSame(2, $branded->fees()->count());
+    }
+
+    public function test_reconciliation_and_sale_generation_use_brand_specific_fee_with_generic_fallback(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $bin = $this->acquirer('Bin');
+        $bin->update(['allows_installments' => true, 'max_installments' => 12, 'repayment_days' => 30]);
+
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
+        $elo = CardBrand::query()->where('name', 'Elo')->firstOrFail();
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+
+        AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+
+        $visaFee = AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 4.00,
+            'fee_bearer' => CardFeeBearer::Customer->value,
+            'is_active' => true,
+        ]);
+        $visaFee->cardBrands()->attach($visa->id);
+
+        $eloFee = AcquirerFee::create([
+            'acquirer_id' => $bin->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 1,
+            'fee_percent' => 5.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+        $eloFee->cardBrands()->attach($elo->id);
+
+        $bin->refresh()->load('fees.cardBrands');
+
+        $visaRecord = $this->cardRecord($company, $bin, [
+            'card_brand_id' => $visa->id,
+            'sale_number' => 'FEE-VISA',
+            'gross_amount_cents' => 100000,
+            'fee_amount_cents' => 4000,
+        ]);
+        $this->assertEqualsWithDelta(4.0, $visaRecord->expectedFeePercent(), 0.0001);
+        $this->assertSame(0, $visaRecord->feeDifferenceCents());
+
+        $eloRecord = $this->cardRecord($company, $bin, [
+            'card_brand_id' => $elo->id,
+            'sale_number' => 'FEE-ELO',
+            'gross_amount_cents' => 100000,
+            'fee_amount_cents' => 5000,
+        ]);
+        $this->assertEqualsWithDelta(5.0, $eloRecord->expectedFeePercent(), 0.0001);
+        $this->assertSame(0, $eloRecord->feeDifferenceCents());
+
+        $masterRecord = $this->cardRecord($company, $bin, [
+            'card_brand_id' => $mastercard->id,
+            'sale_number' => 'FEE-MASTER',
+            'gross_amount_cents' => 100000,
+            'fee_amount_cents' => 3000,
+        ]);
+        $this->assertEqualsWithDelta(3.0, $masterRecord->expectedFeePercent(), 0.0001);
+        $this->assertSame(0, $masterRecord->feeDifferenceCents());
+
+        $customer = $company->customers()->create(['name' => 'Cliente Taxa por Bandeira', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $saleService = app(SaleService::class);
+
+        $order = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $bin->id,
+            'card_brand_id' => $visa->id,
+            'issue_date' => '2026-12-30',
+            'installments' => 1,
+            'first_due_date' => '2027-01-30',
+            'interval_days' => 30,
+        ]);
+        $saleService->addItem($order, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço taxa Visa',
+            'quantity' => 1,
+            'unit_price_cents' => 10000,
+        ]);
+        $sale = $saleService->confirmOrder($order->refresh(), $admin);
+
+        $this->assertSame($visa->id, $sale->card_brand_id);
+
+        $record = CardReconciliation::query()->where('sale_id', $sale->id)->firstOrFail();
+        $this->assertSame($visa->id, $record->card_brand_id);
+        $this->assertSame(10417, $record->gross_amount_cents);
+        $this->assertSame(417, $record->fee_amount_cents);
+        $this->assertSame(10000, $record->net_amount_cents);
+        $this->assertSame(CardFeeBearer::Customer, $record->fee_bearer);
+        $this->assertEqualsWithDelta(4.0, $record->expectedFeePercent(), 0.0001);
+        $this->assertSame(0, $record->feeDifferenceCents());
     }
 
     public function test_card_reconciliation_follows_layout_and_crud_with_calculated_net_and_actual_rate(): void
@@ -1420,11 +1807,13 @@ class CardReconciliationTest extends TestCase
         $bin->update(['allows_installments' => true, 'max_installments' => 6]);
         $customer = $company->customers()->create(['name' => 'Cliente Validação', 'is_active' => true]);
         $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $visa = CardBrand::query()->where('name', 'Visa')->firstOrFail();
         $service = app(SaleService::class);
 
         $orderWithoutAcquirer = $service->createOrder($company, [
             'customer_id' => $customer->id,
             'payment_method_id' => $credit->id,
+            'card_brand_id' => $visa->id,
             'issue_date' => '2026-12-20',
             'installments' => 3,
             'first_due_date' => '2027-01-10',
@@ -1446,6 +1835,7 @@ class CardReconciliationTest extends TestCase
             'customer_id' => $customer->id,
             'payment_method_id' => $credit->id,
             'acquirer_id' => $bin->id,
+            'card_brand_id' => $visa->id,
             'issue_date' => '2026-12-20',
             'installments' => 7,
             'first_due_date' => '2027-01-10',
@@ -1468,6 +1858,7 @@ class CardReconciliationTest extends TestCase
             'customer_id' => $customer->id,
             'payment_method_id' => $credit->id,
             'acquirer_id' => $bin->id,
+            'card_brand_id' => $visa->id,
             'issue_date' => '2026-12-20',
             'installments' => 2,
             'first_due_date' => '2027-01-10',
@@ -1483,6 +1874,16 @@ class CardReconciliationTest extends TestCase
         $this->assertValidationError(
             fn () => $service->confirmOrder($orderNoInstallments->refresh(), $admin),
             'installments',
+        );
+
+        $this->assertValidationError(
+            fn () => $service->createOrder($company, [
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+                'acquirer_id' => $bin->id,
+                'issue_date' => '2026-12-20',
+            ]),
+            'card_brand_id',
         );
 
         $this->assertValidationError(
@@ -1551,7 +1952,7 @@ class CardReconciliationTest extends TestCase
             ->assertFormFieldVisible('acquirer_id')
             ->assertFormFieldVisible('card_brand_id')
             ->call('create')
-            ->assertHasFormErrors(['acquirer_id']);
+            ->assertHasFormErrors(['acquirer_id', 'card_brand_id']);
 
         Livewire::test(CreateSalesOrder::class)
             ->fillForm([

@@ -137,7 +137,8 @@ class SalesOrderResource extends Resource
                             ->allowHtml()
                             ->native(false)
                             ->visible(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
-                            ->helperText('Opcional — usada na Conciliação de cartões.')
+                            ->required(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
+                            ->helperText('Usada para definir a taxa e a bandeira nas parcelas da Conciliação de cartões.')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('installments')
                             ->label('Parcelas')

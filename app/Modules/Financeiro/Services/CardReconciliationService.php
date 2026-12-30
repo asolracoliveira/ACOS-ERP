@@ -108,7 +108,7 @@ class CardReconciliationService
             ? CarbonImmutable::instance($sale->first_due_date)
             : $emissionDate;
 
-        $rule = $acquirer->feeFor($cardType, $totalInstallments);
+        $rule = $acquirer->feeFor($cardType, $totalInstallments, $sale->card_brand_id);
         $rate = $rule !== null ? (float) $rule->fee_percent : null;
         $bearer = $rule?->fee_bearer;
 

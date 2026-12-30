@@ -117,7 +117,7 @@ class CardReconciliation extends Model
 
     public function expectedFeePercent(): ?float
     {
-        $fee = $this->acquirer?->feeFor($this->payment_method, $this->total_installments);
+        $fee = $this->acquirer?->feeFor($this->payment_method, $this->total_installments, $this->card_brand_id);
 
         return $fee !== null ? (float) $fee->fee_percent : null;
     }

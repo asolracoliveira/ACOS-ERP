@@ -43,7 +43,7 @@ class SaleService
             $seller = $this->resolveSeller($company, $data['seller_id'] ?? null);
             $paymentMethod = $this->resolvePaymentMethod($company, $data['payment_method_id'] ?? null);
             $acquirer = $this->resolveAcquirer($company, $data['acquirer_id'] ?? null);
-            $cardBrand = $paymentMethod?->isCard() ? $this->resolveCardBrand($data['card_brand_id'] ?? null) : null;
+            $cardBrand = $paymentMethod?->isCard() ? $this->resolveCardBrand($data['card_brand_id'] ?? null, required: true) : null;
             $status = $this->enumValue(
                 SalesOrderStatus::class,
                 $data['status'] ?? SalesOrderStatus::Orcamento->value,
@@ -197,7 +197,7 @@ class SaleService
             $company = Company::query()->findOrFail($locked->company_id);
             $paymentMethod = $this->resolvePaymentMethod($company, $locked->payment_method_id, required: true);
             $acquirer = $this->resolveAcquirer($company, $locked->acquirer_id, required: $paymentMethod->isCard());
-            $cardBrand = $paymentMethod->isCard() ? $this->resolveCardBrand($locked->card_brand_id) : null;
+            $cardBrand = $paymentMethod->isCard() ? $this->resolveCardBrand($locked->card_brand_id, required: true) : null;
             $items = $locked->items()->get();
 
             if ($items->isEmpty()) {
@@ -482,9 +482,15 @@ class SaleService
     /**
      * @throws ValidationException
      */
-    protected function resolveCardBrand(mixed $id): ?CardBrand
+    protected function resolveCardBrand(mixed $id, bool $required = false): ?CardBrand
     {
         if (blank($id)) {
+            if ($required) {
+                throw ValidationException::withMessages([
+                    'card_brand_id' => 'Selecione a bandeira para vendas no cartão.',
+                ]);
+            }
+
             return null;
         }
 

@@ -34,6 +34,11 @@ class CardBrand extends Model
         return $this->belongsToMany(Acquirer::class, 'acquirer_card_brand')->withTimestamps();
     }
 
+    public function acquirerFees(): BelongsToMany
+    {
+        return $this->belongsToMany(AcquirerFee::class, 'acquirer_fee_card_brand')->withTimestamps();
+    }
+
     /**
      * @return array<string, string>
      */

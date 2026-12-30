@@ -9,6 +9,7 @@ use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\AcquirerBrand;
 use App\Modules\Financeiro\Models\CardBrand;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -19,15 +20,19 @@ use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 
 class AcquirerResource extends Resource
@@ -55,6 +60,89 @@ class AcquirerResource extends Resource
         }
 
         return round((float) $raw, 2);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function normalizeCardBrandIds(mixed $value): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            is_array($value) ? $value : [],
+            fn (mixed $id): bool => is_string($id) && $id !== '',
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return CardBrand::withTrashed()
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->values()
+            ->all();
+    }
+
+    public static function validateFeeOverlaps(mixed $value, callable $fail): void
+    {
+        $rows = [];
+
+        foreach (is_array($value) ? $value : [] as $row) {
+            if (! is_array($row) || blank($row['card_type'] ?? null) || blank($row['fee_percent'] ?? null)) {
+                continue;
+            }
+
+            $from = max(1, (int) ($row['installment_from'] ?? 1));
+            $to = max($from, (int) ($row['installment_to'] ?? $from));
+            $brands = static::normalizeCardBrandIds($row['cardBrands'] ?? []);
+            sort($brands);
+
+            $rows[] = [
+                'type' => (string) $row['card_type'],
+                'from' => $from,
+                'to' => $to,
+                'brands' => $brands,
+            ];
+        }
+
+        foreach ($rows as $i => $a) {
+            foreach ($rows as $j => $b) {
+                if ($j <= $i || $a['type'] !== $b['type']) {
+                    continue;
+                }
+
+                if ($a['to'] < $b['from'] || $b['to'] < $a['from']) {
+                    continue;
+                }
+
+                $bothGeneric = $a['brands'] === [] && $b['brands'] === [];
+                $sameSpecificBrand = $a['brands'] !== [] && $b['brands'] !== [] && array_intersect($a['brands'], $b['brands']) !== [];
+
+                if ($bothGeneric || $sameSpecificBrand) {
+                    $fail('Já existe taxa para o mesmo tipo e bandeira sobrepondo o intervalo de parcelas '.max($a['from'], $b['from']).' a '.min($a['to'], $b['to']).'.');
+
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * @return array<int, Forms\Components\TextInput>
+     */
+    protected static function generationRateInputs(): array
+    {
+        $inputs = [];
+
+        for ($installment = 1; $installment <= 12; $installment++) {
+            $inputs[] = Forms\Components\TextInput::make("rate_{$installment}")
+                ->label("{$installment}x")
+                ->placeholder('0,00')
+                ->rule('regex:/^\d{1,3}([.,]\d{1,2})?$/');
+        }
+
+        return $inputs;
     }
 
     public static function form(Schema $schema): Schema
@@ -163,7 +251,121 @@ class AcquirerResource extends Resource
                     ->dense()
                     ->columnSpanFull(),
                 Section::make('Taxas por tipo e parcelas')
-                    ->description('Cadastre a taxa percentual acordada por tipo — Crédito, Débito ou PIX da maquininha — e faixa de parcelas e defina quem paga a taxa: o estabelecimento absorve ou o cliente paga. Ex.: Crédito 1 a 3x com taxa absorvida e 4 a 6x repassada ao cliente. O CSV e as vendas usam estas regras.')
+                    ->key('fees-section')
+                    ->description('Cadastre a taxa percentual acordada por tipo — Crédito, Débito ou PIX da maquininha —, bandeiras e faixa de parcelas; defina também quem paga a taxa: o estabelecimento absorve ou o cliente paga. Linhas sem bandeira valem para todas as bandeiras e são usadas como fallback quando não houver taxa específica da bandeira. Use “Gerar parcelas (1x a 12x)” para criar rapidamente uma linha por parcela. O CSV e as vendas usam estas regras.')
+                    ->headerActions([
+                        Action::make('generateInstallments')
+                            ->label('Gerar parcelas (1x a 12x)')
+                            ->icon('heroicon-o-squares-2x2')
+                            ->color('gray')
+                            ->modalHeading('Gerar parcelas 1x a 12x')
+                            ->modalDescription('Preencha a taxa de cada parcela desejada. Parcelas em branco não serão geradas; linhas existentes com o mesmo tipo, bandeiras e parcela serão substituídas.')
+                            ->modalSubmitActionLabel('Gerar taxas')
+                            ->modalWidth(Width::ThreeExtraLarge)
+                            ->schema([
+                                Grid::make(2)
+                                    ->schema([
+                                        Forms\Components\Select::make('card_type')
+                                            ->label('Tipo')
+                                            ->options(CardPaymentMethod::options())
+                                            ->default(CardPaymentMethod::Credit->value)
+                                            ->required()
+                                            ->native(false),
+                                        Forms\Components\Select::make('card_brands')
+                                            ->label('Bandeiras')
+                                            ->multiple()
+                                            ->options(fn (): array => CardBrand::activeOptions())
+                                            ->allowHtml()
+                                            ->searchable()
+                                            ->preload()
+                                            ->native(false)
+                                            ->helperText('Deixe vazio para gerar para todas as bandeiras.'),
+                                        Forms\Components\Select::make('fee_bearer')
+                                            ->label('Quem paga a taxa?')
+                                            ->options(CardFeeBearer::options())
+                                            ->default(CardFeeBearer::Merchant->value)
+                                            ->required()
+                                            ->native(false),
+                                        Forms\Components\Toggle::make('is_active')
+                                            ->label('Ativo')
+                                            ->default(true),
+                                    ]),
+                                Section::make('Taxa por parcela')
+                                    ->schema([
+                                        Grid::make(4)
+                                            ->schema(static::generationRateInputs()),
+                                    ])
+                                    ->compact()
+                                    ->columns(1),
+                            ])
+                            ->action(function (array $data, Get $get, Set $set, Action $action): void {
+                                $rates = [];
+
+                                for ($installment = 1; $installment <= 12; $installment++) {
+                                    $raw = trim((string) ($data["rate_{$installment}"] ?? ''));
+
+                                    if ($raw !== '') {
+                                        $rates[$installment] = self::normalizeFeePercent($raw);
+                                    }
+                                }
+
+                                if ($rates === []) {
+                                    Notification::make()
+                                        ->title('Informe a taxa de pelo menos uma parcela.')
+                                        ->danger()
+                                        ->send();
+
+                                    $action->halt();
+
+                                    return;
+                                }
+
+                                $fees = $get('fees');
+                                $fees = is_array($fees) ? $fees : [];
+                                $brandIds = self::normalizeCardBrandIds($data['card_brands'] ?? []);
+                                $sortedBrandIds = $brandIds;
+                                sort($sortedBrandIds);
+                                $type = (string) ($data['card_type'] ?? CardPaymentMethod::Credit->value);
+                                $bearer = (string) ($data['fee_bearer'] ?? CardFeeBearer::Merchant->value);
+                                $active = (bool) ($data['is_active'] ?? true);
+
+                                foreach ($rates as $installment => $percent) {
+                                    foreach ($fees as $key => $row) {
+                                        if (! is_array($row) || (string) ($row['card_type'] ?? '') !== $type) {
+                                            continue;
+                                        }
+
+                                        if ((int) ($row['installment_from'] ?? 1) !== $installment || (int) ($row['installment_to'] ?? 1) !== $installment) {
+                                            continue;
+                                        }
+
+                                        $rowBrands = self::normalizeCardBrandIds($row['cardBrands'] ?? []);
+                                        sort($rowBrands);
+
+                                        if ($rowBrands === $sortedBrandIds) {
+                                            unset($fees[$key]);
+                                        }
+                                    }
+
+                                    $fees[(string) Str::uuid()] = [
+                                        'card_type' => $type,
+                                        'cardBrands' => $brandIds,
+                                        'installment_from' => $installment,
+                                        'installment_to' => $installment,
+                                        'fee_percent' => number_format($percent, 2, ',', '.'),
+                                        'fee_bearer' => $bearer,
+                                        'is_active' => $active,
+                                    ];
+                                }
+
+                                $set('fees', $fees);
+
+                                Notification::make()
+                                    ->title(count($rates).' parcela(s) gerada(s).')
+                                    ->success()
+                                    ->send();
+                            }),
+                    ])
                     ->schema([
                         Forms\Components\Repeater::make('fees')
                             ->label('Taxas cadastradas')
@@ -212,13 +414,28 @@ class AcquirerResource extends Resource
                                     ->label('Ativo')
                                     ->default(true)
                                     ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 2]),
+                                Forms\Components\Select::make('cardBrands')
+                                    ->label('Bandeiras')
+                                    ->multiple()
+                                    ->options(fn (): array => CardBrand::activeOptions())
+                                    ->allowHtml()
+                                    ->searchable()
+                                    ->preload()
+                                    ->native(false)
+                                    ->helperText('Deixe vazio para valer para todas as bandeiras. Selecione bandeiras específicas para taxas diferentes por bandeira.')
+                                    ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 12]),
                             ])
                             ->columns(12)
                             ->columnSpanFull()
                             ->defaultItems(0)
                             ->addActionLabel('Adicionar taxa')
                             ->reorderable(false)
-                            ->collapsible(false),
+                            ->collapsible(false)
+                            ->rule(function (): \Closure {
+                                return function (string $attribute, mixed $value, $fail): void {
+                                    AcquirerResource::validateFeeOverlaps($value, $fail);
+                                };
+                            }),
                     ])
                     ->columns(12)
                     ->dense()

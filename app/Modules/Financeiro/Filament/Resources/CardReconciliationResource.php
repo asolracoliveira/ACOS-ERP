@@ -60,7 +60,7 @@ class CardReconciliationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['acquirer.fees', 'cardBrand']);
+        return parent::getEloquentQuery()->with(['acquirer.fees.cardBrands', 'cardBrand']);
     }
 
     public static function form(Schema $schema): Schema

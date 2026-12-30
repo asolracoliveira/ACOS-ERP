@@ -14,6 +14,7 @@ class CardBrandPolicy
     public function forceDelete(User $user, CardBrand $record): bool
     {
         return $this->canForceDelete($user, Filament::getTenant()?->getKey())
-            && ! $record->acquirers()->withTrashed()->exists();
+            && ! $record->acquirers()->withTrashed()->exists()
+            && ! $record->acquirerFees()->exists();
     }
 }

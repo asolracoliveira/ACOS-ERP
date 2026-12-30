@@ -17,7 +17,7 @@ class CreateAcquirer extends CreateRecord
     protected static string $resource = AcquirerResource::class;
 
     /**
-     * @var list<array<string, mixed>>
+     * @var list<array{attributes: array<string, mixed>, card_brand_ids: list<string>}>
      */
     protected array $pendingFees = [];
 
@@ -72,8 +72,9 @@ class CreateAcquirer extends CreateRecord
 
     protected function afterCreate(): void
     {
-        if ($this->pendingFees !== []) {
-            $this->record->fees()->createMany($this->pendingFees);
+        foreach ($this->pendingFees as $item) {
+            $fee = $this->record->fees()->create($item['attributes']);
+            $fee->cardBrands()->sync($item['card_brand_ids']);
         }
     }
 
@@ -90,7 +91,7 @@ class CreateAcquirer extends CreateRecord
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array{attributes: array<string, mixed>, card_brand_ids: list<string>}>
      */
     protected function prepareFees(mixed $fees): array
     {
@@ -99,12 +100,15 @@ class CreateAcquirer extends CreateRecord
                 && filled($row['card_type'] ?? null)
                 && filled($row['fee_percent'] ?? null))
             ->map(fn (array $row): array => [
-                'card_type' => (string) $row['card_type'],
-                'installment_from' => max(1, (int) ($row['installment_from'] ?? 1)),
-                'installment_to' => max(1, (int) ($row['installment_to'] ?? 1)),
-                'fee_percent' => AcquirerResource::normalizeFeePercent($row['fee_percent']),
-                'fee_bearer' => (string) ($row['fee_bearer'] ?? 'merchant'),
-                'is_active' => (bool) ($row['is_active'] ?? true),
+                'attributes' => [
+                    'card_type' => (string) $row['card_type'],
+                    'installment_from' => max(1, (int) ($row['installment_from'] ?? 1)),
+                    'installment_to' => max(1, (int) ($row['installment_to'] ?? 1)),
+                    'fee_percent' => AcquirerResource::normalizeFeePercent($row['fee_percent']),
+                    'fee_bearer' => (string) ($row['fee_bearer'] ?? 'merchant'),
+                    'is_active' => (bool) ($row['is_active'] ?? true),
+                ],
+                'card_brand_ids' => AcquirerResource::normalizeCardBrandIds($row['cardBrands'] ?? []),
             ])
             ->values()
             ->all();
