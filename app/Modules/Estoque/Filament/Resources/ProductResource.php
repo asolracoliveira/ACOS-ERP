@@ -222,12 +222,13 @@ class ProductResource extends Resource
                             ->required()
                             ->live()
                             ->native(false)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 14rem;'])
-                            ->hintAction(
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
+                            ->suffixAction(
                                 Action::make('productComposition')
                                     ->label('Composição de produtos e variações')
+                                    ->tooltip('Composição de produtos e variações')
                                     ->icon('heroicon-o-squares-2x2')
-                                    ->button()
+                                    ->iconButton()
                                     ->color('gray')
                                     ->visible(fn (Get $get): bool => in_array($get('kind'), [
                                         ProductKind::Variable->value,
