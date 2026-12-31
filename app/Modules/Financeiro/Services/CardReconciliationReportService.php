@@ -23,6 +23,7 @@ class CardReconciliationReportService
         $query = CardReconciliation::query()
             ->where('company_id', $company->getKey())
             ->whereNotNull('expected_gross_amount_cents')
+            ->whereNull('realized_gross_amount_cents')
             ->with(['acquirer', 'cardBrand', 'sale']);
 
         if (filled($filters['start_date'] ?? null)) {

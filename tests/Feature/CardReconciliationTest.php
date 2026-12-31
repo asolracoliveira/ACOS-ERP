@@ -2779,7 +2779,33 @@ CSV;
         ]);
         $saleService->confirmOrder($order->refresh(), $admin);
 
-        // Cria também um lançamento sem vínculo (não pode entrar no relatório de previstos).
+        // Cria também um lançamento sem vínculo e um já conciliado (não podem entrar no relatório de previstos).
+        CardReconciliation::create([
+            'company_id' => $company->id,
+            'acquirer_id' => $infinitePay->id,
+            'card_brand_id' => $mastercard->id,
+            'sale_number' => 'CONCILIADO',
+            'payment_method' => CardPaymentMethod::Credit->value,
+            'emission_date' => '2026-12-23',
+            'due_date' => '2026-12-24',
+            'gross_amount_cents' => 10000,
+            'fee_amount_cents' => 300,
+            'net_amount_cents' => 9700,
+            'expected_gross_amount_cents' => 10000,
+            'expected_fee_amount_cents' => 300,
+            'expected_net_amount_cents' => 9700,
+            'expected_fee_percent' => 3.0,
+            'expected_compensation_date' => '2026-12-24',
+            'realized_gross_amount_cents' => 10000,
+            'realized_fee_amount_cents' => 300,
+            'realized_net_amount_cents' => 9700,
+            'realized_compensation_date' => '2026-12-24',
+            'settlement_plan' => SettlementPlan::BusinessDays->value,
+            'status' => CardReconciliationStatus::Reconciled->value,
+            'compensation_date' => '2026-12-24',
+            'external_reference' => 'sale:test-conciliado',
+        ]);
+
         CardReconciliation::create([
             'company_id' => $company->id,
             'acquirer_id' => $infinitePay->id,
@@ -2812,6 +2838,8 @@ CSV;
         $this->assertStringContainsString('NSU123', $csv['content']);
         $this->assertStringContainsString('16:57', $csv['content']);
         $this->assertStringNotContainsString('SEM-VINCULO', $csv['content']);
+        $this->assertStringNotContainsString('#CONCILIADO', $csv['content']);
+        $this->assertStringNotContainsString('CONCILIADO', $csv['content']);
 
         $ofx = $reportService->generate($company, 'ofx', $filters);
         $this->assertStringEndsWith('.ofx', $ofx['filename']);
