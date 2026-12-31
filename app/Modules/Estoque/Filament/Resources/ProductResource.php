@@ -202,6 +202,10 @@ class ProductResource extends Resource
                             ->maxLength(7)
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
                             ->columnSpan(self::span(1)),
+                        Forms\Components\Toggle::make('is_active')
+                            ->label('Ativo')
+                            ->default(true)
+                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('created_at_display')
                             ->label('Data cadastro')
                             ->disabled()
@@ -210,10 +214,6 @@ class ProductResource extends Resource
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
                                 ? $record->created_at->format('d/m/Y')
                                 : now()->format('d/m/Y'))
-                            ->columnSpan(self::span(1)),
-                        Forms\Components\Toggle::make('is_active')
-                            ->label('Ativo')
-                            ->default(true)
                             ->columnSpan(self::span(1)),
                         Forms\Components\Select::make('kind')
                             ->label('Tipo')
