@@ -1,6 +1,6 @@
 # Planejamento — Conciliação de cartões (evolução)
 
-> Documento de planejamento (31/12/2026). Ainda não implementado.
+> Documento de planejamento (31/12/2026). **Etapa 1 implementada no commit `993fad5` (D-128)**; Etapa 2 (taxa de antecipação separada) permanece pendente.
 > Registra o desenho aprovado pelo usuário para o próximo bloco e as etapas futuras, para não perder decisões.
 
 ## Etapa 1 — Escopo aprovado
@@ -69,11 +69,11 @@
 - Implementar configuração de **taxa de antecipação separada** e o cálculo/registro no previsto e na conciliação, validando a fórmula com **contratos/extratos reais** de cada adquirente usado.
 - Pesquisa de referência: InfinitePay (checkout-tap / taxas), Cielo recebimento automático e antecipação, Getnet taxa de antecipação, Ton (1 minuto / 3,99% a.m.), Stone (por dia antecipado / automática), PagBank (agendada/esporádica, 2,99% a.m.).
 
-## Etapa 3 — Ideia em avaliação: Contas a Receber
+## Etapa 3 — Contas a Receber (implementado na Etapa 1 o básico; evoluções futuras)
 - Para vendas parceladas **sem antecipação** (e possivelmente também para antecipadas), gerar títulos em **Contas a Receber** a partir da agenda de recebíveis:
   - 1 título por liquidação/parcela, com data prevista e **valor líquido previsto** (valor que cairá na conta), vinculado à venda e à conciliação;
   - evitar duplicidade: a venda no cartão gera os títulos por este fluxo (não por outro);
   - ao importar o relatório da adquirente e casar, marcar a liquidação como confirmada/liberada e permitir **conciliar/baixar** o título (conferência manual se o valor liberou);
   - antecipação posterior de uma venda sem antecipação: baixar os títulos antecipadamente com a taxa de antecipação (depende da Etapa 2);
   - definir se o título entra pelo valor líquido ou bruto + taxa como despesa (proposta: líquido, mantendo bruto/taxa na conciliação).
-- A decidir com o usuário antes de implementar.
+- **Status:** na Etapa 1 (D-128) já são gerados automaticamente os títulos no Contas a Receber pelo valor líquido previsto, com vencimento pela agenda (1 no antecipado; N no sem antecipação) e baixa manual no Contas a Receber. Evoluções futuras: baixa automática/antecipação de títulos com taxa da Etapa 2.
