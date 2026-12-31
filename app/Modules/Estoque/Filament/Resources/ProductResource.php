@@ -141,7 +141,7 @@ class ProductResource extends Resource
                     ->schema([
                         Forms\Components\TextInput::make('sku')
                             ->label('Código')
-                            ->placeholder('Automático')
+                            ->placeholder('Ex.: 0001')
                             ->maxLength(30)
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 11rem;'])
                             ->regex('/^\d{4,}$/')
@@ -156,12 +156,12 @@ class ProductResource extends Resource
                                     return $tenant ? $rule->where('company_id', $tenant) : $rule;
                                 },
                             )
-                            ->columnSpan(self::span(2)),
+                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('name')
-                            ->label('Nome')
+                            ->label('Nome do Produto')
                             ->required()
                             ->maxLength(255)
-                            ->columnSpan(self::span(4)),
+                            ->columnSpan(self::span(5)),
                         Forms\Components\TextInput::make('barcode')
                             ->label('Código de barras')
                             ->maxLength(255)
@@ -440,7 +440,7 @@ class ProductResource extends Resource
                     ->toggleable()
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Nome')
+                    ->label('Nome do Produto')
                     ->searchable()
                     ->sortable()
                     ->toggleable()
