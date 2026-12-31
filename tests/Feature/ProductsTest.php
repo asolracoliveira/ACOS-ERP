@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
+use App\Modules\Estoque\Enums\ProductKind;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\ListProducts;
@@ -60,6 +61,7 @@ class ProductsTest extends TestCase
             ->fillForm([
                 'sku' => '0042',
                 'name' => 'Notebook Teste',
+                'kind' => ProductKind::Variable->value,
                 'is_active' => true,
                 'category_id' => $category->id,
                 'subcategory_id' => $subcategory->id,
@@ -86,6 +88,7 @@ class ProductsTest extends TestCase
         $product = Product::query()->where('name', 'Notebook Teste')->firstOrFail();
 
         $this->assertSame('0042', $product->sku);
+        $this->assertSame(ProductKind::Variable, $product->kind);
         $this->assertSame($category->id, $product->category_id);
         $this->assertSame($subcategory->id, $product->subcategory_id);
         $this->assertSame($brand->id, $product->brand_id);
@@ -148,6 +151,7 @@ class ProductsTest extends TestCase
             ->assertDontSee('max-width: 4rem;', false)
             ->assertSee('max-width: 6rem;', false)
             ->assertSee('max-width: 10rem;', false)
+            ->assertSeeText('Tipo')
             ->assertSeeText('Código NCM')
             ->assertSeeText('Categoria')
             ->assertSeeText('Subcategoria')
@@ -194,6 +198,7 @@ class ProductsTest extends TestCase
             'company_id' => $company->id,
             'name' => 'Produto com EAN',
             'barcode' => '29000029',
+            'kind' => ProductKind::Simple->value,
         ]);
     }
 

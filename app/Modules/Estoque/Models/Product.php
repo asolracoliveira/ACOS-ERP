@@ -6,6 +6,7 @@ use App\Casts\MoneyCast;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Supplier;
+use App\Modules\Estoque\Enums\ProductKind;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'company_id',
     'sku',
     'name',
+    'kind',
     'category_id',
     'subcategory_id',
     'brand_id',
@@ -40,6 +42,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Product extends Model
 {
     use Auditable, BelongsToCompany, HasUuids, SoftDeletes;
+
+    protected $attributes = [
+        'kind' => 'simple',
+    ];
 
     /**
      * Unidades de localização disponíveis no cadastro de produtos.
@@ -107,6 +113,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'kind' => ProductKind::class,
             'cost_cents' => MoneyCast::class,
             'price_cents' => MoneyCast::class,
             'manages_batches' => 'boolean',

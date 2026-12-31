@@ -6,6 +6,7 @@ use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
 use App\Modules\Core\Filament\Support\CadastroBulkActions;
 use App\Modules\Core\Models\Company;
+use App\Modules\Estoque\Enums\ProductKind;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductBrand;
@@ -203,6 +204,14 @@ class ProductResource extends Resource
                             ->label('Ativo')
                             ->default(true)
                             ->columnSpan(self::span(1)),
+                        Forms\Components\Select::make('kind')
+                            ->label('Tipo')
+                            ->options(ProductKind::options())
+                            ->default(ProductKind::Simple->value)
+                            ->required()
+                            ->native(false)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 14rem;'])
+                            ->columnSpan(self::span(3)),
                         Forms\Components\TextInput::make('ncm')
                             ->label('Código NCM')
                             ->maxLength(8)
