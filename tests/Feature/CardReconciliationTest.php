@@ -2002,16 +2002,19 @@ CSV;
 
         $record6x = CardReconciliation::query()->where('sale_id', $sale6x->id)->firstOrFail();
         $this->assertSame(60000, $record6x->expected_net_amount_cents);
-        $this->assertSame(62826, $record6x->expected_gross_amount_cents);
-        $this->assertSame(2826, $record6x->expected_fee_amount_cents);
+        $this->assertSame(62827, $record6x->expected_gross_amount_cents);
+        $this->assertSame(2827, $record6x->expected_fee_amount_cents);
         $this->assertSame($mastercard->id, $record6x->card_brand_id);
         $this->assertSame(CardFeeBearer::Customer, $record6x->fee_bearer);
         $this->assertEqualsWithDelta(4.5, $record6x->expectedFeePercent(), 0.0001);
-        $this->assertCount(6, $record6x->schedules()->get());
-        foreach ($record6x->schedules()->get() as $schedule) {
+        $schedules6x = $record6x->schedules()->get();
+        $this->assertCount(6, $schedules6x);
+        $this->assertSame(62827, (int) $schedules6x->sum('expected_gross_amount_cents'));
+        $this->assertSame(2827, (int) $schedules6x->sum('expected_fee_amount_cents'));
+        $this->assertSame(60000, (int) $schedules6x->sum('expected_net_amount_cents'));
+        foreach ($schedules6x as $schedule) {
             $this->assertSame(10000, $schedule->expected_net_amount_cents);
-            $this->assertSame(10471, $schedule->expected_gross_amount_cents);
-            $this->assertSame(471, $schedule->expected_fee_amount_cents);
+            $this->assertSame($schedule->expected_gross_amount_cents - 10000, $schedule->expected_fee_amount_cents);
         }
 
         // Débito 1x: estabelecimento absorve 1,5%.
@@ -3116,6 +3119,84 @@ CSV;
         }
 
         $this->assertDatabaseHas('sales', ['id' => $saleSettled->id]);
+
+        $this->travelBack();
+    }
+
+    public function test_per_installment_customer_gross_up_uses_total_rounding(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = $this->acquirer('InfinitePay');
+        $infinitePay->update([
+            'allows_installments' => true,
+            'max_installments' => 12,
+            'settlement_plan' => SettlementPlan::PerInstallment->value,
+        ]);
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+
+        AcquirerFee::create([
+            'acquirer_id' => $infinitePay->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 12,
+            'fee_percent' => 6.12,
+            'fee_bearer' => CardFeeBearer::Customer->value,
+            'is_active' => true,
+        ]);
+
+        $this->travelTo('2026-12-23 10:00:00');
+        $customer = $company->customers()->create(['name' => 'Cliente Venda 3', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $saleService = app(SaleService::class);
+        $order = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $infinitePay->id,
+            'card_brand_id' => $mastercard->id,
+            'issue_date' => '2026-12-23',
+            'installments' => 3,
+            'first_due_date' => '2026-12-31',
+            'interval_days' => 30,
+        ]);
+        $saleService->addItem($order, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço Venda 3',
+            'quantity' => 1,
+            'unit_price_cents' => 61189,
+        ]);
+        $sale = $saleService->confirmOrder($order->refresh(), $admin);
+        $record = CardReconciliation::query()->where('sale_id', $sale->id)->firstOrFail();
+
+        $this->assertSame(65178, $record->expected_gross_amount_cents);
+        $this->assertSame(3989, $record->expected_fee_amount_cents);
+        $this->assertSame(61189, $record->expected_net_amount_cents);
+        $this->assertEqualsWithDelta(6.12, $record->expectedFeePercent(), 0.0001);
+
+        $schedules = $record->schedules()->get();
+        $this->assertCount(3, $schedules);
+        $this->assertSame([20397, 20396, 20396], $schedules->pluck('expected_net_amount_cents')->all());
+        $this->assertSame(65178, (int) $schedules->sum('expected_gross_amount_cents'));
+        $this->assertSame(3989, (int) $schedules->sum('expected_fee_amount_cents'));
+        $this->assertSame(61189, (int) $schedules->sum('expected_net_amount_cents'));
+
+        app(CardReconciliationService::class)->mergeRealized($record, [
+            'gross_amount_cents' => 65177,
+            'fee_amount_cents' => 3988,
+            'net_amount_cents' => 61189,
+            'compensation_date' => '2026-12-31',
+        ], $admin);
+
+        $record->refresh();
+        $this->assertSame(-1, $record->feeDifferenceCents());
+        $this->assertTrue($record->hasRoundingOnlyFeeDifference());
+
+        $this->get("/admin/{$company->id}/card-reconciliations")
+            ->assertOk()
+            ->assertSeeText('Igual à prevista')
+            ->assertDontSeeText('-R$ 0,02 abaixo');
 
         $this->travelBack();
     }

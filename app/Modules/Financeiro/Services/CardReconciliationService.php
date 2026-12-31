@@ -127,58 +127,74 @@ class CardReconciliationService
             SettlementPlan::PerInstallment => $firstDueDate,
         };
 
+        $customerGrossUp = $rule !== null && $rate !== null && $bearer === CardFeeBearer::Customer && $rate > 0 && $rate < 100;
+
+        if ($customerGrossUp) {
+            $expectedGross = (int) round($totalCents / (1 - ($rate / 100)));
+            $expectedFee = max(0, $expectedGross - $totalCents);
+            $expectedNet = $expectedGross - $expectedFee;
+        } elseif ($rule !== null && $rate !== null) {
+            $expectedGross = $totalCents;
+            $expectedFee = (int) round($expectedGross * $rate / 100);
+            $expectedNet = $expectedGross - $expectedFee;
+        } else {
+            $expectedGross = $totalCents;
+            $expectedFee = 0;
+            $expectedNet = $totalCents;
+        }
+
         $installmentAmounts = [];
 
         if ($plan === SettlementPlan::PerInstallment) {
-            for ($installment = 1; $installment <= $totalInstallments; $installment++) {
-                $amountCents = $baseCents + ($installment === 1 ? $remainderCents : 0);
-                $grossCents = $amountCents;
-                $feeCents = 0;
-                $netCents = $amountCents;
+            if ($customerGrossUp) {
+                $baseNet = intdiv($expectedNet, $totalInstallments);
+                $remainderNet = $expectedNet % $totalInstallments;
+                $allocatedGross = 0;
 
-                if ($rule !== null && $rate !== null) {
-                    if ($bearer === CardFeeBearer::Customer && $rate > 0 && $rate < 100) {
-                        $grossCents = (int) round($amountCents / (1 - ($rate / 100)));
-                        $feeCents = max(0, $grossCents - $amountCents);
-                        $netCents = $grossCents - $feeCents;
+                for ($installment = 1; $installment <= $totalInstallments; $installment++) {
+                    $netCents = $baseNet + ($installment === 1 ? $remainderNet : 0);
+
+                    if ($installment < $totalInstallments && $expectedNet > 0) {
+                        $grossCents = (int) round($expectedGross * $netCents / $expectedNet);
                     } else {
-                        $grossCents = $amountCents;
-                        $feeCents = (int) round($grossCents * $rate / 100);
-                        $netCents = $grossCents - $feeCents;
+                        $grossCents = $expectedGross - $allocatedGross;
                     }
+
+                    $allocatedGross += $grossCents;
+
+                    $installmentAmounts[$installment] = [
+                        'gross' => $grossCents,
+                        'fee' => max(0, $grossCents - $netCents),
+                        'net' => $netCents,
+                        'due_date' => $firstDueDate->addDays($intervalDays * ($installment - 1)),
+                    ];
                 }
+            } else {
+                $baseGross = intdiv($expectedGross, $totalInstallments);
+                $remainderGross = $expectedGross % $totalInstallments;
+                $allocatedFee = 0;
 
-                $installmentAmounts[$installment] = [
-                    'gross' => $grossCents,
-                    'fee' => $feeCents,
-                    'net' => $netCents,
-                    'due_date' => $firstDueDate->addDays($intervalDays * ($installment - 1)),
-                ];
-            }
+                for ($installment = 1; $installment <= $totalInstallments; $installment++) {
+                    $grossCents = $baseGross + ($installment === 1 ? $remainderGross : 0);
 
-            $expectedGross = array_sum(array_column($installmentAmounts, 'gross'));
-            $expectedFee = array_sum(array_column($installmentAmounts, 'fee'));
-            $expectedNet = array_sum(array_column($installmentAmounts, 'net'));
-        } else {
-            $grossCents = $totalCents;
-            $feeCents = 0;
-            $netCents = $totalCents;
+                    if ($installment < $totalInstallments) {
+                        $feeCents = ($rule !== null && $rate !== null)
+                            ? (int) round($grossCents * $rate / 100)
+                            : 0;
+                    } else {
+                        $feeCents = max(0, $expectedFee - $allocatedFee);
+                    }
 
-            if ($rule !== null && $rate !== null) {
-                if ($bearer === CardFeeBearer::Customer && $rate > 0 && $rate < 100) {
-                    $grossCents = (int) round($totalCents / (1 - ($rate / 100)));
-                    $feeCents = max(0, $grossCents - $totalCents);
-                    $netCents = $grossCents - $feeCents;
-                } else {
-                    $grossCents = $totalCents;
-                    $feeCents = (int) round($grossCents * $rate / 100);
-                    $netCents = $grossCents - $feeCents;
+                    $allocatedFee += $feeCents;
+
+                    $installmentAmounts[$installment] = [
+                        'gross' => $grossCents,
+                        'fee' => $feeCents,
+                        'net' => $grossCents - $feeCents,
+                        'due_date' => $firstDueDate->addDays($intervalDays * ($installment - 1)),
+                    ];
                 }
             }
-
-            $expectedGross = $grossCents;
-            $expectedFee = $feeCents;
-            $expectedNet = $netCents;
         }
 
         $reference = "sale:{$sale->getKey()}";
