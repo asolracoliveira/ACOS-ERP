@@ -5,8 +5,8 @@
 | Nome | **ACOS-ERP** (definitivo) |
 | Organização | ACOtech |
 | Tipo | ERP próprio, inicialmente de uso interno e com evolução para produto comercial |
-| Status | **Campo obrigatório “Vender no e-commerce” adicionado após Unidade na Linha 2 — v3.19** |
-| Versão | 3.19 |
+| Status | **Ativo movido para antes da Data cadastro, deixando a Data cadastro no final da Linha 1 — v3.20** |
+| Versão | 3.20 |
 | Data | 27/12/2026 |
 | Fontes consolidadas | `Projeto_Atlas_Registro_da_Conversa.md`, `PROJETO_ATLAS_POSTGRESQL_PRODUCAO_PROMPT_COPILOT.md`, diagnóstico da Fase 0, pesquisa de interface (seção 14.12) e replanejamento do ecossistema (`ACOS_Ecossistema_Visao_e_Arquitetura.md`) |
 | Próxima etapa | **Definir próxima frente**: CRUD administrativo empresas/usuários/papéis, Fiscal (estudo `sped-nfe`) ou deploy/Release 0 |
@@ -218,6 +218,7 @@ O CRUD de empresas/usuários/papéis aprovado anteriormente permanece no backlog
 | D-149 | Largura do campo Data cadastro reduzida para o mesmo tamanho do Código NCM | Em 31/12/2026 (commit `690d4e9`), a pedido do usuário (“Diminua a largura da data de cadastro e deixe no tamanho do código NCM”), o campo **Data cadastro** passou de largura máxima **10rem** para **8rem**, igual ao **Código NCM** (`max-width: 8rem`), mantendo a coluna de 2 posições e o restante do cabeçalho inalterado (Unidade segue com 10rem) | `ProductsTest` atualizado para verificar duas ocorrências de `max-width: 8rem` (Código NCM e Data cadastro); suíte **163 testes/5599 asserções**; Pint limpo; sem alteração de schema/CSS/Vite |
 | D-150 | Código NCM e CEST agrupados e movidos para a frente do Código de barras | Em 31/12/2026 (commit `14021d0`), a pedido do usuário (“Ajuste o Código NCM/CEST deixe ele mais junto e reposicione a frente do código de barras”), os campos **Código NCM** e **CEST** saíram do fim da Linha 2 e foram para a **Linha 1**, imediatamente após **Código de barras**, lado a lado e compactos: **Código** (1 coluna, 11rem), **Nome do Produto** (5 colunas), **Código de barras** (2 colunas, 18rem, botão de gerar EAN-8), **Código NCM** (1 coluna, 8rem), **CEST** (1 coluna, 6rem), **Data cadastro** (1 coluna, 8rem) e **Ativo** (1 coluna) — total 12 colunas. A Linha 2 ficou com **Tipo** (2), **Categoria** (2), **Subcategoria** (2), **Marca** (2) e **Unidade** (1) | `ProductsTest` permanece verde (163 testes/5599 asserções); Pint limpo; sem alteração de schema/CSS/Vite |
 | D-151 | Campo “Vender no e-commerce” no cadastro de Produto | Em 31/12/2026 (commit `21e081b`), a pedido do usuário (prints indicando o espaço após Unidade e o select “Vender no e-commerce *” com “Sim, liberado” e “Não, bloqueado”), foi adicionado o campo obrigatório **Vender no e-commerce** (select não nativo, 3 colunas, largura máxima 18rem, opções **Sim, liberado** (`1`) e **Não, bloqueado** (`0`), padrão **Não, bloqueado**) ao final da **Linha 2**, logo após **Unidade**. Banco: migration `000075` adicionou `products.sell_on_ecommerce` (boolean, padrão `false`), preenchendo os produtos existentes como bloqueados; model `Product` com cast booleano e `formatStateUsing`/`dehydrateStateUsing` no formulário | Migration `000075` aplicada no dev DB (3 produtos existentes = `false`/“Não, bloqueado”); `ProductsTest` atualizado (produto criado com `sell_on_ecommerce = 1` e produto padrão `false`; rótulo visível no formulário); suíte **163 testes/5601 asserções**; Pint limpo; sem alteração de CSS/Vite |
+| D-152 | Botão Ativo reajustado para antes da Data cadastro | Em 31/12/2026 (commit `3ee2f8a`), a pedido do usuário (“mova o data de cadastro um pouco mais a direita e reajuste o botão ativo”), a ordem do final da **Linha 1** foi invertida: **Ativo** passou para antes de **Data cadastro**, deixando a **Data cadastro** no final da linha (mais à direita): Código | Nome do Produto | Código de barras | Código NCM | CEST | **Ativo** | **Data cadastro**; larguras e demais linhas foram preservadas | `ProductsTest` permanece verde (163 testes/5601 asserções); Pint limpo; sem alteração de schema/CSS/Vite |
 
 
 
@@ -1776,5 +1777,6 @@ Nenhuma etapa acima será executada sem aprovação explícita.
 | 3.17 | 31/12/2026 | Reduz a largura máxima de Data cadastro de 10rem para 8rem, igual ao Código NCM; 163 testes/5599 asserções (D-149, `690d4e9`) |
 | 3.18 | 31/12/2026 | Move Código NCM (8rem) e CEST (6rem) para a Linha 1 logo após Código de barras, lado a lado; Código de barras passa a 2 colunas e Data cadastro a 1 coluna (8rem), mantendo Nome com 5 colunas; 163 testes/5599 asserções (D-150, `14021d0`) |
 | 3.19 | 31/12/2026 | Adiciona campo obrigatório Vender no e-commerce após Unidade na Linha 2 (Sim, liberado / Não, bloqueado; padrão bloqueado); coluna `sell_on_ecommerce` (migration 000075); 163 testes/5601 asserções (D-151, `21e081b`) |
+| 3.20 | 31/12/2026 | Inverte o final da Linha 1: Ativo antes da Data cadastro, deixando a Data cadastro no fim da linha; 163 testes/5601 asserções (D-152, `3ee2f8a`) |
 
 Os arquivos de origem permanecem como registro histórico. Em caso de divergência, prevalece este Documento Mestre, atualizado por decisão registrada em ADR ou nova versão deste documento.
