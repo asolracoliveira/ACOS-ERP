@@ -139,6 +139,7 @@ class ServiceOrderService
                 'solution_applied' => filled($data['solution_applied'] ?? null) ? trim((string) $data['solution_applied']) : null,
                 'internal_notes' => filled($data['internal_notes'] ?? null) ? trim((string) $data['internal_notes']) : null,
                 'customer_notes' => filled($data['customer_notes'] ?? null) ? trim((string) $data['customer_notes']) : null,
+                'acquirer_nsu' => filled($data['acquirer_nsu'] ?? null) ? mb_substr(trim((string) $data['acquirer_nsu']), 0, 120) : null,
                 'opened_at' => $openedAt->toDateString(),
                 'estimated_at' => $estimatedAt?->toDateString(),
                 'status' => $status->value,

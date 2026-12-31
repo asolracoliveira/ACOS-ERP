@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'solution_applied',
     'internal_notes',
     'customer_notes',
+    'acquirer_nsu',
     'opened_at',
     'started_at',
     'estimated_at',

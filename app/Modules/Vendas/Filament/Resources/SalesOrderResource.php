@@ -172,10 +172,22 @@ class SalesOrderResource extends Resource
                             ->default(0)
                             ->helperText('O total é recalculado a partir dos itens do pedido ao salvar.')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('sale_time')
+                            ->label('Hora da venda')
+                            ->type('time')
+                            ->nullable()
+                            ->helperText('Opcional — usada como filtro no relatório de conferência.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
+                        Forms\Components\TextInput::make('acquirer_nsu')
+                            ->label('Identificador/NSU da adquirente')
+                            ->placeholder('Opcional')
+                            ->maxLength(120)
+                            ->helperText('Opcional — identificador/NSU que aparece no relatório da adquirente; ajuda no casamento automático.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Textarea::make('negotiation_notes')
                             ->label('Informações da negociação')
                             ->rows(3)
-                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 12]),
                     ])
                     ->columns(12)
                     ->dense()

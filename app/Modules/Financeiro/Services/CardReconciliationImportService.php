@@ -24,8 +24,9 @@ class CardReconciliationImportService
      */
     protected array $headerAliases = [
         'acquirer' => ['adquirente', 'acquirer', 'operadora', 'credenciadora', 'maquininha', 'recebedor', 'subadquirente'],
-        'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'nsu', 'id da venda', 'codigo da venda', 'codigo venda', 'numero da transacao', 'numero transacao', 'id da transacao', 'id transacao', 'transaction id', 'identificador'],
+        'sale_number' => ['venda', 'venda numero', 'numero venda', 'numero da venda', 'sale', 'sale number', 'id da venda', 'codigo da venda', 'codigo venda', 'numero da transacao', 'numero transacao', 'id da transacao', 'id transacao', 'transaction id', 'identificador'],
         'payment_method' => ['forma de recebimento', 'forma recebimento', 'forma de pagamento', 'forma pagamento', 'modalidade', 'tipo', 'payment method', 'meio de pagamento', 'meio pagamento', 'tipo de pagamento', 'tipo pagamento', 'tipo de transacao', 'tipo transacao', 'transaction type', 'meio meio'],
+        'acquirer_nsu' => ['nsu', 'identificador nsu', 'nsu adquirente', 'nsu da adquirente', 'nsu transacao', 'nsu transacao'],
         'card_brand' => ['bandeira', 'bandeira do cartao', 'bandeira cartao', 'card brand', 'card_brand', 'brand', 'rede', 'scheme', 'meio bandeira'],
         'emission_date' => ['emissao', 'data de emissao', 'data emissao', 'data da venda', 'data venda', 'emission date', 'emission_date', 'data', 'data da transacao', 'data transacao', 'data do pedido', 'data pedido', 'data de criacao', 'data criacao', 'created at', 'transaction date', 'data e hora', 'data hora', 'data e hora da venda', 'data e hora venda', 'data e hora transacao', 'data hora transacao'],
         'due_date' => ['vencimento', 'data de vencimento', 'data vencimento', 'due date', 'due_date', 'data prevista', 'data prevista de recebimento', 'data prevista recebimento'],
@@ -57,7 +58,7 @@ class CardReconciliationImportService
     ];
 
     /**
-     * @return array{imported: int, duplicates: int, errors: list<string>}
+     * @return array{imported: int, duplicates: int, matched: int, unlinked: int, errors: list<string>}
      */
     public function importCsv(Company $company, string $content, ?User $user = null, ?Acquirer $defaultAcquirer = null): array
     {
@@ -190,25 +191,97 @@ class CardReconciliationImportService
 
         $imported = 0;
         $duplicates = 0;
+        $matched = 0;
+        $unlinked = 0;
         $errors = [];
 
-        $processRow = function (array $row, int $rowLine) use ($company, $headerMap, $acquirers, $cardBrands, $user, $defaultAcquirer, &$imported, &$duplicates, &$errors): void {
+        $processRow = function (array $row, int $rowLine) use ($company, $headerMap, $acquirers, $cardBrands, $user, $defaultAcquirer, &$imported, &$duplicates, &$matched, &$unlinked, &$errors): void {
             try {
-                $acquired = $this->parseRow($row, $headerMap, $acquirers, $cardBrands, $user, $defaultAcquirer);
+                $parsed = $this->parseRow($row, $headerMap, $acquirers, $cardBrands, $user, $defaultAcquirer);
+                $reference = $parsed['reference'];
 
-                $record = CardReconciliation::query()->firstOrCreate(
-                    [
-                        'company_id' => $company->getKey(),
-                        'external_reference' => $acquired['external_reference'],
-                    ],
-                    $acquired['attributes'],
-                );
+                $alreadyImported = CardReconciliation::query()
+                    ->where('company_id', $company->getKey())
+                    ->where('import_reference', $reference)
+                    ->exists();
 
-                if ($record->wasRecentlyCreated) {
-                    $imported++;
-                } else {
+                if ($alreadyImported) {
                     $duplicates++;
+
+                    return;
                 }
+
+                $candidates = CardReconciliation::query()
+                    ->where('company_id', $company->getKey())
+                    ->whereNotNull('sale_id')
+                    ->whereNotNull('expected_gross_amount_cents')
+                    ->whereNull('realized_gross_amount_cents')
+                    ->where('acquirer_id', $parsed['acquirer_id'])
+                    ->where('card_brand_id', $parsed['card_brand_id'])
+                    ->whereDate('emission_date', $parsed['emission_date'])
+                    ->where('total_installments', $parsed['total_installments'])
+                    ->where('expected_gross_amount_cents', $parsed['gross_amount_cents'])
+                    ->whereBetween('expected_net_amount_cents', [
+                        (int) $parsed['net_amount_cents'] - 1,
+                        (int) $parsed['net_amount_cents'] + 1,
+                    ])
+                    ->get();
+
+                if ($candidates->count() === 1) {
+                    app(CardReconciliationService::class)->mergeRealized($candidates->first(), [
+                        'gross_amount_cents' => $parsed['gross_amount_cents'],
+                        'fee_amount_cents' => $parsed['fee_amount_cents'],
+                        'net_amount_cents' => $parsed['net_amount_cents'],
+                        'compensation_date' => $parsed['compensation_date'],
+                        'import_reference' => $reference,
+                        'notes' => $parsed['notes'],
+                        'acquirer_nsu' => $parsed['acquirer_nsu'],
+                    ], $user);
+
+                    $imported++;
+                    $matched++;
+
+                    return;
+                }
+
+                $notes = $parsed['notes'];
+
+                if ($candidates->count() > 1) {
+                    $notes = trim(($notes !== '' ? $notes.' · ' : '').'Mais de uma venda compatível: vínculo manual necessário.');
+                }
+
+                CardReconciliation::create([
+                    'company_id' => $company->getKey(),
+                    'acquirer_id' => $parsed['acquirer_id'],
+                    'card_brand_id' => $parsed['card_brand_id'],
+                    'sale_id' => null,
+                    'sale_number' => $parsed['sale_number'],
+                    'acquirer_nsu' => $parsed['acquirer_nsu'],
+                    'payment_method' => $parsed['payment_method'],
+                    'emission_date' => $parsed['emission_date'],
+                    'emission_time' => $parsed['emission_time'],
+                    'due_date' => $parsed['due_date'],
+                    'installment_number' => $parsed['installment_number'],
+                    'total_installments' => $parsed['total_installments'],
+                    'compensation_date' => null,
+                    'gross_amount_cents' => $parsed['gross_amount_cents'],
+                    'fee_amount_cents' => $parsed['fee_amount_cents'],
+                    'net_amount_cents' => $parsed['net_amount_cents'],
+                    'actual_fee_percent' => $parsed['fee_percent'],
+                    'realized_gross_amount_cents' => $parsed['gross_amount_cents'],
+                    'realized_fee_amount_cents' => $parsed['fee_amount_cents'],
+                    'realized_net_amount_cents' => $parsed['net_amount_cents'],
+                    'realized_fee_percent' => $parsed['fee_percent'],
+                    'realized_compensation_date' => $parsed['compensation_date'],
+                    'realized_at' => now(),
+                    'status' => CardReconciliationStatus::Unlinked->value,
+                    'external_reference' => $reference,
+                    'import_reference' => $reference,
+                    'notes' => $notes !== '' ? $notes : null,
+                ]);
+
+                $imported++;
+                $unlinked++;
             } catch (InvalidArgumentException $exception) {
                 $errors[] = "Linha {$rowLine}: {$exception->getMessage()}";
             } catch (Throwable $exception) {
@@ -235,6 +308,8 @@ class CardReconciliationImportService
         return [
             'imported' => $imported,
             'duplicates' => $duplicates,
+            'matched' => $matched,
+            'unlinked' => $unlinked,
             'errors' => $errors,
         ];
     }
@@ -244,7 +319,7 @@ class CardReconciliationImportService
      * @param  array<string, int>  $headerMap
      * @param  array<string, Acquirer>  $acquirers
      * @param  array<string, CardBrand>  $cardBrands
-     * @return array{external_reference: string, attributes: array<string, mixed>}
+     * @return array{reference: string, acquirer_id: string, card_brand_id: ?string, sale_number: ?string, acquirer_nsu: ?string, payment_method: string, emission_date: string, emission_time: ?string, due_date: string, installment_number: int, total_installments: int, gross_amount_cents: int, fee_amount_cents: int, net_amount_cents: int, fee_percent: float, compensation_date: ?string, notes: ?string}
      */
     protected function parseRow(array $row, array $headerMap, array $acquirers, array $cardBrands, ?User $user = null, ?Acquirer $defaultAcquirer = null): array
     {
@@ -274,10 +349,17 @@ class CardReconciliationImportService
 
         $cardBrand = $this->resolveCardBrand($value('card_brand'), $cardBrands);
 
-        $emissionDate = $this->parseDate($value('emission_date'));
+        $emissionRaw = $value('emission_date');
+        $emissionDate = $this->parseDate($emissionRaw);
 
         if ($emissionDate === null) {
             throw new InvalidArgumentException('data de emissão inválida.');
+        }
+
+        $emissionTime = null;
+
+        if (preg_match('/(\d{1,2}):(\d{2})(?::\d{2})?/', $emissionRaw, $timeMatches) === 1) {
+            $emissionTime = str_pad($timeMatches[1], 2, '0', STR_PAD_LEFT).':'.$timeMatches[2];
         }
 
         $dueRaw = $value('due_date');
@@ -329,6 +411,12 @@ class CardReconciliationImportService
         );
 
         $saleNumber = $value('sale_number');
+        $acquirerNsu = $value('acquirer_nsu');
+
+        if ($saleNumber === '' && $acquirerNsu !== '') {
+            $saleNumber = $acquirerNsu;
+        }
+
         $notes = $value('notes');
         $noteParts = [];
 
@@ -345,6 +433,8 @@ class CardReconciliationImportService
         }
 
         $notes = implode(' · ', $noteParts);
+        $netCents = $grossCents - $feeCents;
+        $feePercent = $grossCents > 0 ? round($feeCents / $grossCents * 100, 4) : 0.0;
         $reference = 'csv:'.hash('sha256', implode('|', [
             $acquirer->getKey(),
             $saleNumber,
@@ -356,30 +446,24 @@ class CardReconciliationImportService
             (string) $grossCents,
         ]));
 
-        $attributes = [
-            'acquirer_id' => $acquirer->getKey(),
+        return [
+            'reference' => $reference,
+            'acquirer_id' => (string) $acquirer->getKey(),
             'card_brand_id' => $cardBrand?->getKey(),
             'sale_number' => $saleNumber !== '' ? mb_substr($saleNumber, 0, 40) : null,
+            'acquirer_nsu' => $acquirerNsu !== '' ? mb_substr($acquirerNsu, 0, 120) : null,
             'payment_method' => $method->value,
             'emission_date' => $emissionDate->toDateString(),
+            'emission_time' => $emissionTime,
             'due_date' => $dueDate->toDateString(),
             'installment_number' => $installmentNumber,
             'total_installments' => $totalInstallments,
-            'compensation_date' => $compensationDate?->toDateString(),
             'gross_amount_cents' => $grossCents,
             'fee_amount_cents' => $feeCents,
-            'net_amount_cents' => $grossCents - $feeCents,
-            'status' => $compensationDate !== null
-                ? CardReconciliationStatus::Reconciled->value
-                : CardReconciliationStatus::Pending->value,
-            'reconciled_at' => $compensationDate !== null ? now() : null,
-            'reconciled_by' => $compensationDate !== null ? $user?->getKey() : null,
+            'net_amount_cents' => $netCents,
+            'fee_percent' => $feePercent,
+            'compensation_date' => $compensationDate?->toDateString(),
             'notes' => $notes !== '' ? mb_substr($notes, 0, 2000) : null,
-        ];
-
-        return [
-            'external_reference' => $reference,
-            'attributes' => $attributes,
         ];
     }
 

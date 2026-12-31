@@ -66,6 +66,8 @@ class SaleService
             $actorId = $user?->getKey() ?? auth()->id();
             $paymentTerms = $this->nullableString($data['payment_terms'] ?? null, 255, 'payment_terms', 'As condições de pagamento');
             $negotiationNotes = $this->nullableText($data['negotiation_notes'] ?? null, 'negotiation_notes', 'As informações da negociação');
+            $acquirerNsu = $this->nullableString($data['acquirer_nsu'] ?? null, 120, 'acquirer_nsu', 'O identificador/NSU da adquirente');
+            $saleTime = $this->nullableTime($data['sale_time'] ?? null);
 
             return SalesOrder::create([
                 'company_id' => $company->getKey(),
@@ -78,6 +80,8 @@ class SaleService
                 'payment_method_id' => $paymentMethod?->getKey(),
                 'acquirer_id' => $acquirer?->getKey(),
                 'card_brand_id' => $cardBrand?->getKey(),
+                'acquirer_nsu' => $acquirerNsu,
+                'sale_time' => $saleTime,
                 'payment_terms' => $paymentTerms,
                 'installments' => $installments,
                 'first_due_date' => $firstDueDate?->toDateString(),
@@ -247,6 +251,8 @@ class SaleService
                 'payment_method_id' => $paymentMethod->getKey(),
                 'acquirer_id' => $paymentMethod->isCard() ? $acquirer?->getKey() : null,
                 'card_brand_id' => $cardBrand?->getKey(),
+                'acquirer_nsu' => $locked->acquirer_nsu,
+                'sale_time' => $locked->sale_time,
                 'issue_date' => $locked->issue_date?->toDateString(),
                 'expected_delivery_date' => $locked->expected_delivery_date?->toDateString(),
                 'payment_terms' => $locked->payment_terms,
@@ -587,6 +593,23 @@ class SaleService
         }
 
         return $value;
+    }
+
+    protected function nullableTime(mixed $value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        if (preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/', $value) !== 1) {
+            throw ValidationException::withMessages([
+                'sale_time' => 'Informe uma hora válida (HH:MM).',
+            ]);
+        }
+
+        return substr($value, 0, 5);
     }
 
     protected function nullableText(mixed $value, string $field, string $label): ?string

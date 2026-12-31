@@ -5,7 +5,9 @@ namespace App\Modules\Financeiro\Models;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Company;
+use App\Modules\Financeiro\Enums\AnticipationMode;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
+use App\Modules\Financeiro\Enums\SettlementPlan;
 use App\Modules\Vendas\Models\Sale;
 use App\Modules\Vendas\Models\SalesOrder;
 use Filament\Facades\Filament;
@@ -29,6 +31,8 @@ use Illuminate\Support\Str;
     'allows_installments',
     'max_installments',
     'repayment_days',
+    'settlement_plan',
+    'anticipation_mode',
 ])]
 class Acquirer extends Model
 {
@@ -38,7 +42,9 @@ class Acquirer extends Model
     {
         static::saving(function (Acquirer $acquirer): void {
             $acquirer->max_installments = max(1, (int) ($acquirer->max_installments ?: 1));
-            $acquirer->repayment_days = max(1, (int) ($acquirer->repayment_days ?: 30));
+            $acquirer->repayment_days = max(1, (int) ($acquirer->repayment_days ?: 1));
+            $acquirer->settlement_plan = $acquirer->settlement_plan ?: SettlementPlan::PerInstallment->value;
+            $acquirer->anticipation_mode = $acquirer->anticipation_mode ?: AnticipationMode::Included->value;
 
             if (! $acquirer->allows_installments) {
                 $acquirer->max_installments = 1;
@@ -53,6 +59,8 @@ class Acquirer extends Model
             'allows_installments' => 'boolean',
             'max_installments' => 'integer',
             'repayment_days' => 'integer',
+            'settlement_plan' => SettlementPlan::class,
+            'anticipation_mode' => AnticipationMode::class,
         ];
     }
 
@@ -81,6 +89,20 @@ class Acquirer extends Model
         return $this->belongsToMany(CardBrand::class, 'acquirer_card_brand')
             ->withTimestamps()
             ->orderBy('card_brands.name');
+    }
+
+    public function settlementPlan(): SettlementPlan
+    {
+        return $this->settlement_plan instanceof SettlementPlan
+            ? $this->settlement_plan
+            : (SettlementPlan::tryFrom((string) $this->settlement_plan) ?? SettlementPlan::PerInstallment);
+    }
+
+    public function anticipationMode(): AnticipationMode
+    {
+        return $this->anticipation_mode instanceof AnticipationMode
+            ? $this->anticipation_mode
+            : (AnticipationMode::tryFrom((string) $this->anticipation_mode) ?? AnticipationMode::Included);
     }
 
     public function fees(): HasMany

@@ -60,7 +60,7 @@ class CardReconciliationResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['acquirer.fees.cardBrands', 'cardBrand']);
+        return parent::getEloquentQuery()->with(['acquirer.fees.cardBrands', 'cardBrand', 'sale']);
     }
 
     public static function form(Schema $schema): Schema
@@ -198,7 +198,13 @@ class CardReconciliationResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('emission_date')
                     ->label('Emissão')
-                    ->date('d/m/Y')
+                    ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
+                        '<span class="acos-reconciliation-cell">'
+                        .'<span class="acos-reconciliation-title">'.e($record->emission_date?->format('d/m/Y') ?? '—').'</span>'
+                        .($record->emission_time ? '<span class="acos-reconciliation-subtitle">'.e($record->emission_time).'</span>' : '')
+                        .'</span>'
+                    ))
+                    ->html()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('due_date')
@@ -206,7 +212,7 @@ class CardReconciliationResource extends Resource
                     ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
                         '<span class="acos-reconciliation-cell">'
                         .'<span class="acos-reconciliation-title">'.e($record->due_date?->format('d/m/Y') ?? '—').'</span>'
-                        .'<span class="acos-reconciliation-subtitle">Parcela '.e($record->installmentLabel()).'</span>'
+                        .'<span class="acos-reconciliation-subtitle">'.($record->total_installments > 1 ? ((int) $record->total_installments).'x' : 'Parcela '.e($record->installmentLabel())).'</span>'
                         .'</span>'
                     ))
                     ->html()
@@ -253,17 +259,60 @@ class CardReconciliationResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('gross_amount_cents')
                     ->label('Valor bruto')
-                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->state(function (CardReconciliation $record): HtmlString {
+                        $actual = $record->actualGrossCents();
+                        $subtitle = $record->hasRealized() && $record->hasExpected()
+                            ? '<span class="acos-reconciliation-subtitle">Previsto R$ '.e(Money::formatCents((int) $record->expected_gross_amount_cents)).'</span>'
+                            : '';
+
+                        return new HtmlString(
+                            '<span class="acos-reconciliation-cell">'
+                            .'<span class="acos-reconciliation-title">R$ '.e(Money::formatCents($actual)).'</span>'
+                            .$subtitle
+                            .'</span>'
+                        );
+                    })
+                    ->html()
                     ->sortable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('actual_fee_percent')
                     ->label('Taxa real')
-                    ->state(fn (CardReconciliation $record): HtmlString => new HtmlString(
-                        '<span class="acos-reconciliation-cell">'
-                        .'<span class="acos-reconciliation-title">'.e(number_format((float) $record->actual_fee_percent, 2, ',', '.')).'%</span>'
-                        .'<span class="acos-reconciliation-subtitle">R$ '.e(Money::formatCents($record->fee_amount_cents)).($record->fee_bearer ? ' · '.e($record->fee_bearer->shortLabel()) : '').'</span>'
-                        .'</span>'
-                    ))
+                    ->state(function (CardReconciliation $record): HtmlString {
+                        $hasRealized = $record->hasRealized();
+                        $hasExpected = $record->hasExpected();
+
+                        if ($hasRealized) {
+                            $percent = $record->actualFeePercent();
+                            $feeCents = (int) $record->realized_fee_amount_cents;
+                            $subtitle = 'R$ '.Money::formatCents($feeCents);
+
+                            if ($hasExpected) {
+                                $expectedPercent = $record->expectedFeePercent();
+                                $expectedFee = $record->expectedFeeCents();
+                                $subtitle .= ' · Prevista '.($expectedPercent !== null ? number_format($expectedPercent, 2, ',', '.').'%' : '—')
+                                    .($expectedFee !== null ? ' · R$ '.Money::formatCents($expectedFee) : '');
+                            }
+
+                            if ($record->fee_bearer !== null) {
+                                $subtitle .= ' · '.$record->fee_bearer->shortLabel();
+                            }
+                        } elseif ($hasExpected) {
+                            $percent = $record->expectedFeePercent() ?? 0.0;
+                            $feeCents = (int) $record->expected_fee_amount_cents;
+                            $subtitle = 'R$ '.Money::formatCents($feeCents).($record->fee_bearer ? ' · '.$record->fee_bearer->shortLabel() : '');
+                        } else {
+                            $percent = (float) $record->actual_fee_percent;
+                            $feeCents = (int) $record->fee_amount_cents;
+                            $subtitle = 'R$ '.Money::formatCents($feeCents).($record->fee_bearer ? ' · '.$record->fee_bearer->shortLabel() : '');
+                        }
+
+                        return new HtmlString(
+                            '<span class="acos-reconciliation-cell">'
+                            .'<span class="acos-reconciliation-title">'.e(number_format($percent, 2, ',', '.')).'%</span>'
+                            .'<span class="acos-reconciliation-subtitle">'.e($subtitle).'</span>'
+                            .'</span>'
+                        );
+                    })
                     ->html()
                     ->sortable()
                     ->toggleable(),
@@ -277,6 +326,15 @@ class CardReconciliationResource extends Resource
                                 '<span class="acos-reconciliation-cell">'
                                 .'<span class="acos-reconciliation-title">—</span>'
                                 .'<span class="acos-reconciliation-subtitle">Sem taxa cadastrada</span>'
+                                .'</span>'
+                            );
+                        }
+
+                        if ($record->hasExpected() && ! $record->hasRealized()) {
+                            return new HtmlString(
+                                '<span class="acos-reconciliation-cell">'
+                                .'<span class="acos-reconciliation-title">Prevista '.e(number_format($expected, 2, ',', '.')).'%</span>'
+                                .'<span class="acos-reconciliation-subtitle">Aguardando relatório</span>'
                                 .'</span>'
                             );
                         }
@@ -302,9 +360,26 @@ class CardReconciliationResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('net_amount_cents')
                     ->label('Valor líquido')
-                    ->formatStateUsing(fn (mixed $state): string => 'R$ '.Money::formatCents((int) $state))
+                    ->state(function (CardReconciliation $record): HtmlString {
+                        $actual = $record->actualNetCents();
+                        $subtitle = $record->hasRealized() && $record->hasExpected()
+                            ? '<span class="acos-reconciliation-subtitle">Previsto R$ '.e(Money::formatCents((int) $record->expected_net_amount_cents)).'</span>'
+                            : '';
+
+                        return new HtmlString(
+                            '<span class="acos-reconciliation-cell">'
+                            .'<span class="acos-reconciliation-title">R$ '.e(Money::formatCents($actual)).'</span>'
+                            .$subtitle
+                            .'</span>'
+                        );
+                    })
+                    ->html()
                     ->sortable()
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('acquirer_nsu')
+                    ->label('NSU/Identificador')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Criado em')
                     ->dateTime('d/m/Y H:i')
@@ -313,6 +388,56 @@ class CardReconciliationResource extends Resource
             ])
             ->filters([])
             ->recordActions([
+                Action::make('linkSale')
+                    ->label('Vincular venda')
+                    ->icon('heroicon-o-link')
+                    ->color('primary')
+                    ->iconButton()
+                    ->tooltip('Vincular venda')
+                    ->modalHeading('Vincular venda ao lançamento sem vínculo')
+                    ->modalDescription('Selecione a venda prevista correspondente. O lançamento sem vínculo será absorvido pela venda, sem duplicar.')
+                    ->modalSubmitActionLabel('Vincular e conciliar')
+                    ->visible(fn (CardReconciliation $record): bool => $record->status === CardReconciliationStatus::Unlinked
+                        && (bool) auth()->user()?->can('update', $record))
+                    ->schema([
+                        Forms\Components\Select::make('target_id')
+                            ->label('Venda lançada')
+                            ->placeholder('Selecione a venda')
+                            ->options(fn (): array => static::linkTargetOptions())
+                            ->searchable()
+                            ->required()
+                            ->native(false),
+                    ])
+                    ->action(function (CardReconciliation $record, array $data): void {
+                        $target = CardReconciliation::query()
+                            ->where('company_id', $record->company_id)
+                            ->find($data['target_id'] ?? null);
+
+                        if ($target === null) {
+                            Notification::make()
+                                ->title('Venda não encontrada')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        try {
+                            app(CardReconciliationService::class)->linkUnlinked($record, $target, auth()->user());
+
+                            Notification::make()
+                                ->title('Venda vinculada')
+                                ->body('Lançamento sem vínculo conciliado com a venda selecionada.')
+                                ->success()
+                                ->send();
+                        } catch (Throwable $exception) {
+                            Notification::make()
+                                ->title('Não foi possível vincular')
+                                ->body(mb_substr($exception->getMessage(), 0, 300))
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 Action::make('reconcile')
                     ->label('Conciliar')
                     ->icon('heroicon-o-check-circle')
@@ -369,6 +494,67 @@ class CardReconciliationResource extends Resource
                     ->iconButton(),
             ])
             ->toolbarActions([
+                Action::make('generateReport')
+                    ->label('Relatório para conferência')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->modalHeading('Relatório para conferência (previstos)')
+                    ->modalDescription('Gera o relatório somente dos lançamentos previstos, sem logos, em CSV, Excel, OFX ou PDF, para comparar com o relatório da adquirente antes de importar.')
+                    ->modalSubmitActionLabel('Gerar relatório')
+                    ->schema([
+                        Forms\Components\Select::make('format')
+                            ->label('Formato')
+                            ->options(['csv' => 'CSV', 'xlsx' => 'Excel (.xlsx)', 'ofx' => 'OFX', 'pdf' => 'PDF'])
+                            ->default('csv')
+                            ->required()
+                            ->native(false),
+                        Forms\Components\DatePicker::make('start_date')
+                            ->label('Emissão de')
+                            ->default(fn (): string => today()->startOfMonth()->toDateString())
+                            ->required(),
+                        Forms\Components\DatePicker::make('end_date')
+                            ->label('Emissão até')
+                            ->default(fn (): string => today()->endOfMonth()->toDateString())
+                            ->required(),
+                        Forms\Components\Select::make('acquirer_id')
+                            ->label('Adquirente')
+                            ->placeholder('Todos')
+                            ->options(fn (): array => Acquirer::activeOptions())
+                            ->searchable()
+                            ->allowHtml()
+                            ->native(false),
+                        Forms\Components\Select::make('card_brand_id')
+                            ->label('Bandeira')
+                            ->placeholder('Todas')
+                            ->options(fn (): array => CardBrand::activeOptions())
+                            ->searchable()
+                            ->allowHtml()
+                            ->native(false),
+                        Forms\Components\Select::make('payment_method')
+                            ->label('Forma')
+                            ->placeholder('Todas')
+                            ->options(CardPaymentMethod::options())
+                            ->native(false),
+                    ])
+                    ->action(function (array $data, $livewire): void {
+                        $company = Filament::getTenant();
+
+                        if (! $company instanceof Company) {
+                            return;
+                        }
+
+                        $params = array_filter([
+                            'company' => $company->getKey(),
+                            'format' => $data['format'] ?? 'csv',
+                            'start_date' => $data['start_date'] ?? null,
+                            'end_date' => $data['end_date'] ?? null,
+                            'acquirer_id' => $data['acquirer_id'] ?? null,
+                            'card_brand_id' => $data['card_brand_id'] ?? null,
+                            'payment_method' => $data['payment_method'] ?? null,
+                        ], fn (mixed $value): bool => filled($value));
+
+                        $livewire->redirect(route('card-reconciliations.report', $params), navigate: false);
+                    }),
                 Action::make('importCsv')
                     ->label('Importar CSV')
                     ->icon('heroicon-o-arrow-up-tray')
@@ -416,7 +602,12 @@ class CardReconciliationResource extends Resource
                             $result = app(CardReconciliationImportService::class)->importCsv($company, (string) $content, auth()->user(), $acquirer);
                             Storage::disk('local')->delete($path);
 
+                            $matched = (int) ($result['matched'] ?? 0);
+                            $unlinked = (int) ($result['unlinked'] ?? 0);
                             $body = "{$result['imported']} importado(s), {$result['duplicates']} duplicado(s).";
+                            if ($matched > 0 || $unlinked > 0) {
+                                $body .= " {$matched} conciliado(s) com venda, {$unlinked} sem vínculo.";
+                            }
 
                             if ($result['errors'] !== []) {
                                 $body .= ' '.count($result['errors']).' linha(s) com erro: '.$result['errors'][0];
@@ -472,6 +663,44 @@ class CardReconciliationResource extends Resource
             ->emptyStateIcon('heroicon-o-credit-card')
             ->emptyStateHeading('Nenhum lançamento de cartão')
             ->emptyStateDescription('Importe o CSV da adquirente para calcular a taxa real cobrada e comparar com as taxas cadastradas, ou cadastre um lançamento manualmente.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function linkTargetOptions(): array
+    {
+        $companyId = Filament::getTenant()?->getKey();
+
+        if (blank($companyId)) {
+            return [];
+        }
+
+        return CardReconciliation::query()
+            ->where('company_id', $companyId)
+            ->whereNotNull('sale_id')
+            ->whereNotNull('expected_gross_amount_cents')
+            ->whereNull('realized_gross_amount_cents')
+            ->with(['acquirer', 'cardBrand'])
+            ->orderByDesc('emission_date')
+            ->orderByDesc('sale_number')
+            ->limit(200)
+            ->get()
+            ->mapWithKeys(function (CardReconciliation $record): array {
+                $label = sprintf(
+                    'Venda #%s · %s · %s · %s · %sx · Bruto R$ %s · Líquido R$ %s',
+                    $record->sale_number,
+                    $record->emission_date?->format('d/m/Y') ?? '—',
+                    $record->acquirer?->name ?? '—',
+                    $record->cardBrand?->name ?? '—',
+                    $record->total_installments,
+                    Money::formatCents((int) $record->expected_gross_amount_cents),
+                    Money::formatCents((int) $record->expected_net_amount_cents),
+                );
+
+                return [$record->getKey() => $label];
+            })
+            ->all();
     }
 
     public static function getPages(): array

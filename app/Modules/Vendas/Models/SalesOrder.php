@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'payment_method_id',
     'acquirer_id',
     'card_brand_id',
+    'acquirer_nsu',
+    'sale_time',
     'payment_terms',
     'installments',
     'first_due_date',

@@ -9,6 +9,7 @@ use App\Modules\Financeiro\Filament\Resources\CardReconciliationResource;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
+use App\Modules\Financeiro\Services\CardReconciliationService;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -20,6 +21,17 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 class ListCardReconciliations extends ListRecords
 {
     protected static string $resource = CardReconciliationResource::class;
+
+    public function mount(): void
+    {
+        parent::mount();
+
+        $company = Filament::getTenant();
+
+        if ($company instanceof Company) {
+            app(CardReconciliationService::class)->promoteDueSettlements($company);
+        }
+    }
 
     public string $acquirerFilter = '';
 
@@ -253,7 +265,7 @@ class ListCardReconciliations extends ListRecords
                 ['key' => 'fees', 'label' => 'Total em taxas', 'value' => 'R$ '.Money::formatCents($feeCents), 'variant' => 'danger'],
                 ['key' => 'net', 'label' => 'Total líquido', 'value' => 'R$ '.Money::formatCents($netCents), 'variant' => 'active'],
             ],
-            'searchPlaceholder' => 'Buscar por Venda, Adquirente, Bandeira ou Observação',
+            'searchPlaceholder' => 'Buscar por Venda, Adquirente, Bandeira, NSU ou Observação',
             'searchAria' => 'Buscar conciliação de cartões',
             'createUrl' => CardReconciliationResource::getUrl('create'),
             'createLabel' => 'Novo lançamento',
@@ -348,6 +360,7 @@ class ListCardReconciliations extends ListRecords
             $query->where('sale_number', 'like', $like)
                 ->orWhere('notes', 'like', $like)
                 ->orWhere('external_reference', 'like', $like)
+                ->orWhere('acquirer_nsu', 'like', $like)
                 ->orWhereHas('acquirer', fn (Builder $acquirer) => $acquirer->withTrashed()->where('name', 'like', $like))
                 ->orWhereHas('cardBrand', fn (Builder $brand) => $brand->withTrashed()->where(function (Builder $brand) use ($like): void {
                     $brand->where('name', 'like', $like)->orWhere('code', 'like', $like);

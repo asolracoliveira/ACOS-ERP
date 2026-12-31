@@ -5,13 +5,17 @@ namespace App\Modules\Financeiro\Enums;
 enum CardReconciliationStatus: string
 {
     case Pending = 'pending';
+    case PartiallyReconciled = 'partially_reconciled';
     case Reconciled = 'reconciled';
+    case Unlinked = 'unlinked';
 
     public function label(): string
     {
         return match ($this) {
             self::Pending => 'Pendente',
+            self::PartiallyReconciled => 'Parcialmente conciliado',
             self::Reconciled => 'Conciliado',
+            self::Unlinked => 'Sem vínculo',
         };
     }
 
@@ -19,7 +23,9 @@ enum CardReconciliationStatus: string
     {
         return match ($this) {
             self::Pending => 'warning',
+            self::PartiallyReconciled => 'info',
             self::Reconciled => 'success',
+            self::Unlinked => 'danger',
         };
     }
 

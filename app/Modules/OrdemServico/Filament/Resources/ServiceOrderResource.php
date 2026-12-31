@@ -136,6 +136,11 @@ class ServiceOrderResource extends Resource
                         MoneyInput::make('discount_cents', 'Desconto')
                             ->default(0)
                             ->helperText('O total é recalculado a partir dos itens da OS ao salvar.'),
+                        Forms\Components\TextInput::make('acquirer_nsu')
+                            ->label('Identificador/NSU da adquirente')
+                            ->placeholder('Opcional')
+                            ->maxLength(120)
+                            ->helperText('Opcional — identificador/NSU da venda no relatório da adquirente.'),
                     ]),
             ]);
     }

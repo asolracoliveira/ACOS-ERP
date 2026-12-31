@@ -5,7 +5,6 @@ namespace App\Modules\Vendas\Filament\Resources;
 use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Modules\Core\Models\Company;
 use App\Modules\Financeiro\Enums\CardFeeBearer;
-use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Filament\Resources\SaleResource\Pages;
@@ -64,6 +63,9 @@ class SaleResource extends Resource
                         TextEntry::make('issue_date')
                             ->label('Data do pedido')
                             ->date('d/m/Y'),
+                        TextEntry::make('sale_time')
+                            ->label('Hora da venda')
+                            ->placeholder('—'),
                     ])
                     ->columns(3),
                 Section::make('Condições da negociação')
@@ -76,6 +78,9 @@ class SaleResource extends Resource
                             ->placeholder('—'),
                         TextEntry::make('cardBrand.name')
                             ->label('Bandeira')
+                            ->placeholder('—'),
+                        TextEntry::make('acquirer_nsu')
+                            ->label('Identificador/NSU da adquirente')
                             ->placeholder('—'),
                         TextEntry::make('payment_terms')
                             ->label('Condições / prazos de pagamento')
@@ -125,27 +130,31 @@ class SaleResource extends Resource
                                 TextEntry::make('cardBrand.name')
                                     ->label('Bandeira')
                                     ->placeholder('—'),
-                                TextEntry::make('installment_number')
-                                    ->label('Parcela')
-                                    ->formatStateUsing(fn (int|string $state, CardReconciliation $record): string => "{$state}/{$record->total_installments}"),
-                                TextEntry::make('due_date')
-                                    ->label('Vencimento')
-                                    ->date('d/m/Y'),
-                                TextEntry::make('gross_amount_cents')
-                                    ->label('Valor bruto')
+                                TextEntry::make('total_installments')
+                                    ->label('Parcelas')
+                                    ->formatStateUsing(fn (int|string $state): string => ((int) $state).'x'),
+                                TextEntry::make('expected_compensation_date')
+                                    ->label('Compensação prevista')
+                                    ->date('d/m/Y')
+                                    ->placeholder('—'),
+                                TextEntry::make('expected_gross_amount_cents')
+                                    ->label('Bruto previsto')
                                     ->money('BRL', divideBy: 100),
-                                TextEntry::make('fee_amount_cents')
-                                    ->label('Taxa')
+                                TextEntry::make('expected_fee_amount_cents')
+                                    ->label('Taxa prevista')
                                     ->money('BRL', divideBy: 100),
-                                TextEntry::make('actual_fee_percent')
-                                    ->label('Taxa real')
-                                    ->formatStateUsing(fn (mixed $state): string => number_format((float) $state, 2, ',', '.').'%'),
+                                TextEntry::make('expected_fee_percent')
+                                    ->label('Taxa prevista (%)')
+                                    ->formatStateUsing(fn (mixed $state): string => $state !== null ? number_format((float) $state, 2, ',', '.').'%' : '—'),
                                 TextEntry::make('fee_bearer')
                                     ->label('Quem paga')
                                     ->formatStateUsing(fn (?CardFeeBearer $state): string => $state?->label() ?? '—'),
-                                TextEntry::make('net_amount_cents')
-                                    ->label('Valor líquido')
+                                TextEntry::make('expected_net_amount_cents')
+                                    ->label('Líquido previsto')
                                     ->money('BRL', divideBy: 100),
+                                TextEntry::make('status')
+                                    ->label('Status')
+                                    ->formatStateUsing(fn (mixed $state): string => is_object($state) && method_exists($state, 'label') ? $state->label() : '—'),
                             ])
                             ->columns(4),
                     ]),

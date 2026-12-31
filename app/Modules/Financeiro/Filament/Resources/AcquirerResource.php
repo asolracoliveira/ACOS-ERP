@@ -3,8 +3,10 @@
 namespace App\Modules\Financeiro\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
+use App\Modules\Financeiro\Enums\AnticipationMode;
 use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
+use App\Modules\Financeiro\Enums\SettlementPlan;
 use App\Modules\Financeiro\Filament\Resources\AcquirerResource\Pages;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\AcquirerBrand;
@@ -232,12 +234,13 @@ class AcquirerResource extends Resource
                             ->helperText('Com Parcelamento = Não o limite fica em 1.')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('repayment_days')
-                            ->label('Prazo (repasse) em dias')
+                            ->label('Dias úteis (D+N)')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
                             ->maxValue(365)
-                            ->default(30)
+                            ->default(1)
+                            ->helperText('Ex.: 1 para “1 Dia Útil”. Usado no plano D+N dias úteis.')
                             ->required()
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\Placeholder::make('current_logo')
@@ -246,6 +249,23 @@ class AcquirerResource extends Resource
                                 ? new HtmlString('<img src="'.e($record->brand->logoUrl()).'" alt="Logo do adquirente" style="height:72px;max-width:200px;object-fit:contain">')
                                 : new HtmlString('<span style="color:#71717a;font-size:0.875rem">Selecione uma marca no catálogo; a logo será exibida automaticamente.</span>'))
                             ->columnSpan(['default' => 12, 'sm' => 12, 'lg' => 3]),
+                        Forms\Components\Select::make('settlement_plan')
+                            ->label('Plano de recebimento')
+                            ->options(SettlementPlan::options())
+                            ->default(SettlementPlan::PerInstallment->value)
+                            ->required()
+                            ->live()
+                            ->native(false)
+                            ->helperText('Na hora: mesmo dia; D+N dias úteis: data da venda + dias úteis; Sem antecipação: parcelas nos vencimentos.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
+                        Forms\Components\Select::make('anticipation_mode')
+                            ->label('Antecipação')
+                            ->options(AnticipationMode::options())
+                            ->default(AnticipationMode::Included->value)
+                            ->required()
+                            ->native(false)
+                            ->helperText('Cobrança da taxa de antecipação separada será calculada na Etapa 2.')
+                            ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 6]),
                     ])
                     ->columns(12)
                     ->dense()
