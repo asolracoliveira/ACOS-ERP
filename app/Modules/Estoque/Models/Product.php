@@ -26,7 +26,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'barcode',
     'unit',
     'ncm',
-    'ncm_ex',
     'cest',
     'cost_cents',
     'price_cents',

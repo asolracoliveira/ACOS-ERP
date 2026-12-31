@@ -157,6 +157,11 @@ class ProductResource extends Resource
                                 },
                             )
                             ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('name')
+                            ->label('Nome')
+                            ->required()
+                            ->maxLength(255)
+                            ->columnSpan(self::span(4)),
                         Forms\Components\TextInput::make('barcode')
                             ->label('Código de barras')
                             ->maxLength(255)
@@ -185,21 +190,6 @@ class ProductResource extends Resource
                                     })
                             )
                             ->columnSpan(self::span(3)),
-                        Forms\Components\TextInput::make('ncm')
-                            ->label('Código NCM')
-                            ->maxLength(8)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('ncm_ex')
-                            ->label('EX')
-                            ->maxLength(10)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 4rem;'])
-                            ->columnSpan(self::span(1)),
-                        Forms\Components\TextInput::make('cest')
-                            ->label('CEST')
-                            ->maxLength(7)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
-                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('created_at_display')
                             ->label('Data cadastro')
                             ->disabled()
@@ -213,11 +203,16 @@ class ProductResource extends Resource
                             ->label('Ativo')
                             ->default(true)
                             ->columnSpan(self::span(1)),
-                        Forms\Components\TextInput::make('name')
-                            ->label('Nome')
-                            ->required()
-                            ->maxLength(255)
-                            ->columnSpanFull(),
+                        Forms\Components\TextInput::make('ncm')
+                            ->label('Código NCM')
+                            ->maxLength(8)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
+                            ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('cest')
+                            ->label('CEST')
+                            ->maxLength(7)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
+                            ->columnSpan(self::span(1)),
                         Forms\Components\Textarea::make('description')
                             ->label('Descrição')
                             ->rows(3)
