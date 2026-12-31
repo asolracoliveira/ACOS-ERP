@@ -3,11 +3,13 @@
 namespace App\Modules\Vendas\Filament\Resources\SalesOrderResource\RelationManagers;
 
 use App\Filament\Support\MoneyInput;
+use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Models\SalesOrder;
 use App\Modules\Vendas\Models\SalesOrderItem;
 use App\Modules\Vendas\Services\SaleService;
+use App\Support\Money;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -15,9 +17,11 @@ use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class ItemsRelationManager extends RelationManager
@@ -42,8 +46,16 @@ class ItemsRelationManager extends RelationManager
                     ->native(false),
                 Forms\Components\Select::make('product_id')
                     ->label('Produto relacionado (opcional)')
-                    ->options(fn (): array => Product::query()
+                    ->options(fn (Get $get): array => Product::query()
                         ->where('company_id', Filament::getTenant()?->getKey())
+                        ->where('type', ProductType::Product->value)
+                        ->where(function (Builder $query) use ($get): void {
+                            $query->where('is_active', true);
+
+                            if (filled($get('product_id'))) {
+                                $query->orWhereKey($get('product_id'));
+                            }
+                        })
                         ->orderBy('name')
                         ->get()
                         ->mapWithKeys(fn (Product $product): array => [
@@ -53,7 +65,24 @@ class ItemsRelationManager extends RelationManager
                     ->searchable()
                     ->native(false)
                     ->nullable()
-                    ->visible(fn (Get $get): bool => $get('type') === SaleItemType::Product->value),
+                    ->live()
+                    ->afterStateUpdated(function (Set $set, ?string $state): void {
+                        if (blank($state)) {
+                            return;
+                        }
+
+                        $product = Product::query()
+                            ->where('company_id', Filament::getTenant()?->getKey())
+                            ->find($state);
+
+                        if (! $product instanceof Product) {
+                            return;
+                        }
+
+                        $set('description', $product->name);
+                        $set('unit_price_cents', Money::inputCents((int) $product->getRawOriginal('price_cents')));
+                        $set('unit_cost_cents', Money::inputCents((int) $product->getRawOriginal('cost_cents')));
+                    }),
                 Forms\Components\TextInput::make('description')
                     ->label('Descrição')
                     ->required()

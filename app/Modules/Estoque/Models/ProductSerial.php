@@ -4,6 +4,8 @@ namespace App\Modules\Estoque\Models;
 
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
+use App\Modules\Core\Models\Supplier;
+use App\Modules\OrdemServico\Models\ServiceOrder;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +18,15 @@ use Illuminate\Support\Str;
     'company_id',
     'product_id',
     'product_batch_id',
+    'acotech_code',
     'serial_number',
+    'condition',
+    'supplier_id',
+    'invoice_number',
+    'purchased_at',
+    'warranty_until',
+    'location',
+    'service_order_id',
     'status',
 ])]
 class ProductSerial extends Model
@@ -31,6 +41,42 @@ class ProductSerial extends Model
 
     public const STATUS_DEFECTIVE = 'defective';
 
+    public const CONDITION_NEW = 'new';
+
+    public const CONDITION_USED = 'used';
+
+    public const CONDITION_REFURBISHED = 'refurbished';
+
+    protected $attributes = [
+        'status' => self::STATUS_IN_STOCK,
+        'condition' => self::CONDITION_NEW,
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (ProductSerial $serial): void {
+            if (filled($serial->getAttribute('acotech_code'))) {
+                return;
+            }
+
+            $companyId = $serial->getAttribute('company_id');
+
+            if (blank($companyId)) {
+                return;
+            }
+
+            $max = 0;
+
+            foreach (static::withTrashed()->where('company_id', $companyId)->pluck('acotech_code') as $code) {
+                if (is_string($code) && preg_match('/^ACO-U(\d+)$/', $code, $matches) === 1) {
+                    $max = max($max, (int) $matches[1]);
+                }
+            }
+
+            $serial->setAttribute('acotech_code', sprintf('ACO-U%06d', $max + 1));
+        });
+    }
+
     /**
      * Select options for the serial status.
      *
@@ -39,10 +85,10 @@ class ProductSerial extends Model
     public static function statusOptions(): array
     {
         return [
-            self::STATUS_IN_STOCK => 'Em estoque',
-            self::STATUS_RESERVED => 'Reservado',
-            self::STATUS_SOLD => 'Vendido',
-            self::STATUS_DEFECTIVE => 'Defeituoso',
+            self::STATUS_IN_STOCK => 'Disponível',
+            self::STATUS_RESERVED => 'Em ordem de serviço',
+            self::STATUS_SOLD => 'Vendida',
+            self::STATUS_DEFECTIVE => 'Indisponível',
         ];
     }
 
@@ -69,13 +115,33 @@ class ProductSerial extends Model
     }
 
     /**
+     * @return array<string, string>
+     */
+    public static function conditionOptions(): array
+    {
+        return [
+            self::CONDITION_NEW => 'Novo',
+            self::CONDITION_USED => 'Usado',
+            self::CONDITION_REFURBISHED => 'Recondicionado',
+        ];
+    }
+
+    public static function conditionLabel(?string $condition): string
+    {
+        return self::conditionOptions()[$condition] ?? '—';
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return [];
+        return [
+            'purchased_at' => 'date',
+            'warranty_until' => 'date',
+        ];
     }
 
     /**
@@ -94,11 +160,46 @@ class ProductSerial extends Model
         return $this->belongsTo(ProductBatch::class, 'product_batch_id');
     }
 
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id')->withTrashed();
+    }
+
+    public function serviceOrder(): BelongsTo
+    {
+        return $this->belongsTo(ServiceOrder::class, 'service_order_id')->withTrashed();
+    }
+
     /**
      * Stock movements recorded for this serial number.
      */
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function trackingLabel(): string
+    {
+        if ($this->service_order_id !== null && $this->serviceOrder !== null) {
+            return 'OS #'.$this->serviceOrder->number;
+        }
+
+        return match ($this->status) {
+            self::STATUS_SOLD => 'Vendida',
+            self::STATUS_DEFECTIVE => 'Indisponível',
+            self::STATUS_RESERVED => 'Em ordem de serviço',
+            default => 'No estoque',
+        };
+    }
+
+    public function locationDisplay(): string
+    {
+        if (filled($this->location)) {
+            return (string) $this->location;
+        }
+
+        $productLocation = $this->product?->locationLabel() ?? '';
+
+        return $productLocation !== '' ? $productLocation : '—';
     }
 }

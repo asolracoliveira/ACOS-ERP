@@ -75,6 +75,12 @@ class StockMovementService
             ]);
         }
 
+        if ($product->isService()) {
+            throw ValidationException::withMessages([
+                'product_id' => 'Serviços não movimentam estoque.',
+            ]);
+        }
+
         $batch = $this->resolveBatch($company, $product, $data['product_batch_id'] ?? null);
         $serial = $this->resolveSerial($company, $product, $data['product_serial_id'] ?? null);
 

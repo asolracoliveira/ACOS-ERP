@@ -5,10 +5,13 @@ namespace App\Modules\Estoque\Models;
 use App\Casts\MoneyCast;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
+use App\Modules\Core\Models\Supplier;
+use App\Modules\Estoque\Enums\ProductType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -16,6 +19,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'company_id',
     'sku',
     'name',
+    'type',
+    'category_id',
+    'brand_id',
+    'supplier_id',
     'description',
     'barcode',
     'unit',
@@ -26,11 +33,28 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'manages_batches',
     'manages_serials',
     'min_stock',
+    'location_units',
+    'location_shelf',
+    'location_number',
     'is_active',
 ])]
 class Product extends Model
 {
     use Auditable, BelongsToCompany, HasUuids, SoftDeletes;
+
+    /**
+     * Unidades de localização disponíveis no cadastro de produtos.
+     *
+     * @var array<string, string>
+     */
+    public const LOCATION_UNITS = [
+        'matriz' => 'Matriz',
+        'filial' => 'Filial',
+    ];
+
+    protected $attributes = [
+        'type' => ProductType::Product->value,
+    ];
 
     protected static function booted(): void
     {
@@ -88,13 +112,30 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'type' => ProductType::class,
             'cost_cents' => MoneyCast::class,
             'price_cents' => MoneyCast::class,
             'manages_batches' => 'boolean',
             'manages_serials' => 'boolean',
             'min_stock' => 'decimal:3',
+            'location_units' => 'array',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ProductCategory::class, 'category_id')->withTrashed();
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(ProductBrand::class, 'brand_id')->withTrashed();
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id')->withTrashed();
     }
 
     /**
@@ -119,5 +160,101 @@ class Product extends Model
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function isService(): bool
+    {
+        return $this->type === ProductType::Service;
+    }
+
+    public function tracksStock(): bool
+    {
+        return ! $this->isService();
+    }
+
+    /**
+     * Saldo atual calculado pelas movimentações (entradas menos saídas).
+     */
+    public function stockBalance(?string $warehouseId = null): float
+    {
+        $query = StockMovement::query()
+            ->where('company_id', $this->company_id)
+            ->where('product_id', $this->getKey());
+
+        if (filled($warehouseId)) {
+            $query->where('warehouse_id', $warehouseId);
+        }
+
+        $incoming = (float) (clone $query)->where('type', StockMovement::TYPE_IN)->sum('quantity');
+        $outgoing = (float) (clone $query)->where('type', StockMovement::TYPE_OUT)->sum('quantity');
+
+        return round($incoming - $outgoing, 3);
+    }
+
+    public function isLowStock(): bool
+    {
+        if (! $this->tracksStock() || (float) $this->min_stock <= 0) {
+            return false;
+        }
+
+        return $this->stockBalance() <= (float) $this->min_stock;
+    }
+
+    public function marginPercent(): ?float
+    {
+        $price = (float) $this->price_cents;
+        $cost = (float) $this->cost_cents;
+
+        if ($price <= 0) {
+            return null;
+        }
+
+        return round((($price - $cost) / $price) * 100, 1);
+    }
+
+    public function markupPercent(): ?float
+    {
+        $price = (float) $this->price_cents;
+        $cost = (float) $this->cost_cents;
+
+        if ($cost <= 0) {
+            return null;
+        }
+
+        return round((($price - $cost) / $cost) * 100, 1);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function locationUnitLabels(): array
+    {
+        $units = is_array($this->location_units) ? $this->location_units : [];
+
+        return array_values(array_filter(array_map(
+            fn (mixed $unit): ?string => self::LOCATION_UNITS[$unit] ?? null,
+            $units,
+        )));
+    }
+
+    public function locationLabel(): string
+    {
+        $parts = [];
+
+        $units = $this->locationUnitLabels();
+
+        if ($units !== []) {
+            $parts[] = implode(' / ', $units);
+        }
+
+        if (filled($this->location_shelf)) {
+            $parts[] = 'Prateleira/Corredor '.$this->location_shelf;
+        }
+
+        if (filled($this->location_number)) {
+            $parts[] = 'Nº '.$this->location_number;
+        }
+
+        return implode(' · ', $parts);
     }
 }

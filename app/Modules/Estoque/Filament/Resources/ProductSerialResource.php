@@ -32,6 +32,8 @@ class ProductSerialResource extends Resource
 {
     use UsesSentenceCaseLabels;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = ProductSerial::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-qr-code';

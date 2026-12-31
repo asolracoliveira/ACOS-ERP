@@ -6,9 +6,13 @@ use App\Modules\Core\Models\Company;
 use App\Modules\Estoque\Console\Commands\ExportScaleItemsCommand;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductBatch;
+use App\Modules\Estoque\Models\ProductBrand;
+use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductSerial;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
+use App\Modules\Estoque\Policies\ProductBrandPolicy;
+use App\Modules\Estoque\Policies\ProductCategoryPolicy;
 use App\Modules\Estoque\Policies\ProductPolicy;
 use App\Modules\Estoque\Policies\ProductSerialPolicy;
 use App\Modules\Estoque\Policies\StockMovementPolicy;
@@ -56,15 +60,23 @@ class EstoqueServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(ProductCategory::class, ProductCategoryPolicy::class);
+        Gate::policy(ProductBrand::class, ProductBrandPolicy::class);
         Gate::policy(ProductSerial::class, ProductSerialPolicy::class);
         Gate::policy(StockMovement::class, StockMovementPolicy::class);
         Gate::policy(Warehouse::class, WarehousePolicy::class);
 
         Company::resolveRelationUsing('warehouses', fn (Company $company) => $company->hasMany(Warehouse::class));
         Company::resolveRelationUsing('products', fn (Company $company) => $company->hasMany(Product::class));
+        Company::resolveRelationUsing('productCategories', fn (Company $company) => $company->hasMany(ProductCategory::class));
+        Company::resolveRelationUsing('productBrands', fn (Company $company) => $company->hasMany(ProductBrand::class));
         Company::resolveRelationUsing('productBatches', fn (Company $company) => $company->hasMany(ProductBatch::class));
         Company::resolveRelationUsing('productSerials', fn (Company $company) => $company->hasMany(ProductSerial::class));
         Company::resolveRelationUsing('stockMovements', fn (Company $company) => $company->hasMany(StockMovement::class));
+
+        Company::created(function (Company $company): void {
+            Warehouse::ensureDefaults($company);
+        });
     }
 
     /**

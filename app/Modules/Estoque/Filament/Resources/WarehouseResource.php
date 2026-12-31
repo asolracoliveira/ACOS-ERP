@@ -26,6 +26,8 @@ class WarehouseResource extends Resource
 {
     use UsesSentenceCaseLabels;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $model = Warehouse::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
