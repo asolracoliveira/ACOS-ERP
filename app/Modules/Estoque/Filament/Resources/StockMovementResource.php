@@ -3,7 +3,6 @@
 namespace App\Modules\Estoque\Filament\Resources;
 
 use App\Filament\Concerns\UsesSentenceCaseLabels;
-use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Filament\Resources\StockMovementResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductSerial;
@@ -37,7 +36,7 @@ class StockMovementResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Estoque';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'Movimentação';
 
@@ -81,8 +80,7 @@ class StockMovementResource extends Resource
                                 name: 'product',
                                 titleAttribute: 'name',
                                 modifyQueryUsing: fn (Builder $query): Builder => $query
-                                    ->where('company_id', Filament::getTenant()?->getKey())
-                                    ->where('type', ProductType::Product->value),
+                                    ->where('company_id', Filament::getTenant()?->getKey()),
                             )
                             ->getOptionLabelFromRecordUsing(
                                 fn (Product $record): string => "{$record->sku} — {$record->name}"

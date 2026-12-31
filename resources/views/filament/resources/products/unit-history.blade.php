@@ -1,78 +1,106 @@
 @php
     $statusLabel = \App\Modules\Estoque\Models\ProductSerial::statusLabel($serial->status);
-    $typeOptions = \App\Modules\Estoque\Models\StockMovement::typeOptions();
+    $statusColor = \App\Modules\Estoque\Models\ProductSerial::statusColor($serial->status);
+    $conditionLabel = \App\Modules\Estoque\Models\ProductSerial::conditionLabel($serial->condition);
+    $statusBadgeClasses = match ($statusColor) {
+        'success' => 'background-color: #dcfce7; color: #166534;',
+        'warning' => 'background-color: #fef3c7; color: #92400e;',
+        'info' => 'background-color: #dbeafe; color: #1e40af;',
+        'danger' => 'background-color: #fee2e2; color: #991b1b;',
+        default => 'background-color: #f4f4f5; color: #3f3f46;',
+    };
+    $location = $serial->locationDisplay();
+    $locationLabel = $location === '—' ? 'Não informada' : $location;
+    $batchLabel = $serial->batch?->code ?? '—';
+    $invoiceOrBatch = ($serial->invoice_number ?: '—').' / '.$batchLabel;
+    $costFormatted = 'R$ '.\App\Support\Money::formatCents((int) $serial->getRawOriginal('cost_cents'));
+    $eventDotColors = [
+        'entry' => '#0f766e',
+        'stock_in' => '#0f766e',
+        'stock_out' => '#b45309',
+        'os_link' => '#0f766e',
+        'os_unlink' => '#b45309',
+        'status' => '#52525b',
+    ];
 @endphp
 
 <div class="space-y-4 text-sm text-gray-950 dark:text-white">
-    <div class="grid grid-cols-2 gap-3 rounded-lg border border-gray-200 p-3 dark:border-white/10">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3 dark:border-white/10">
         <div>
-            <div class="text-xs text-gray-500">Código ACOtech</div>
-            <div class="font-semibold">{{ $serial->acotech_code }}</div>
-        </div>
-        <div>
-            <div class="text-xs text-gray-500">Número de série</div>
-            <div class="font-semibold">{{ $serial->serial_number }}</div>
-        </div>
-        <div>
-            <div class="text-xs text-gray-500">Situação</div>
-            <div class="font-semibold">{{ $statusLabel }}</div>
-        </div>
-        <div>
-            <div class="text-xs text-gray-500">Condição</div>
-            <div class="font-semibold">{{ \App\Modules\Estoque\Models\ProductSerial::conditionLabel($serial->condition) }}</div>
-        </div>
-        <div>
-            <div class="text-xs text-gray-500">Origem</div>
-            <div>{{ $serial->supplier?->name ?? '—' }}@if (filled($serial->invoice_number)) · NF {{ $serial->invoice_number }}@endif</div>
-        </div>
-        <div>
-            <div class="text-xs text-gray-500">Compra / garantia</div>
-            <div>
-                {{ $serial->purchased_at?->format('d/m/Y') ?? '—' }}
-                @if ($serial->warranty_until)
-                    · Garantia: {{ $serial->warranty_until->format('d/m/Y') }}
-                @endif
+            <div class="text-base font-semibold">Ficha da unidade {{ $serial->acotech_code }}</div>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                <span class="font-semibold text-gray-950 dark:text-white">{{ $serial->serial_number }}</span>
+                <span class="rounded-full px-2 py-0.5 font-semibold" style="{{ $statusBadgeClasses }}">{{ $statusLabel }}</span>
             </div>
         </div>
-        <div>
-            <div class="text-xs text-gray-500">Localização</div>
-            <div>{{ $serial->locationDisplay() }}</div>
+    </div>
+
+    <div class="grid gap-3 md:grid-cols-3">
+        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-white/10 dark:bg-white/5">
+            <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Identificação</div>
+            <div class="space-y-1.5">
+                <div><span class="font-semibold">Condição:</span> {{ $conditionLabel }}</div>
+                <div><span class="font-semibold">Localização:</span> {{ $locationLabel }}</div>
+                <div><span class="font-semibold">Entrada:</span> {{ $serial->created_at?->format('d/m/Y H:i') ?? '—' }}</div>
+            </div>
         </div>
-        <div>
-            <div class="text-xs text-gray-500">Rastreamento</div>
-            <div>{{ $serial->trackingLabel() }}</div>
+
+        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-white/10 dark:bg-white/5">
+            <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Aquisição</div>
+            <div class="space-y-1.5">
+                <div><span class="font-semibold">Fornecedor:</span> {{ $serial->supplier?->name ?? '—' }}</div>
+                <div><span class="font-semibold">Nota/lote:</span> {{ $invoiceOrBatch }}</div>
+                <div><span class="font-semibold">Custo:</span> {{ $costFormatted }}</div>
+            </div>
+        </div>
+
+        <div class="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-white/10 dark:bg-white/5">
+            <div class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Garantia e observações</div>
+            <div class="space-y-1.5">
+                <div><span class="font-semibold">Compra:</span> {{ $serial->purchased_at?->format('d/m/Y') ?? '—' }}</div>
+                <div><span class="font-semibold">Garantia até:</span> {{ $serial->warranty_until?->format('d/m/Y') ?? '—' }}</div>
+                <div class="text-gray-600 dark:text-gray-300">{{ filled($serial->notes) ? $serial->notes : 'Nenhuma observação.' }}</div>
+            </div>
         </div>
     </div>
 
     <div>
-        <div class="mb-2 text-sm font-semibold">Movimentações da unidade</div>
+        <div class="mb-3 text-sm font-semibold">Trilha desta unidade</div>
 
-        @if ($movements->isEmpty())
-            <p class="text-sm text-gray-500">Nenhuma movimentação de estoque registrada para esta unidade.</p>
+        @if ($events->isEmpty())
+            <p class="text-sm text-gray-500">Nenhum evento registrado para esta unidade.</p>
         @else
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="border-b border-gray-200 text-xs uppercase text-gray-500 dark:border-white/10">
-                        <tr>
-                            <th class="py-2 pr-3">Data/hora</th>
-                            <th class="py-2 pr-3">Tipo</th>
-                            <th class="py-2 pr-3">Armazém</th>
-                            <th class="py-2 pr-3">Quantidade</th>
-                            <th class="py-2">Observações</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($movements as $movement)
-                            <tr class="border-b border-gray-100 dark:border-white/5">
-                                <td class="py-2 pr-3">{{ $movement->occurred_at?->format('d/m/Y H:i') ?? '—' }}</td>
-                                <td class="py-2 pr-3">{{ $typeOptions[$movement->type] ?? $movement->type }}</td>
-                                <td class="py-2 pr-3">{{ $movement->warehouse?->name ?? '—' }}</td>
-                                <td class="py-2 pr-3">{{ number_format((float) $movement->quantity, 3, ',', '.') }}</td>
-                                <td class="py-2">{{ $movement->notes ?: '—' }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+            <div class="relative space-y-3 border-l border-gray-200 pl-5 dark:border-white/10">
+                @foreach ($events as $event)
+                    @php
+                        $dotColor = $eventDotColors[$event->type] ?? '#71717a';
+                        $reference = null;
+                        if ($event->type === 'os_link' || $event->type === 'os_unlink' || filled($event->serviceOrder?->number)) {
+                            $number = $event->serviceOrder?->number ?? ($event->meta['service_order_number'] ?? null);
+                            if ($number !== null) {
+                                $reference = 'OS #'.$number;
+                            }
+                        } elseif (filled($event->meta['product_sku'] ?? null)) {
+                            $reference = 'PRODUTO #'.$event->meta['product_sku'];
+                        }
+                    @endphp
+                    <div class="relative">
+                        <span class="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-gray-900" style="background-color: {{ $dotColor }};"></span>
+                        <div class="font-semibold">{{ $event->title }}</div>
+                        <div class="text-xs text-gray-500">
+                            {{ $event->occurred_at?->format('d/m/Y H:i') ?? '—' }}
+                            @if ($event->user)
+                                · {{ $event->user->name }}
+                            @endif
+                            @if ($reference)
+                                · {{ $reference }}
+                            @endif
+                        </div>
+                        @if (filled($event->description))
+                            <div class="mt-0.5 text-xs text-gray-600 dark:text-gray-300">{{ $event->description }}</div>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         @endif
     </div>

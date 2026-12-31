@@ -5,6 +5,7 @@ namespace App\Modules\Vendas\Models;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Estoque\Models\Product;
+use App\Modules\Estoque\Models\Service;
 use App\Modules\Vendas\Enums\SaleItemType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'sale_id',
     'type',
     'product_id',
+    'service_id',
     'description',
     'quantity',
     'unit_price_cents',
@@ -45,5 +47,10 @@ class SaleItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(Service::class);
     }
 }

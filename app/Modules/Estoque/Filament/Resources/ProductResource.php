@@ -6,7 +6,6 @@ use App\Filament\Concerns\UsesSentenceCaseLabels;
 use App\Filament\Support\MoneyInput;
 use App\Modules\Core\Filament\Support\CadastroBulkActions;
 use App\Modules\Core\Models\Company;
-use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductBrand;
@@ -37,6 +36,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\ValidationException;
 
 class ProductResource extends Resource
 {
@@ -108,11 +108,30 @@ class ProductResource extends Resource
         return $summary;
     }
 
+    public static function applyCatalogSearch(Builder $query, string $term): Builder
+    {
+        $term = trim($term);
+
+        if ($term === '') {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($term): void {
+            $like = "%{$term}%";
+
+            $query->where('products.sku', 'like', $like)
+                ->orWhere('products.name', 'like', $like)
+                ->orWhere('products.barcode', 'like', $like)
+                ->orWhere('products.description', 'like', $like)
+                ->orWhereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->where('name', 'like', $like))
+                ->orWhereHas('subcategory', fn (Builder $subcategoryQuery): Builder => $subcategoryQuery->where('name', 'like', $like))
+                ->orWhereHas('brand', fn (Builder $brandQuery): Builder => $brandQuery->where('name', 'like', $like));
+        });
+    }
+
     public static function form(Schema $schema): Schema
     {
         $tenantId = fn (): ?string => Filament::getTenant()?->getKey();
-
-        $isStockProduct = fn (Get $get): bool => $get('type') !== ProductType::Service->value;
 
         return $schema
             ->components([
@@ -135,26 +154,6 @@ class ProductResource extends Resource
                                 },
                             )
                             ->columnSpan(self::span(2)),
-                        Forms\Components\Select::make('type')
-                            ->label('Tipo')
-                            ->options(ProductType::options())
-                            ->default(ProductType::Product->value)
-                            ->required()
-                            ->live()
-                            ->native(false)
-                            ->afterStateUpdated(function (Set $set, ?string $state): void {
-                                if ($state !== ProductType::Service->value) {
-                                    return;
-                                }
-
-                                $set('manages_batches', false);
-                                $set('manages_serials', false);
-                                $set('min_stock', 0);
-                                $set('location_units', []);
-                                $set('location_shelf', null);
-                                $set('location_number', null);
-                            })
-                            ->columnSpan(self::span(2)),
                         Forms\Components\TextInput::make('name')
                             ->label('Nome')
                             ->required()
@@ -171,12 +170,15 @@ class ProductResource extends Resource
                                 titleAttribute: 'name',
                                 modifyQueryUsing: fn (Builder $query): Builder => $query
                                     ->where('company_id', $tenantId())
+                                    ->whereNull('parent_id')
                                     ->orderBy('name'),
                             )
                             ->searchable()
                             ->preload()
                             ->native(false)
                             ->nullable()
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('subcategory_id', null))
                             ->createOptionForm([
                                 Forms\Components\TextInput::make('name')
                                     ->label('Nome da categoria')
@@ -186,11 +188,80 @@ class ProductResource extends Resource
                             ->createOptionUsing(function (array $data) use ($tenantId): string {
                                 $category = ProductCategory::create([
                                     'company_id' => $tenantId(),
+                                    'parent_id' => null,
                                     'name' => trim((string) $data['name']),
                                     'is_active' => true,
                                 ]);
 
                                 return $category->getKey();
+                            })
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\Select::make('subcategory_id')
+                            ->label('Subcategoria')
+                            ->options(function (Get $get) use ($tenantId): array {
+                                $categoryId = $get('category_id');
+
+                                if (blank($categoryId)) {
+                                    return [];
+                                }
+
+                                return ProductCategory::query()
+                                    ->where('company_id', $tenantId())
+                                    ->where('parent_id', $categoryId)
+                                    ->orderBy('name')
+                                    ->pluck('name', 'id')
+                                    ->all();
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->native(false)
+                            ->nullable()
+                            ->disabled(fn (Get $get): bool => blank($get('category_id')))
+                            ->helperText(fn (Get $get): string => blank($get('category_id'))
+                                ? 'Selecione a categoria para escolher ou cadastrar uma subcategoria.'
+                                : 'Subcategorias vinculadas à categoria selecionada.')
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('Nome da subcategoria')
+                                    ->required()
+                                    ->maxLength(255),
+                            ])
+                            ->createOptionUsing(function (array $data, Get $get) use ($tenantId): string {
+                                $categoryId = $get('category_id');
+
+                                if (blank($categoryId)) {
+                                    throw ValidationException::withMessages([
+                                        'category_id' => 'Selecione a categoria antes de cadastrar uma subcategoria.',
+                                    ]);
+                                }
+
+                                $subcategory = ProductCategory::create([
+                                    'company_id' => $tenantId(),
+                                    'parent_id' => $categoryId,
+                                    'name' => trim((string) $data['name']),
+                                    'is_active' => true,
+                                ]);
+
+                                return $subcategory->getKey();
+                            })
+                            ->rule(function (Get $get) use ($tenantId): \Closure {
+                                return function (string $attribute, mixed $value, \Closure $fail) use ($get, $tenantId): void {
+                                    if (blank($value)) {
+                                        return;
+                                    }
+
+                                    $categoryId = $get('category_id');
+
+                                    $valid = filled($categoryId) && ProductCategory::withTrashed()
+                                        ->where('company_id', $tenantId())
+                                        ->whereKey($value)
+                                        ->where('parent_id', $categoryId)
+                                        ->exists();
+
+                                    if (! $valid) {
+                                        $fail('Selecione uma subcategoria vinculada à categoria escolhida.');
+                                    }
+                                };
                             })
                             ->columnSpan(self::span(3)),
                         Forms\Components\Select::make('brand_id')
@@ -250,23 +321,19 @@ class ProductResource extends Resource
                         Forms\Components\TextInput::make('ncm')
                             ->label('NCM')
                             ->maxLength(8)
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(2)),
                         Forms\Components\TextInput::make('cest')
                             ->label('CEST')
                             ->maxLength(7)
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(2)),
                         Forms\Components\Toggle::make('manages_batches')
                             ->label('Controla lotes')
                             ->default(false)
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(2)),
                         Forms\Components\Toggle::make('manages_serials')
                             ->label('Controla números de série')
                             ->default(false)
                             ->helperText('Ative e salve para gerenciar o Controle de unidades abaixo.')
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(2)),
                         static::moneyField('cost_cents', 'Custo')
                             ->columnSpan(self::span(3)),
@@ -281,27 +348,23 @@ class ProductResource extends Resource
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(3)),
                         Forms\Components\Select::make('location_units')
                             ->label('Unidades')
                             ->multiple()
                             ->options(Product::LOCATION_UNITS)
                             ->native(false)
-                            ->visible($isStockProduct)
                             ->helperText('Onde o produto fica armazenado (pode marcar mais de uma).')
                             ->columnSpan(self::span(4)),
                         Forms\Components\TextInput::make('location_shelf')
                             ->label('Prateleira / Corredor')
                             ->placeholder('Ex.: A')
                             ->maxLength(255)
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(4)),
                         Forms\Components\TextInput::make('location_number')
                             ->label('Número')
                             ->placeholder('Ex.: 22')
                             ->maxLength(50)
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(2)),
                         Forms\Components\TextInput::make('current_stock_display')
                             ->label('Estoque atual')
@@ -310,7 +373,6 @@ class ProductResource extends Resource
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product
                                 ? number_format($record->stockBalance(), 3, ',', '.')
                                 : '0,000')
-                            ->visible($isStockProduct)
                             ->columnSpan(self::span(2)),
                         Forms\Components\Textarea::make('description')
                             ->label('Descrição')
@@ -328,6 +390,7 @@ class ProductResource extends Resource
         return $table
             ->stackedOnMobile()
             ->searchable(false)
+            ->searchUsing(fn (Builder $query, string $search): Builder => static::applyCatalogSearch($query, $search))
             ->columnManager(false)
             ->reorderableColumns()
             ->defaultSort('name')
@@ -344,18 +407,16 @@ class ProductResource extends Resource
                     ->sortable()
                     ->toggleable()
                     ->wrap(),
-                Tables\Columns\TextColumn::make('type')
-                    ->label('Tipo')
-                    ->badge()
-                    ->formatStateUsing(fn (?ProductType $state): string => $state?->label() ?? 'Produto')
-                    ->color(fn (?ProductType $state): string => $state === ProductType::Service ? 'warning' : 'info')
-                    ->toggleable()
-                    ->visibleFrom('md'),
                 Tables\Columns\TextColumn::make('category.name')
                     ->label('Categoria')
                     ->placeholder('—')
                     ->toggleable()
                     ->visibleFrom('lg'),
+                Tables\Columns\TextColumn::make('subcategory.name')
+                    ->label('Subcategoria')
+                    ->placeholder('—')
+                    ->toggleable()
+                    ->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('brand.name')
                     ->label('Marca')
                     ->placeholder('—')
@@ -384,9 +445,7 @@ class ProductResource extends Resource
                     ->visibleFrom('xl'),
                 Tables\Columns\TextColumn::make('stock_balance')
                     ->label('Estoque')
-                    ->state(fn (Product $record): string => $record->tracksStock()
-                        ? number_format($record->stockBalance(), 3, ',', '.')
-                        : '—')
+                    ->state(fn (Product $record): string => number_format($record->stockBalance(), 3, ',', '.'))
                     ->description(fn (Product $record): ?string => $record->isLowStock() ? 'Estoque baixo' : null)
                     ->color(fn (Product $record): string => $record->isLowStock() ? 'danger' : 'gray')
                     ->toggleable(),
@@ -412,7 +471,6 @@ class ProductResource extends Resource
                     ->icon('heroicon-o-arrows-up-down')
                     ->iconButton()
                     ->visible(fn (Product $record): bool => ! $record->trashed()
-                        && $record->tracksStock()
                         && (bool) auth()->user()?->can('update', $record))
                     ->modalHeading(fn (Product $record): string => 'Ajustar estoque — '.$record->name)
                     ->modalSubmitActionLabel('Registrar movimentação')

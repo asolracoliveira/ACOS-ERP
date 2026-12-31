@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Filament\Resources\ProductResource\RelationManagers;
 
+use App\Filament\Support\MoneyReais;
 use App\Modules\Core\Models\Supplier;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductSerial;
@@ -221,17 +222,14 @@ class ProductUnitsRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('history')
-                    ->label('Histórico')
+                    ->label('Ficha da unidade')
                     ->icon('heroicon-o-clock')
                     ->iconButton()
-                    ->modalHeading(fn (ProductSerial $record): string => 'Histórico da unidade '.$record->acotech_code)
-                    ->modalWidth(Width::TwoExtraLarge)
+                    ->modalHeading(fn (ProductSerial $record): string => 'Ficha da unidade '.$record->acotech_code)
+                    ->modalWidth(Width::ThreeExtraLarge)
                     ->modalContent(fn (ProductSerial $record) => view('filament.resources.products.unit-history', [
-                        'serial' => $record->loadMissing(['supplier', 'product', 'serviceOrder']),
-                        'movements' => $record->stockMovements()
-                            ->with('warehouse')
-                            ->orderByDesc('occurred_at')
-                            ->get(),
+                        'serial' => $record->loadMissing(['supplier', 'product', 'serviceOrder', 'batch']),
+                        'events' => $record->events()->with(['user', 'serviceOrder'])->get(),
                     ])),
                 Action::make('editUnit')
                     ->label('Editar')
@@ -249,6 +247,8 @@ class ProductUnitsRelationManager extends RelationManager
                         'purchased_at' => $record->purchased_at?->toDateString(),
                         'warranty_until' => $record->warranty_until?->toDateString(),
                         'location' => $record->location,
+                        'cost_cents' => $record->cost_cents,
+                        'notes' => $record->notes,
                     ])
                     ->schema([
                         Grid::make(2)
@@ -323,6 +323,13 @@ class ProductUnitsRelationManager extends RelationManager
                 ->maxLength(255)
                 ->nullable()
                 ->helperText('Se vazio, exibe a localização do produto.'),
+            MoneyReais::input('cost_cents', 'Custo unitário')
+                ->default(0),
+            Forms\Components\Textarea::make('notes')
+                ->label('Observações')
+                ->rows(2)
+                ->nullable()
+                ->columnSpanFull(),
         ];
     }
 

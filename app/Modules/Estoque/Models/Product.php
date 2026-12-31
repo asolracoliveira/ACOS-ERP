@@ -6,7 +6,6 @@ use App\Casts\MoneyCast;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Supplier;
-use App\Modules\Estoque\Enums\ProductType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -19,8 +18,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'company_id',
     'sku',
     'name',
-    'type',
     'category_id',
+    'subcategory_id',
     'brand_id',
     'supplier_id',
     'description',
@@ -50,10 +49,6 @@ class Product extends Model
     public const LOCATION_UNITS = [
         'matriz' => 'Matriz',
         'filial' => 'Filial',
-    ];
-
-    protected $attributes = [
-        'type' => ProductType::Product->value,
     ];
 
     protected static function booted(): void
@@ -112,7 +107,6 @@ class Product extends Model
     protected function casts(): array
     {
         return [
-            'type' => ProductType::class,
             'cost_cents' => MoneyCast::class,
             'price_cents' => MoneyCast::class,
             'manages_batches' => 'boolean',
@@ -126,6 +120,11 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(ProductCategory::class, 'category_id')->withTrashed();
+    }
+
+    public function subcategory(): BelongsTo
+    {
+        return $this->belongsTo(ProductCategory::class, 'subcategory_id')->withTrashed();
     }
 
     public function brand(): BelongsTo
@@ -162,16 +161,6 @@ class Product extends Model
         return $this->hasMany(StockMovement::class);
     }
 
-    public function isService(): bool
-    {
-        return $this->type === ProductType::Service;
-    }
-
-    public function tracksStock(): bool
-    {
-        return ! $this->isService();
-    }
-
     /**
      * Saldo atual calculado pelas movimentações (entradas menos saídas).
      */
@@ -193,7 +182,7 @@ class Product extends Model
 
     public function isLowStock(): bool
     {
-        if (! $this->tracksStock() || (float) $this->min_stock <= 0) {
+        if ((float) $this->min_stock <= 0) {
             return false;
         }
 

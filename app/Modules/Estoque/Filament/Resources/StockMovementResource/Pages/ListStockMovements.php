@@ -2,7 +2,6 @@
 
 namespace App\Modules\Estoque\Filament\Resources\StockMovementResource\Pages;
 
-use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Filament\Resources\StockMovementResource;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\Warehouse;
@@ -37,7 +36,6 @@ class ListStockMovements extends ListRecords
                         ->label('Produto')
                         ->options(fn (): array => Product::query()
                             ->where('company_id', Filament::getTenant()?->getKey())
-                            ->where('type', ProductType::Product->value)
                             ->orderBy('name')
                             ->get()
                             ->mapWithKeys(fn (Product $product): array => [

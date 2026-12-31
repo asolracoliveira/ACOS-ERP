@@ -3,8 +3,8 @@
 namespace App\Modules\OrdemServico\Filament\Resources\ServiceOrderResource\RelationManagers;
 
 use App\Filament\Support\MoneyInput;
-use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Models\Product;
+use App\Modules\Estoque\Models\Service;
 use App\Modules\OrdemServico\Enums\ServiceOrderItemType;
 use App\Modules\OrdemServico\Enums\ServiceOrderStatus;
 use App\Modules\OrdemServico\Models\ServiceOrder;
@@ -44,12 +44,18 @@ class ItemsRelationManager extends RelationManager
                     ->default(ServiceOrderItemType::Service->value)
                     ->required()
                     ->live()
-                    ->native(false),
+                    ->native(false)
+                    ->afterStateUpdated(function (Set $set, ?string $state): void {
+                        if ($state === ServiceOrderItemType::Product->value) {
+                            $set('service_id', null);
+                        } else {
+                            $set('product_id', null);
+                        }
+                    }),
                 Forms\Components\Select::make('product_id')
-                    ->label('Produto relacionado (opcional)')
+                    ->label('Produto (opcional)')
                     ->options(fn (Get $get): array => Product::query()
                         ->where('company_id', Filament::getTenant()?->getKey())
-                        ->where('type', ProductType::Product->value)
                         ->where(function (Builder $query) use ($get): void {
                             $query->where('is_active', true);
 
@@ -83,6 +89,48 @@ class ItemsRelationManager extends RelationManager
                         $set('description', $product->name);
                         $set('unit_price_cents', Money::inputCents((int) $product->getRawOriginal('price_cents')));
                         $set('unit_cost_cents', Money::inputCents((int) $product->getRawOriginal('cost_cents')));
+                        $set('service_id', null);
+                    })
+                    ->visible(fn (Get $get): bool => $get('type') === ServiceOrderItemType::Product->value),
+                Forms\Components\Select::make('service_id')
+                    ->label('Serviço (opcional)')
+                    ->options(fn (Get $get): array => Service::query()
+                        ->where('company_id', Filament::getTenant()?->getKey())
+                        ->where(function (Builder $query) use ($get): void {
+                            $query->where('is_active', true);
+
+                            if (filled($get('service_id'))) {
+                                $query->orWhereKey($get('service_id'));
+                            }
+                        })
+                        ->orderBy('name')
+                        ->get()
+                        ->mapWithKeys(fn (Service $service): array => [
+                            $service->getKey() => "{$service->code} — {$service->name}",
+                        ])
+                        ->all())
+                    ->searchable()
+                    ->native(false)
+                    ->nullable()
+                    ->live()
+                    ->visible(fn (Get $get): bool => $get('type') === ServiceOrderItemType::Service->value)
+                    ->afterStateUpdated(function (Set $set, ?string $state): void {
+                        if (blank($state)) {
+                            return;
+                        }
+
+                        $service = Service::query()
+                            ->where('company_id', Filament::getTenant()?->getKey())
+                            ->find($state);
+
+                        if (! $service instanceof Service) {
+                            return;
+                        }
+
+                        $set('description', $service->name);
+                        $set('unit_price_cents', Money::inputCents((int) $service->getRawOriginal('price_cents')));
+                        $set('unit_cost_cents', Money::inputCents((int) $service->getRawOriginal('cost_cents')));
+                        $set('product_id', null);
                     }),
                 Forms\Components\TextInput::make('description')
                     ->label('Descrição')

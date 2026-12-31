@@ -3,7 +3,6 @@
 namespace App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 
 use App\Modules\Core\Models\Company;
-use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Filament\Resources\ProductResource;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductCategory;
@@ -18,11 +17,11 @@ class ListProducts extends ListRecords
 {
     protected static string $resource = ProductResource::class;
 
-    public string $typeFilter = '';
-
     public string $statusFilter = '';
 
     public string $categoryFilter = '';
+
+    public string $subcategoryFilter = '';
 
     public string $unitFilter = '';
 
@@ -32,12 +31,6 @@ class ListProducts extends ListRecords
 
     public string $trashedFilter = '';
 
-    public function updatedTypeFilter(): void
-    {
-        $this->resetPage();
-        $this->deselectAllTableRecords();
-    }
-
     public function updatedStatusFilter(): void
     {
         $this->resetPage();
@@ -45,6 +38,13 @@ class ListProducts extends ListRecords
     }
 
     public function updatedCategoryFilter(): void
+    {
+        $this->subcategoryFilter = '';
+        $this->resetPage();
+        $this->deselectAllTableRecords();
+    }
+
+    public function updatedSubcategoryFilter(): void
     {
         $this->resetPage();
         $this->deselectAllTableRecords();
@@ -76,9 +76,9 @@ class ListProducts extends ListRecords
 
     public function resetCadastroFilters(): void
     {
-        $this->typeFilter = '';
         $this->statusFilter = '';
         $this->categoryFilter = '';
+        $this->subcategoryFilter = '';
         $this->unitFilter = '';
         $this->controlFilter = '';
         $this->stockFilter = '';
@@ -191,8 +191,21 @@ class ListProducts extends ListRecords
 
         $categoryOptions = ProductCategory::withTrashed()
             ->where('company_id', $company->getKey())
+            ->whereNull('parent_id')
             ->orderBy('name')
             ->pluck('name', 'id')
+            ->all();
+
+        $subcategoryOptions = ProductCategory::withTrashed()
+            ->where('company_id', $company->getKey())
+            ->whereNotNull('parent_id')
+            ->when($this->categoryFilter !== '', fn (Builder $query): Builder => $query->where('parent_id', $this->categoryFilter))
+            ->with('parent')
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (ProductCategory $category): array => [
+                $category->getKey() => ($category->parent?->name ? $category->parent->name.' › ' : '').$category->name,
+            ])
             ->all();
 
         $filters = [
@@ -207,16 +220,16 @@ class ListProducts extends ListRecords
                 ],
             ],
             [
-                'id' => 'acos-filter-type',
-                'label' => 'Tipo',
-                'prop' => 'typeFilter',
-                'options' => ['' => 'Todos'] + ProductType::options(),
-            ],
-            [
                 'id' => 'acos-filter-category',
                 'label' => 'Categoria',
                 'prop' => 'categoryFilter',
                 'options' => ['' => 'Todas'] + $categoryOptions,
+            ],
+            [
+                'id' => 'acos-filter-subcategory',
+                'label' => 'Subcategoria',
+                'prop' => 'subcategoryFilter',
+                'options' => ['' => 'Todas'] + $subcategoryOptions,
             ],
             [
                 'id' => 'acos-filter-unit',
@@ -257,8 +270,8 @@ class ListProducts extends ListRecords
 
         $activeFilterCount = collect([
             $this->statusFilter,
-            $this->typeFilter,
             $this->categoryFilter,
+            $this->subcategoryFilter,
             $this->unitFilter,
             $this->controlFilter,
             $this->stockFilter,
@@ -294,21 +307,11 @@ class ListProducts extends ListRecords
 
         $this->applyProductFilters($query);
 
-        $term = trim((string) $this->tableSearch);
-
-        if ($term !== '') {
-            $this->applyProductSearch($query, $term);
-        }
-
         return $query;
     }
 
     protected function applyProductFilters(Builder $query, bool $includeStatus = true): Builder
     {
-        if ($this->typeFilter !== '') {
-            $query->where('products.type', $this->typeFilter);
-        }
-
         if ($includeStatus) {
             if ($this->statusFilter === 'active') {
                 $query->where('products.is_active', true);
@@ -319,6 +322,10 @@ class ListProducts extends ListRecords
 
         if ($this->categoryFilter !== '') {
             $query->where('products.category_id', $this->categoryFilter);
+        }
+
+        if ($this->subcategoryFilter !== '') {
+            $query->where('products.subcategory_id', $this->subcategoryFilter);
         }
 
         if ($this->unitFilter !== '') {
@@ -332,8 +339,7 @@ class ListProducts extends ListRecords
         }
 
         if ($this->stockFilter === 'low') {
-            $query->where('products.type', ProductType::Product->value)
-                ->where('products.min_stock', '>', 0)
+            $query->where('products.min_stock', '>', 0)
                 ->whereRaw(
                     '(SELECT COALESCE(SUM(CASE WHEN sm.type = ? THEN sm.quantity ELSE -sm.quantity END), 0) FROM stock_movements sm WHERE sm.product_id = products.id AND sm.deleted_at IS NULL) <= products.min_stock',
                     [StockMovement::TYPE_IN],
@@ -351,16 +357,7 @@ class ListProducts extends ListRecords
 
     protected function applyProductSearch(Builder $query, string $term): void
     {
-        $query->where(function (Builder $query) use ($term): void {
-            $like = "%{$term}%";
-
-            $query->where('products.sku', 'like', $like)
-                ->orWhere('products.name', 'like', $like)
-                ->orWhere('products.barcode', 'like', $like)
-                ->orWhere('products.description', 'like', $like)
-                ->orWhereHas('category', fn (Builder $categoryQuery): Builder => $categoryQuery->where('name', 'like', $like))
-                ->orWhereHas('brand', fn (Builder $brandQuery): Builder => $brandQuery->where('name', 'like', $like));
-        });
+        ProductResource::applyCatalogSearch($query, $term);
     }
 
     /**

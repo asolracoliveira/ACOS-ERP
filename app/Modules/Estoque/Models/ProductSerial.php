@@ -2,6 +2,7 @@
 
 namespace App\Modules\Estoque\Models;
 
+use App\Casts\MoneyCast;
 use App\Modules\Core\Concerns\Auditable;
 use App\Modules\Core\Concerns\BelongsToCompany;
 use App\Modules\Core\Models\Supplier;
@@ -26,6 +27,8 @@ use Illuminate\Support\Str;
     'purchased_at',
     'warranty_until',
     'location',
+    'cost_cents',
+    'notes',
     'service_order_id',
     'status',
 ])]
@@ -74,6 +77,48 @@ class ProductSerial extends Model
             }
 
             $serial->setAttribute('acotech_code', sprintf('ACO-U%06d', $max + 1));
+        });
+
+        static::created(function (ProductSerial $serial): void {
+            $serial->addEvent(
+                'entry',
+                'Entrada',
+                'Unidade recebida e identificada no estoque.',
+                ['product_sku' => $serial->product?->sku],
+                null,
+                $serial->created_at,
+            );
+        });
+
+        static::updated(function (ProductSerial $serial): void {
+            if (! $serial->wasChanged('service_order_id')) {
+                return;
+            }
+
+            $oldId = $serial->getOriginal('service_order_id');
+            $newId = $serial->service_order_id;
+
+            if (filled($oldId)) {
+                $oldNumber = ServiceOrder::withTrashed()->whereKey($oldId)->value('number');
+                $serial->addEvent(
+                    'os_unlink',
+                    'Remoção OS',
+                    $oldNumber !== null ? "Unidade removida da OS #{$oldNumber}." : 'Unidade removida da ordem de serviço.',
+                    ['service_order_number' => $oldNumber],
+                    (string) $oldId,
+                );
+            }
+
+            if (filled($newId)) {
+                $newNumber = ServiceOrder::withTrashed()->whereKey($newId)->value('number');
+                $serial->addEvent(
+                    'os_link',
+                    'Vínculo OS',
+                    $newNumber !== null ? "Unidade vinculada à OS #{$newNumber}." : 'Unidade vinculada a uma ordem de serviço.',
+                    ['service_order_number' => $newNumber],
+                    (string) $newId,
+                );
+            }
         });
     }
 
@@ -139,6 +184,7 @@ class ProductSerial extends Model
     protected function casts(): array
     {
         return [
+            'cost_cents' => MoneyCast::class,
             'purchased_at' => 'date',
             'warranty_until' => 'date',
         ];
@@ -168,6 +214,34 @@ class ProductSerial extends Model
     public function serviceOrder(): BelongsTo
     {
         return $this->belongsTo(ServiceOrder::class, 'service_order_id')->withTrashed();
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(ProductSerialEvent::class, 'product_serial_id')->orderByDesc('occurred_at')->orderByDesc('created_at');
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public function addEvent(
+        string $type,
+        string $title,
+        ?string $description = null,
+        array $meta = [],
+        ?string $serviceOrderId = null,
+        mixed $occurredAt = null,
+    ): ProductSerialEvent {
+        return $this->events()->create([
+            'company_id' => $this->company_id,
+            'user_id' => auth()->id(),
+            'service_order_id' => $serviceOrderId,
+            'type' => $type,
+            'title' => $title,
+            'description' => $description,
+            'occurred_at' => $occurredAt ?? now(),
+            'meta' => $meta === [] ? null : $meta,
+        ]);
     }
 
     /**

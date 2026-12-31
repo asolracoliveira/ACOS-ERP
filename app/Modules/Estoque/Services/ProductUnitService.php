@@ -5,6 +5,7 @@ namespace App\Modules\Estoque\Services;
 use App\Modules\Core\Models\Supplier;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductSerial;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -122,11 +123,24 @@ class ProductUnitService
         $this->ensureSerialsAreAvailable($product, [$serialNumber], 'serial_number', $serial->getKey());
 
         $metadata = $this->metadata($product, $data);
+        $oldStatus = $serial->status;
 
         $serial->update([
             'serial_number' => $serialNumber,
             ...$metadata,
         ]);
+
+        if ($oldStatus !== $serial->status) {
+            $serial->addEvent(
+                'status',
+                'Situação alterada',
+                sprintf(
+                    'Situação alterada de %s para %s.',
+                    ProductSerial::statusLabel($oldStatus),
+                    ProductSerial::statusLabel($serial->status),
+                ),
+            );
+        }
 
         return $serial->refresh();
     }
@@ -236,6 +250,12 @@ class ProductUnitService
             'purchased_at' => filled($data['purchased_at'] ?? null) ? $data['purchased_at'] : null,
             'warranty_until' => filled($data['warranty_until'] ?? null) ? $data['warranty_until'] : null,
             'location' => filled($data['location'] ?? null) ? trim((string) $data['location']) : null,
+            'cost_cents' => round(Money::toCents(
+                is_int($data['cost_cents'] ?? null) || is_float($data['cost_cents'] ?? null) || is_string($data['cost_cents'] ?? null)
+                    ? ($data['cost_cents'] ?? 0)
+                    : 0
+            ) / 100, 2),
+            'notes' => filled($data['notes'] ?? null) ? trim((string) $data['notes']) : null,
         ];
     }
 

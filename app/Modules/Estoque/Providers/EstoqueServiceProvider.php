@@ -9,12 +9,14 @@ use App\Modules\Estoque\Models\ProductBatch;
 use App\Modules\Estoque\Models\ProductBrand;
 use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductSerial;
+use App\Modules\Estoque\Models\Service;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
 use App\Modules\Estoque\Policies\ProductBrandPolicy;
 use App\Modules\Estoque\Policies\ProductCategoryPolicy;
 use App\Modules\Estoque\Policies\ProductPolicy;
 use App\Modules\Estoque\Policies\ProductSerialPolicy;
+use App\Modules\Estoque\Policies\ServicePolicy;
 use App\Modules\Estoque\Policies\StockMovementPolicy;
 use App\Modules\Estoque\Policies\WarehousePolicy;
 use Illuminate\Console\Scheduling\Schedule;
@@ -63,6 +65,7 @@ class EstoqueServiceProvider extends ModuleServiceProvider
         Gate::policy(ProductCategory::class, ProductCategoryPolicy::class);
         Gate::policy(ProductBrand::class, ProductBrandPolicy::class);
         Gate::policy(ProductSerial::class, ProductSerialPolicy::class);
+        Gate::policy(Service::class, ServicePolicy::class);
         Gate::policy(StockMovement::class, StockMovementPolicy::class);
         Gate::policy(Warehouse::class, WarehousePolicy::class);
 
@@ -73,6 +76,7 @@ class EstoqueServiceProvider extends ModuleServiceProvider
         Company::resolveRelationUsing('productBatches', fn (Company $company) => $company->hasMany(ProductBatch::class));
         Company::resolveRelationUsing('productSerials', fn (Company $company) => $company->hasMany(ProductSerial::class));
         Company::resolveRelationUsing('stockMovements', fn (Company $company) => $company->hasMany(StockMovement::class));
+        Company::resolveRelationUsing('services', fn (Company $company) => $company->hasMany(Service::class));
 
         Company::created(function (Company $company): void {
             Warehouse::ensureDefaults($company);

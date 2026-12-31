@@ -75,12 +75,6 @@ class StockMovementService
             ]);
         }
 
-        if ($product->isService()) {
-            throw ValidationException::withMessages([
-                'product_id' => 'Serviços não movimentam estoque.',
-            ]);
-        }
-
         $batch = $this->resolveBatch($company, $product, $data['product_batch_id'] ?? null);
         $serial = $this->resolveSerial($company, $product, $data['product_serial_id'] ?? null);
 
@@ -142,6 +136,25 @@ class StockMovementService
                         ? ProductSerial::STATUS_SOLD
                         : ProductSerial::STATUS_IN_STOCK,
                 ]);
+
+                $serial->addEvent(
+                    $type === StockMovement::TYPE_OUT ? 'stock_out' : 'stock_in',
+                    $type === StockMovement::TYPE_OUT ? 'Saída de estoque' : 'Entrada em estoque',
+                    sprintf(
+                        'Movimentação registrada em %s (%s %s).',
+                        $warehouse->name,
+                        number_format($quantity, 3, ',', '.'),
+                        $product->unit,
+                    ),
+                    [
+                        'warehouse_id' => $warehouse->getKey(),
+                        'warehouse_name' => $warehouse->name,
+                        'quantity' => $quantity,
+                        'stock_movement_id' => $movement->getKey(),
+                    ],
+                    null,
+                    $movement->occurred_at,
+                );
             }
 
             return $movement;

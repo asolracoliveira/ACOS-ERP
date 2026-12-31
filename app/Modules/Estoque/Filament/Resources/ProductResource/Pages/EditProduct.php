@@ -44,12 +44,6 @@ class EditProduct extends EditRecord
      */
     public function getRelationManagers(): array
     {
-        $record = $this->getRecord();
-
-        if (! $record->tracksStock()) {
-            return [];
-        }
-
         return [
             ProductUnitsRelationManager::class,
         ];

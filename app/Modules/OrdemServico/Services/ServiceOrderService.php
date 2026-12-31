@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Estoque\Models\Product;
+use App\Modules\Estoque\Models\Service;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Models\ChartOfAccount;
@@ -424,10 +425,24 @@ class ServiceOrderService
             }
         }
 
+        $service = null;
+
+        if (filled($data['service_id'] ?? null)) {
+            $service = Service::query()
+                ->where('company_id', $company->getKey())
+                ->find($data['service_id']);
+
+            if (! $service) {
+                throw ValidationException::withMessages([
+                    'service_id' => 'Selecione um serviço válido desta empresa.',
+                ]);
+            }
+        }
+
         $description = trim((string) ($data['description'] ?? ''));
 
-        if ($description === '' && $product) {
-            $description = $product->name;
+        if ($description === '') {
+            $description = $product?->name ?? $service?->name ?? '';
         }
 
         if ($description === '') {
@@ -472,6 +487,7 @@ class ServiceOrderService
             'company_id' => $company->getKey(),
             'type' => $type->value,
             'product_id' => $product?->getKey(),
+            'service_id' => $service?->getKey(),
             'description' => $description,
             'quantity' => round($quantity, 3),
             'unit_price_cents' => $unitPriceCents,

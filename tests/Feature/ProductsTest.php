@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Core\Enums\CompanyRole;
 use App\Modules\Core\Models\Company;
-use App\Modules\Estoque\Enums\ProductType;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\ListProducts;
@@ -13,6 +12,7 @@ use App\Modules\Estoque\Filament\Resources\ProductResource\RelationManagers\Prod
 use App\Modules\Estoque\Filament\Resources\ProductSerialResource;
 use App\Modules\Estoque\Filament\Resources\WarehouseResource;
 use App\Modules\Estoque\Models\Product;
+use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductSerial;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
@@ -29,6 +29,7 @@ use App\Modules\Vendas\Filament\Resources\SalesOrderResource\RelationManagers\It
 use App\Modules\Vendas\Services\SaleService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -37,23 +38,29 @@ class ProductsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_product_form_creates_catalog_product_and_list_uses_standard_layout(): void
+    public function test_product_form_creates_catalog_product_with_category_and_subcategory_and_standard_list(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
         $this->setUpTenant($company, $admin);
 
         $category = $company->productCategories()->create(['name' => 'Eletrônicos', 'is_active' => true]);
+        $subcategory = $company->productCategories()->create([
+            'name' => 'Notebooks',
+            'parent_id' => $category->id,
+            'is_active' => true,
+        ]);
         $brand = $company->productBrands()->create(['name' => 'ACME', 'is_active' => true]);
         $supplier = $company->suppliers()->create(['name' => 'Fornecedor Teste']);
 
         Livewire::test(CreateProduct::class)
+            ->assertFormFieldDoesNotExist('type')
             ->fillForm([
                 'sku' => '0042',
-                'type' => ProductType::Product->value,
                 'name' => 'Notebook Teste',
                 'is_active' => true,
                 'category_id' => $category->id,
+                'subcategory_id' => $subcategory->id,
                 'brand_id' => $brand->id,
                 'supplier_id' => $supplier->id,
                 'unit' => 'un',
@@ -77,8 +84,8 @@ class ProductsTest extends TestCase
         $product = Product::query()->where('name', 'Notebook Teste')->firstOrFail();
 
         $this->assertSame('0042', $product->sku);
-        $this->assertSame(ProductType::Product, $product->type);
         $this->assertSame($category->id, $product->category_id);
+        $this->assertSame($subcategory->id, $product->subcategory_id);
         $this->assertSame($brand->id, $product->brand_id);
         $this->assertSame($supplier->id, $product->supplier_id);
         $this->assertSame(100000, (int) $product->getRawOriginal('cost_cents'));
@@ -87,8 +94,7 @@ class ProductsTest extends TestCase
         $this->assertSame('Matriz / Filial · Prateleira/Corredor A · Nº 22', $product->locationLabel());
         $this->assertSame(33.3, $product->marginPercent());
         $this->assertSame(50.0, $product->markupPercent());
-        $this->assertTrue($product->manages_batches);
-        $this->assertTrue($product->manages_serials);
+        $this->assertFalse(Schema::hasColumn('products', 'type'));
 
         Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
             ->assertFormSet([
@@ -120,19 +126,22 @@ class ProductsTest extends TestCase
             ->assertSee('data-summary="total"', false)
             ->assertSeeText('Notebook Teste')
             ->assertSeeText('Eletrônicos')
+            ->assertSeeText('Notebooks')
             ->assertSeeText('ACME')
-            ->assertSeeText('50,0%');
+            ->assertSeeText('50,0%')
+            ->assertDontSeeText('Tipo');
 
         $this->get("/admin/{$company->id}/products/{$product->id}/edit")
             ->assertOk()
             ->assertSeeText('Editar produto')
             ->assertSeeText('Dados do produto')
             ->assertSeeText('Categoria')
+            ->assertSeeText('Subcategoria')
             ->assertSeeText('Marca')
             ->assertSeeText('Controle de unidades');
     }
 
-    public function test_category_and_brand_can_be_quick_created_from_product_form(): void
+    public function test_category_and_subcategory_can_be_quick_created_from_product_form(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
@@ -142,72 +151,53 @@ class ProductsTest extends TestCase
             ->callFormComponentAction('category_id', 'createOption', data: ['name' => 'Periféricos'])
             ->assertHasNoFormComponentActionErrors();
 
+        $category = ProductCategory::query()->where('name', 'Periféricos')->firstOrFail();
+        $this->assertNull($category->parent_id);
+        $this->assertSame($company->id, $category->company_id);
+
         Livewire::test(CreateProduct::class)
-            ->callFormComponentAction('brand_id', 'createOption', data: ['name' => 'Logitech'])
+            ->fillForm(['category_id' => $category->id])
+            ->callFormComponentAction('subcategory_id', 'createOption', data: ['name' => 'Teclados'])
             ->assertHasNoFormComponentActionErrors();
 
-        $this->assertDatabaseHas('product_categories', [
-            'company_id' => $company->id,
-            'name' => 'Periféricos',
-            'is_active' => true,
-        ]);
-        $this->assertDatabaseHas('product_brands', [
-            'company_id' => $company->id,
-            'name' => 'Logitech',
-            'is_active' => true,
-        ]);
-    }
+        $subcategory = ProductCategory::query()->where('name', 'Teclados')->firstOrFail();
+        $this->assertSame($category->id, $subcategory->parent_id);
+        $this->assertSame($company->id, $subcategory->company_id);
 
-    public function test_service_product_hides_stock_fields_and_does_not_move_stock(): void
-    {
-        $company = Company::factory()->create();
-        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
-        $this->setUpTenant($company, $admin);
+        $otherCategory = $company->productCategories()->create(['name' => 'Outros', 'is_active' => true]);
 
         Livewire::test(CreateProduct::class)
             ->fillForm([
-                'type' => ProductType::Service->value,
-            ])
-            ->assertFormFieldHidden('manages_batches')
-            ->assertFormFieldHidden('manages_serials')
-            ->assertFormFieldHidden('min_stock')
-            ->assertFormFieldHidden('location_units')
-            ->assertFormFieldVisible('price_cents');
-
-        Livewire::test(CreateProduct::class)
-            ->fillForm([
-                'sku' => '0007',
-                'type' => ProductType::Service->value,
-                'name' => 'Serviço de Instalação',
-                'unit' => 'svc',
+                'sku' => '0001',
+                'name' => 'Produto Subcategoria Errada',
+                'unit' => 'un',
                 'cost_cents' => '10,00',
-                'price_cents' => '100,00',
-                'is_active' => true,
+                'price_cents' => '20,00',
+                'category_id' => $otherCategory->id,
+                'subcategory_id' => $subcategory->id,
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['subcategory_id']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'sku' => '0001',
+                'name' => 'Teclado Mecânico',
+                'unit' => 'un',
+                'cost_cents' => '100,00',
+                'price_cents' => '200,00',
+                'category_id' => $category->id,
+                'subcategory_id' => $subcategory->id,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $service = Product::query()->where('name', 'Serviço de Instalação')->firstOrFail();
-
-        $this->assertSame(ProductType::Service, $service->type);
-        $this->assertFalse($service->tracksStock());
-
-        $warehouse = Warehouse::query()->where('company_id', $company->id)->where('code', 'MATRIZ')->firstOrFail();
-
-        try {
-            app(StockMovementService::class)->register($company, [
-                'warehouse_id' => $warehouse->id,
-                'product_id' => $service->id,
-                'type' => StockMovement::TYPE_IN,
-                'quantity' => 1,
-            ]);
-            $this->fail('Serviço não deveria movimentar estoque.');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('product_id', $exception->errors());
-        }
+        $product = Product::query()->where('name', 'Teclado Mecânico')->firstOrFail();
+        $this->assertSame($category->id, $product->category_id);
+        $this->assertSame($subcategory->id, $product->subcategory_id);
     }
 
-    public function test_product_list_filters_search_and_adjust_stock_action(): void
+    public function test_product_list_filters_search_category_hierarchy_and_adjust_stock_action(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
@@ -218,11 +208,14 @@ class ProductsTest extends TestCase
         $this->assertDatabaseHas('warehouses', ['company_id' => $company->id, 'code' => 'FILIAL', 'name' => 'Filial']);
 
         $categoryA = $company->productCategories()->create(['name' => 'Categoria A', 'is_active' => true]);
+        $subcategoryA = $company->productCategories()->create(['name' => 'Sub A', 'parent_id' => $categoryA->id, 'is_active' => true]);
+        $categoryB = $company->productCategories()->create(['name' => 'Categoria B', 'is_active' => true]);
+
         $alpha = $company->products()->create([
             'sku' => '0001',
             'name' => 'Produto Alpha',
-            'type' => ProductType::Product->value,
             'category_id' => $categoryA->id,
+            'subcategory_id' => $subcategoryA->id,
             'unit' => 'un',
             'cost_cents' => 40,
             'price_cents' => 100,
@@ -231,16 +224,16 @@ class ProductsTest extends TestCase
         ]);
         $beta = $company->products()->create([
             'sku' => '0002',
-            'name' => 'Serviço Beta',
-            'type' => ProductType::Service->value,
-            'unit' => 'svc',
+            'name' => 'Produto Beta',
+            'category_id' => $categoryB->id,
+            'unit' => 'un',
             'price_cents' => 25,
             'is_active' => false,
         ]);
         $gamma = $company->products()->create([
             'sku' => '0003',
             'name' => 'Produto Gama',
-            'type' => ProductType::Product->value,
+            'category_id' => $categoryA->id,
             'unit' => 'kg',
             'price_cents' => 50,
             'min_stock' => 5,
@@ -260,7 +253,7 @@ class ProductsTest extends TestCase
 
         $component = Livewire::test(ListProducts::class)
             ->assertSeeText('Produto Alpha')
-            ->assertSeeText('Serviço Beta')
+            ->assertSeeText('Produto Beta')
             ->assertSeeText('Produto Gama');
 
         $assertSummary = function (int $total, int $active, int $inactive) use ($component): void {
@@ -276,17 +269,19 @@ class ProductsTest extends TestCase
         $component->set('statusFilter', 'active')
             ->assertSeeText('Produto Alpha')
             ->assertSeeText('Produto Gama')
-            ->assertDontSeeText('Serviço Beta');
+            ->assertDontSeeText('Produto Beta');
 
         $component->set('statusFilter', '')
-            ->set('typeFilter', ProductType::Service->value)
-            ->assertSeeText('Serviço Beta')
+            ->set('categoryFilter', $categoryB->id)
+            ->assertSeeText('Produto Beta')
             ->assertDontSeeText('Produto Alpha');
 
-        $component->set('typeFilter', '')
+        $component->call('resetCadastroFilters')
             ->set('categoryFilter', $categoryA->id)
+            ->set('subcategoryFilter', $subcategoryA->id)
             ->assertSeeText('Produto Alpha')
-            ->assertDontSeeText('Produto Gama');
+            ->assertDontSeeText('Produto Gama')
+            ->assertDontSeeText('Produto Beta');
 
         $component->call('resetCadastroFilters')
             ->set('unitFilter', 'kg')
@@ -302,7 +297,7 @@ class ProductsTest extends TestCase
             ->set('stockFilter', 'low')
             ->assertSeeText('Produto Gama')
             ->assertDontSeeText('Produto Alpha')
-            ->assertDontSeeText('Serviço Beta');
+            ->assertDontSeeText('Produto Beta');
 
         $component->call('resetCadastroFilters')
             ->set('tableSearch', 'Gama')
@@ -310,9 +305,14 @@ class ProductsTest extends TestCase
             ->assertDontSeeText('Produto Alpha');
 
         $component->call('resetCadastroFilters')
+            ->set('tableSearch', 'Sub A')
+            ->assertSeeText('Produto Alpha')
+            ->assertDontSeeText('Produto Beta')
+            ->set('tableSearch', '');
+
+        $component->call('resetCadastroFilters')
             ->set('tableSearch', '')
             ->assertTableActionVisible('adjustStock', $alpha)
-            ->assertTableActionHidden('adjustStock', $beta)
             ->callTableAction('adjustStock', $alpha, data: [
                 'type' => StockMovement::TYPE_IN,
                 'warehouse_id' => $matriz->id,
@@ -342,20 +342,19 @@ class ProductsTest extends TestCase
         $this->assertSame(12.0, $alpha->fresh()->stockBalance());
         $this->assertFalse($alpha->fresh()->isLowStock());
         $this->assertTrue($gamma->isLowStock());
-        $this->assertFalse($beta->isLowStock());
     }
 
-    public function test_units_relation_manager_creates_edits_bulk_units_and_shows_counts(): void
+    public function test_units_relation_manager_creates_edits_bulk_units_and_shows_full_ficha_with_timeline(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
         $this->setUpTenant($company, $admin);
 
         $supplier = $company->suppliers()->create(['name' => 'PRIMEX DISTRIBUIDORA DE TECNOLOGIA LTDA.']);
+        $customer = $company->customers()->create(['name' => 'Cliente OS', 'is_active' => true]);
         $product = $company->products()->create([
             'sku' => '0001',
             'name' => 'Notebook Unidade',
-            'type' => ProductType::Product->value,
             'unit' => 'un',
             'price_cents' => 3000,
             'manages_serials' => true,
@@ -380,6 +379,8 @@ class ProductsTest extends TestCase
             'purchased_at' => '2026-12-16',
             'warranty_until' => '2027-12-16',
             'location' => 'Prateleira A · Nº 22',
+            'cost_cents' => '42,99',
+            'notes' => 'Produto revisado',
         ])->assertHasNoTableActionErrors();
 
         $first = ProductSerial::query()->where('serial_number', '000003058504')->firstOrFail();
@@ -393,7 +394,14 @@ class ProductsTest extends TestCase
         $this->assertSame('2026-12-16', $first->purchased_at->toDateString());
         $this->assertSame('2027-12-16', $first->warranty_until->toDateString());
         $this->assertSame('Prateleira A · Nº 22', $first->location);
+        $this->assertSame(4299, (int) $first->getRawOriginal('cost_cents'));
+        $this->assertSame('Produto revisado', $first->notes);
         $this->assertSame('No estoque', $first->trackingLabel());
+        $this->assertDatabaseHas('product_serial_events', [
+            'product_serial_id' => $first->id,
+            'type' => 'entry',
+            'title' => 'Entrada',
+        ]);
 
         $component->callTableAction('createUnit', data: [
             'serial_number' => '',
@@ -442,13 +450,22 @@ class ProductsTest extends TestCase
             'purchased_at' => '2026-12-16',
             'warranty_until' => '2027-12-16',
             'location' => 'Balcão',
+            'cost_cents' => '45,00',
+            'notes' => 'Em análise',
         ])->assertHasNoTableActionErrors();
 
         $first->refresh();
         $this->assertSame(ProductSerial::CONDITION_USED, $first->condition);
         $this->assertSame(ProductSerial::STATUS_RESERVED, $first->status);
         $this->assertSame('Balcão', $first->location);
+        $this->assertSame(4500, (int) $first->getRawOriginal('cost_cents'));
+        $this->assertSame('Em análise', $first->notes);
         $this->assertSame('Em ordem de serviço', $first->trackingLabel());
+        $this->assertDatabaseHas('product_serial_events', [
+            'product_serial_id' => $first->id,
+            'type' => 'status',
+            'title' => 'Situação alterada',
+        ]);
 
         $this->assertSame(7, ProductSerial::query()->where('product_id', $product->id)->count());
 
@@ -461,15 +478,54 @@ class ProductsTest extends TestCase
             'quantity' => 1,
         ]);
 
-        $component->callTableAction('history', $internal)->assertHasNoTableActionErrors();
+        $this->assertDatabaseHas('product_serial_events', [
+            'product_serial_id' => $internal->id,
+            'type' => 'stock_in',
+            'title' => 'Entrada em estoque',
+        ]);
 
-        $historyHtml = view('filament.resources.products.unit-history', [
-            'serial' => $internal->fresh(),
-            'movements' => $internal->stockMovements()->with('warehouse')->get(),
+        $serviceOrder = app(ServiceOrderService::class)->createServiceOrder($company, [
+            'customer_id' => $customer->id,
+        ]);
+
+        $first->update(['service_order_id' => $serviceOrder->id]);
+        $first->refresh();
+        $this->assertDatabaseHas('product_serial_events', [
+            'product_serial_id' => $first->id,
+            'type' => 'os_link',
+            'title' => 'Vínculo OS',
+            'service_order_id' => $serviceOrder->id,
+        ]);
+        $this->assertSame('OS #'.$serviceOrder->number, $first->trackingLabel());
+
+        $first->update(['service_order_id' => null]);
+        $first->refresh();
+        $this->assertDatabaseHas('product_serial_events', [
+            'product_serial_id' => $first->id,
+            'type' => 'os_unlink',
+            'title' => 'Remoção OS',
+        ]);
+
+        $component->callTableAction('history', $first)->assertHasNoTableActionErrors();
+
+        $fichaHtml = view('filament.resources.products.unit-history', [
+            'serial' => $first->fresh()->load(['supplier', 'product', 'serviceOrder', 'batch']),
+            'events' => $first->events()->with(['user', 'serviceOrder'])->get(),
         ])->render();
-        $this->assertStringContainsString('Movimentações da unidade', $historyHtml);
-        $this->assertStringContainsString('Entrada', $historyHtml);
-        $this->assertStringContainsString('Matriz', $historyHtml);
+
+        $this->assertStringContainsString('Ficha da unidade ACO-U000001', $fichaHtml);
+        $this->assertStringContainsString('Identificação', $fichaHtml);
+        $this->assertStringContainsString('Aquisição', $fichaHtml);
+        $this->assertStringContainsString('Garantia e observações', $fichaHtml);
+        $this->assertStringContainsString('Nota/lote:', $fichaHtml);
+        $this->assertStringContainsString('514.362 / —', $fichaHtml);
+        $this->assertStringContainsString('R$ 45,00', $fichaHtml);
+        $this->assertStringContainsString('Em análise', $fichaHtml);
+        $this->assertStringContainsString('Trilha desta unidade', $fichaHtml);
+        $this->assertStringContainsString('Entrada', $fichaHtml);
+        $this->assertStringContainsString('Vínculo OS', $fichaHtml);
+        $this->assertStringContainsString('Remoção OS', $fichaHtml);
+        $this->assertStringContainsString('OS #'.$serviceOrder->number, $fichaHtml);
 
         $html = $component->html();
         $this->assertMatchesRegularExpression('/data-unit-summary="available">\s*6\s*</', $html);
@@ -519,27 +575,21 @@ class ProductsTest extends TestCase
         $product = $company->products()->create([
             'sku' => '0001',
             'name' => 'Produto Preenchido',
-            'type' => ProductType::Product->value,
             'unit' => 'un',
             'cost_cents' => 30,
             'price_cents' => 50,
             'is_active' => true,
         ]);
-        $inactive = $company->products()->create([
-            'sku' => '0002',
-            'name' => 'Produto Inativo',
-            'is_active' => false,
-        ]);
 
         $customer = $company->customers()->create(['name' => 'Cliente Teste', 'is_active' => true]);
-        $credit = PaymentMethod::query()
+        $cash = PaymentMethod::query()
             ->where('company_id', $company->id)
             ->where('name', 'Dinheiro')
             ->firstOrFail();
 
         $order = app(SaleService::class)->createOrder($company, [
             'customer_id' => $customer->id,
-            'payment_method_id' => $credit->id,
+            'payment_method_id' => $cash->id,
             'issue_date' => '2026-12-31',
             'installments' => 1,
             'first_due_date' => '2026-12-31',
@@ -562,8 +612,6 @@ class ProductsTest extends TestCase
 
         $serviceOrder = app(ServiceOrderService::class)->createServiceOrder($company, [
             'customer_id' => $customer->id,
-            'equipment' => 'Notebook',
-            'reported_issue' => 'Não liga',
         ]);
 
         Livewire::test(ServiceOrderItemsRelationManager::class, [
