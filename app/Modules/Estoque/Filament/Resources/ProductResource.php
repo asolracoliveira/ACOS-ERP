@@ -250,6 +250,14 @@ class ProductResource extends Resource
                             })
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('unit')
+                            ->label('Unidade')
+                            ->default('un')
+                            ->required()
+                            ->maxLength(10)
+                            ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 10rem;'])
+                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('ncm')
                             ->label('Código NCM')
                             ->maxLength(8)
@@ -376,20 +384,13 @@ class ProductResource extends Resource
                             ->nullable()
                             ->columnSpan(self::span(4)),
                         static::moneyField('cost_cents', 'Custo')
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         static::moneyField('price_cents', 'Preço de venda')
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         TextEntry::make('margin_display')
                             ->label('Margem / markup')
                             ->state(fn (Get $get): string => static::marginSummary($get('cost_cents'), $get('price_cents')))
-                            ->columnSpan(self::span(3)),
-                        Forms\Components\TextInput::make('unit')
-                            ->label('Unidade')
-                            ->default('un')
-                            ->required()
-                            ->maxLength(10)
-                            ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         Forms\Components\TextInput::make('min_stock')
                             ->label('Estoque mínimo')
                             ->numeric()
