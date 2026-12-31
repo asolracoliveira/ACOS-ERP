@@ -382,6 +382,7 @@ class ProductResource extends Resource
                             ->native(false)
                             ->selectablePlaceholder(false)
                             ->placeholder('Selecione')
+                            ->extraFieldWrapperAttributes(['class' => 'acos-unit-field'])
                             ->createOptionForm([
                                 Forms\Components\TextInput::make('name')
                                     ->label('Unidade de medida')

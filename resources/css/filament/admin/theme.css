@@ -891,6 +891,34 @@
     --tw-ring-color: var(--acos-zinc-300);
 }
 
+/* O anel do wrapper (.fi-input-wrp) já indica o foco; remove o outline
+   preto global dos controles internos para manter o mesmo padrão entre
+   inputs de texto, textarea e selects. */
+.fi-body .fi-main .fi-input-wrp :is(.fi-input, .fi-textarea, .fi-select-input-btn):focus-visible,
+.fi-body .fi-modal .fi-input-wrp :is(.fi-input, .fi-textarea, .fi-select-input-btn):focus-visible {
+    outline: none;
+}
+
+/* Campo Unidade: coluna estreita com botão “+”; compacta o sufixo e o
+   padding interno para o rótulo (ex.: UN) ficar sempre em linha única. */
+.acos-unit-field .fi-input-wrp-suffix {
+    padding-inline: 0.25rem;
+}
+
+.acos-unit-field .fi-input-wrp-actions .fi-icon-btn {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.acos-unit-field .fi-select-input-btn {
+    padding-inline-start: 0.5rem;
+    padding-inline-end: 1.5rem;
+}
+
+.acos-unit-field .fi-select-input-value-label {
+    white-space: nowrap;
+}
+
 .fi-input,
 .fi-select-input-btn {
     color: var(--acos-text);
