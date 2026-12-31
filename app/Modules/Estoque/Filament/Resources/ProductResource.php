@@ -378,8 +378,7 @@ class ProductResource extends Resource
                             ->options(fn (): array => ProductUnit::optionsForCompany((string) $tenantId()))
                             ->default('un')
                             ->required()
-                            ->searchable()
-                            ->native(false)
+                            ->native()
                             ->placeholder('Selecione')
                             ->createOptionForm([
                                 Forms\Components\TextInput::make('name')
