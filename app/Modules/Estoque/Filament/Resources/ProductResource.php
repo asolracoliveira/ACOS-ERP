@@ -246,6 +246,7 @@ class ProductResource extends Resource
                             ->columnSpan(self::span(3)),
                         Forms\Components\Select::make('category_id')
                             ->label('Categoria')
+                            ->placeholder('Selecione')
                             ->relationship(
                                 name: 'category',
                                 titleAttribute: 'name',
@@ -283,6 +284,7 @@ class ProductResource extends Resource
                             ->columnSpan(self::span(2)),
                         Forms\Components\Select::make('subcategory_id')
                             ->label('Subcategoria')
+                            ->placeholder('Selecione')
                             ->options(function (Get $get) use ($tenantId): array {
                                 $categoryId = $get('category_id');
 
@@ -297,9 +299,6 @@ class ProductResource extends Resource
                             ->native(false)
                             ->nullable()
                             ->disabled(fn (Get $get): bool => blank($get('category_id')))
-                            ->helperText(fn (Get $get): ?string => blank($get('category_id'))
-                                ? 'Escolha a categoria primeiro.'
-                                : null)
                             ->createOptionForm([
                                 Forms\Components\TextInput::make('name')
                                     ->label('Nome da subcategoria')
@@ -352,6 +351,7 @@ class ProductResource extends Resource
                             ->columnSpan(self::span(2)),
                         Forms\Components\Select::make('brand_id')
                             ->label('Marca')
+                            ->placeholder('Selecione')
                             ->relationship(
                                 name: 'brand',
                                 titleAttribute: 'name',
@@ -408,6 +408,7 @@ class ProductResource extends Resource
                             ->columnSpanFull(),
                         Forms\Components\Select::make('supplier_id')
                             ->label('Fornecedor')
+                            ->placeholder('Selecione')
                             ->relationship(
                                 name: 'supplier',
                                 titleAttribute: 'name',
@@ -419,7 +420,7 @@ class ProductResource extends Resource
                             ->preload()
                             ->native(false)
                             ->nullable()
-                            ->columnSpan(self::span(6)),
+                            ->columnSpan(self::span(4)),
                         static::moneyField('cost_cents', 'Custo')
                             ->columnSpan(self::span(4)),
                         static::moneyField('price_cents', 'Preço de venda')
@@ -433,7 +434,7 @@ class ProductResource extends Resource
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         Forms\Components\TextInput::make('current_stock_display')
                             ->label('Estoque atual')
                             ->disabled()
@@ -441,18 +442,19 @@ class ProductResource extends Resource
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product
                                 ? number_format($record->stockBalance(), 3, ',', '.')
                                 : '0,000')
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         Forms\Components\Toggle::make('manages_batches')
                             ->label('Controla lotes')
                             ->default(false)
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(6)),
                         Forms\Components\Toggle::make('manages_serials')
                             ->label('Controla números de série')
                             ->default(false)
                             ->helperText('Ative e salve para gerenciar o Controle de unidades abaixo.')
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(6)),
                         Forms\Components\Select::make('location_units')
                             ->label('Unidades')
+                            ->placeholder('Selecione')
                             ->multiple()
                             ->options(Product::LOCATION_UNITS)
                             ->native(false)
