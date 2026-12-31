@@ -738,8 +738,9 @@ class ProductsTest extends TestCase
             'ownerRecord' => $product,
             'pageClass' => EditProduct::class,
         ])
-            ->assertSeeText('Nova unidade')
-            ->assertSeeText('Entrada em lote');
+            ->assertTableActionVisible('createUnit')
+            ->assertTableActionVisible('bulkEntry')
+            ->assertSeeTextInOrder(['Nova unidade', 'Entrada em lote', 'Nenhuma unidade cadastrada']);
 
         $component->callTableAction('createUnit', data: [
             'serial_number' => '000003058504',

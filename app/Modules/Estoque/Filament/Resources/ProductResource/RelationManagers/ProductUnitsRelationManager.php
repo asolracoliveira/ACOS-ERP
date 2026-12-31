@@ -106,7 +106,7 @@ class ProductUnitsRelationManager extends RelationManager
                     ->options(ProductSerial::statusOptions())
                     ->native(false),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 Action::make('createUnit')
                     ->label('Nova unidade')
                     ->icon('heroicon-o-plus')
