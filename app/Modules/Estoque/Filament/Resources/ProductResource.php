@@ -139,8 +139,9 @@ class ProductResource extends Resource
                     ->schema([
                         Forms\Components\TextInput::make('sku')
                             ->label('Código')
-                            ->placeholder('Automático (ex.: 0001)')
+                            ->placeholder('Automático')
                             ->maxLength(30)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 11rem;'])
                             ->regex('/^\d{4,}$/')
                             ->validationMessages([
                                 'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
@@ -157,6 +158,7 @@ class ProductResource extends Resource
                         Forms\Components\TextInput::make('barcode')
                             ->label('Código de barras')
                             ->maxLength(255)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 18rem;'])
                             ->columnSpan(self::span(5)),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
@@ -166,6 +168,7 @@ class ProductResource extends Resource
                             ->label('Data cadastro')
                             ->disabled()
                             ->dehydrated(false)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 10rem;'])
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
                                 ? $record->created_at->format('d/m/Y')
                                 : now()->format('d/m/Y'))
