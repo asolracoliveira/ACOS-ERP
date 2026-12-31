@@ -12,6 +12,7 @@ use App\Modules\Estoque\Models\ProductBrand;
 use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
+use App\Modules\Estoque\Services\ProductBarcodeService;
 use App\Modules\Estoque\Services\Stock\StockMovementService;
 use App\Support\Money;
 use Filament\Actions\Action;
@@ -35,6 +36,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
 
@@ -159,6 +161,29 @@ class ProductResource extends Resource
                             ->label('Código de barras')
                             ->maxLength(255)
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 18rem;'])
+                            ->suffixAction(
+                                Action::make('generateBarcode')
+                                    ->label('Gerar código de barras')
+                                    ->tooltip('Gerar código de barras')
+                                    ->icon(new HtmlString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" style="width: 1.25rem; height: 1.25rem;"><path stroke-linecap="round" d="M4 5v14M6.5 5v14M9 5v14M12 5v14M15 5v14M17.5 5v14M20 5v14"/></svg>'))
+                                    ->action(function (Set $set): void {
+                                        $tenant = Filament::getTenant();
+
+                                        if (! $tenant instanceof Company) {
+                                            return;
+                                        }
+
+                                        $barcode = app(ProductBarcodeService::class)->generateEan8($tenant);
+
+                                        $set('barcode', $barcode);
+
+                                        Notification::make()
+                                            ->title('Código de barras gerado')
+                                            ->body($barcode)
+                                            ->success()
+                                            ->send();
+                                    })
+                            )
                             ->columnSpan(self::span(5)),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')

@@ -16,6 +16,7 @@ use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductSerial;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
+use App\Modules\Estoque\Services\ProductBarcodeService;
 use App\Modules\Estoque\Services\ProductUnitService;
 use App\Modules\Estoque\Services\Stock\StockMovementService;
 use App\Modules\Financeiro\Models\PaymentMethod;
@@ -152,6 +153,46 @@ class ProductsTest extends TestCase
             ->assertSeeText('Código')
             ->assertDontSeeText('SKU')
             ->assertSeeText('Controle de unidades');
+    }
+
+    public function test_barcode_can_be_generated_from_product_form_in_ean8_sequence(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $service = app(ProductBarcodeService::class);
+
+        $this->assertSame('29000012', $service->generateEan8($company));
+
+        $company->products()->create([
+            'sku' => '0005',
+            'name' => 'Produto Existente',
+            'barcode' => '29000012',
+        ]);
+
+        $this->assertSame('29000029', $service->generateEan8($company));
+
+        Livewire::test(CreateProduct::class)
+            ->assertFormComponentActionExists('barcode', 'generateBarcode')
+            ->fillForm([
+                'sku' => '0009',
+                'name' => 'Produto com EAN',
+                'unit' => 'un',
+                'cost_cents' => '10,00',
+                'price_cents' => '20,00',
+            ])
+            ->callFormComponentAction('barcode', 'generateBarcode')
+            ->assertHasNoFormComponentActionErrors()
+            ->assertFormSet(['barcode' => '29000029'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('products', [
+            'company_id' => $company->id,
+            'name' => 'Produto com EAN',
+            'barcode' => '29000029',
+        ]);
     }
 
     public function test_category_and_subcategory_can_be_quick_created_from_product_form(): void
