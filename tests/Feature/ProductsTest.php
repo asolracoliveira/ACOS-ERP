@@ -63,6 +63,7 @@ class ProductsTest extends TestCase
                 'sku' => '0042',
                 'name' => 'Notebook Teste',
                 'kind' => ProductKind::Variable->value,
+                'sell_on_ecommerce' => '1',
                 'is_active' => true,
                 'category_id' => $category->id,
                 'subcategory_id' => $subcategory->id,
@@ -90,6 +91,7 @@ class ProductsTest extends TestCase
 
         $this->assertSame('0042', $product->sku);
         $this->assertSame(ProductKind::Variable, $product->kind);
+        $this->assertTrue($product->sell_on_ecommerce);
         $this->assertSame($category->id, $product->category_id);
         $this->assertSame($subcategory->id, $product->subcategory_id);
         $this->assertSame($brand->id, $product->brand_id);
@@ -154,6 +156,7 @@ class ProductsTest extends TestCase
             ->assertSee('max-width: 6rem;', false)
             ->assertSee('max-width: 10rem;', false)
             ->assertSeeText('Tipo')
+            ->assertSeeText('Vender no e-commerce')
             ->assertSeeText('Código NCM')
             ->assertSeeText('Categoria')
             ->assertSeeText('Subcategoria')
@@ -204,6 +207,7 @@ class ProductsTest extends TestCase
             'name' => 'Produto com EAN',
             'barcode' => '29000029',
             'kind' => ProductKind::Simple->value,
+            'sell_on_ecommerce' => false,
         ]);
     }
 

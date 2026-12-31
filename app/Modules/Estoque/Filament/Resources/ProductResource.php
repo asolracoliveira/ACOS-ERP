@@ -367,6 +367,20 @@ class ProductResource extends Resource
                             ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 10rem;'])
                             ->columnSpan(self::span(1)),
+                        Forms\Components\Select::make('sell_on_ecommerce')
+                            ->label('Vender no e-commerce')
+                            ->options([
+                                '1' => 'Sim, liberado',
+                                '0' => 'Não, bloqueado',
+                            ])
+                            ->default('0')
+                            ->required()
+                            ->selectablePlaceholder(false)
+                            ->native(false)
+                            ->formatStateUsing(fn (mixed $state): string => $state ? '1' : '0')
+                            ->dehydrateStateUsing(fn (mixed $state): bool => (string) $state === '1' || $state === true || $state === 1)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 18rem;'])
+                            ->columnSpan(self::span(3)),
                         Forms\Components\Textarea::make('description')
                             ->label('Descrição')
                             ->rows(3)
