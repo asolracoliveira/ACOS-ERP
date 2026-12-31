@@ -136,7 +136,7 @@ class ProductSerialResource extends Resource
                     ->copyable()
                     ->wrap(),
                 Tables\Columns\TextColumn::make('product.sku')
-                    ->label('SKU')
+                    ->label('Código')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('product.name')

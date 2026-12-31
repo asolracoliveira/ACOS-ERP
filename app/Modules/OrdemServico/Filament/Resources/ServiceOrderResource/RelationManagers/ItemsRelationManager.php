@@ -162,7 +162,7 @@ class ItemsRelationManager extends RelationManager
                     ->formatStateUsing(fn (?ServiceOrderItemType $state): string => $state?->label() ?? '—')
                     ->color(fn (?ServiceOrderItemType $state): string => $state === ServiceOrderItemType::Product ? 'info' : 'warning'),
                 Tables\Columns\TextColumn::make('product.sku')
-                    ->label('SKU')
+                    ->label('Código')
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('description')

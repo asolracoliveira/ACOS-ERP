@@ -176,7 +176,7 @@ class StockMovementResource extends Resource
                     ->formatStateUsing(fn (?string $state): string => StockMovement::typeOptions()[$state] ?? (string) $state)
                     ->color(fn (?string $state): string => StockMovement::typeColor($state)),
                 Tables\Columns\TextColumn::make('product.sku')
-                    ->label('SKU')
+                    ->label('Código')
                     ->searchable()
                     ->sortable()
                     ->visibleFrom('xl'),

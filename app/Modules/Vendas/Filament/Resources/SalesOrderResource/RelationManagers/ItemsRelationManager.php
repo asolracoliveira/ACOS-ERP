@@ -163,7 +163,7 @@ class ItemsRelationManager extends RelationManager
                     ->formatStateUsing(fn (?SaleItemType $state): string => $state?->label() ?? '—')
                     ->color(fn (?SaleItemType $state): string => $state === SaleItemType::Product ? 'info' : 'warning'),
                 Tables\Columns\TextColumn::make('product.sku')
-                    ->label('SKU')
+                    ->label('Código')
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('description')

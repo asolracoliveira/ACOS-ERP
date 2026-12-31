@@ -138,7 +138,7 @@ class ProductResource extends Resource
                 Section::make('Dados do produto')
                     ->schema([
                         Forms\Components\TextInput::make('sku')
-                            ->label('SKU')
+                            ->label('Código')
                             ->placeholder('Automático (ex.: 0001)')
                             ->maxLength(30)
                             ->regex('/^\d{4,}$/')
@@ -396,7 +396,7 @@ class ProductResource extends Resource
             ->defaultSort('name')
             ->columns([
                 Tables\Columns\TextColumn::make('sku')
-                    ->label('SKU')
+                    ->label('Código')
                     ->searchable()
                     ->sortable()
                     ->toggleable()

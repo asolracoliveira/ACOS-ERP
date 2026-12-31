@@ -283,7 +283,7 @@ class ListProducts extends ListRecords
             'title' => 'Produtos',
             'slug' => 'products',
             'summaryAria' => 'Resumo de produtos',
-            'searchPlaceholder' => 'Buscar por SKU, nome, código de barras, descrição, categoria ou marca',
+            'searchPlaceholder' => 'Buscar por Código, nome, código de barras, descrição, categoria ou marca',
             'searchAria' => 'Buscar produtos',
             'total' => (clone $summaryQuery)->count(),
             'active' => (clone $summaryQuery)->where('is_active', true)->count(),

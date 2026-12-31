@@ -118,7 +118,7 @@ class ProductsTest extends TestCase
             ->assertSeeText('Produtos')
             ->assertSeeText('Estoque')
             ->assertSee('acos-list-breadcrumbs', false)
-            ->assertSee('Buscar por SKU, nome, código de barras, descrição, categoria ou marca', false)
+            ->assertSee('Buscar por Código, nome, código de barras, descrição, categoria ou marca', false)
             ->assertSeeText('Novo produto')
             ->assertSeeText('Filtrar')
             ->assertSeeText('Alternar colunas')
@@ -129,6 +129,8 @@ class ProductsTest extends TestCase
             ->assertSeeText('Notebooks')
             ->assertSeeText('ACME')
             ->assertSeeText('50,0%')
+            ->assertSeeText('Código')
+            ->assertDontSeeText('SKU')
             ->assertDontSeeText('Tipo');
 
         $this->get("/admin/{$company->id}/products/{$product->id}/edit")
@@ -138,6 +140,8 @@ class ProductsTest extends TestCase
             ->assertSeeText('Categoria')
             ->assertSeeText('Subcategoria')
             ->assertSeeText('Marca')
+            ->assertSeeText('Código')
+            ->assertDontSeeText('SKU')
             ->assertSeeText('Controle de unidades');
     }
 
