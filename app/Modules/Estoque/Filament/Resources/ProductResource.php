@@ -191,7 +191,17 @@ class ProductResource extends Resource
                                             ->send();
                                     })
                             )
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('ncm')
+                            ->label('Código NCM')
+                            ->maxLength(8)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
+                            ->columnSpan(self::span(1)),
+                        Forms\Components\TextInput::make('cest')
+                            ->label('CEST')
+                            ->maxLength(7)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
+                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('created_at_display')
                             ->label('Data cadastro')
                             ->disabled()
@@ -200,7 +210,7 @@ class ProductResource extends Resource
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
                                 ? $record->created_at->format('d/m/Y')
                                 : now()->format('d/m/Y'))
-                            ->columnSpan(self::span(2)),
+                            ->columnSpan(self::span(1)),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
                             ->default(true)
@@ -356,16 +366,6 @@ class ProductResource extends Resource
                             ->maxLength(10)
                             ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 10rem;'])
-                            ->columnSpan(self::span(1)),
-                        Forms\Components\TextInput::make('ncm')
-                            ->label('Código NCM')
-                            ->maxLength(8)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('cest')
-                            ->label('CEST')
-                            ->maxLength(7)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
                             ->columnSpan(self::span(1)),
                         Forms\Components\Textarea::make('description')
                             ->label('Descrição')
