@@ -10,6 +10,7 @@ use App\Modules\Estoque\Models\Product;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
+use App\Modules\Financeiro\Enums\SettlementPlan;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\CardReconciliation;
@@ -219,7 +220,12 @@ class SaleService
                 ]);
             }
 
-            if ($locked->first_due_date === null) {
+            $advanceCardPlan = $paymentMethod->isCard() && in_array($acquirer?->settlementPlan(), [
+                SettlementPlan::Immediate,
+                SettlementPlan::BusinessDays,
+            ], true);
+
+            if (! $advanceCardPlan && $locked->first_due_date === null) {
                 throw ValidationException::withMessages([
                     'first_due_date' => 'Informe a data do primeiro vencimento antes de confirmar o pedido.',
                 ]);

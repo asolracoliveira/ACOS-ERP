@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Company;
 use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
+use App\Modules\Financeiro\Enums\SettlementPlan;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\CardBrand;
 use App\Modules\Financeiro\Models\PaymentMethod;
@@ -58,6 +59,27 @@ class SalesOrderResource extends Resource
         }
 
         return PaymentMethod::query()->find($paymentMethodId)?->isCard() ?? false;
+    }
+
+    protected static function selectedAcquirerPlan(mixed $acquirerId): ?SettlementPlan
+    {
+        if (blank($acquirerId)) {
+            return null;
+        }
+
+        return Acquirer::query()->find($acquirerId)?->settlementPlan();
+    }
+
+    protected static function usesAdvanceCardPlan(Get $get): bool
+    {
+        if (! static::isCardPaymentMethod($get('payment_method_id'))) {
+            return false;
+        }
+
+        return in_array(static::selectedAcquirerPlan($get('acquirer_id')), [
+            SettlementPlan::Immediate,
+            SettlementPlan::BusinessDays,
+        ], true);
     }
 
     public static function form(Schema $schema): Schema
@@ -122,6 +144,7 @@ class SalesOrderResource extends Resource
                             ->options(fn (?SalesOrder $record = null): array => Acquirer::activeOptions($record?->acquirer))
                             ->searchable()
                             ->allowHtml()
+                            ->live()
                             ->native(false)
                             ->visible(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
                             ->required(fn (Get $get): bool => static::isCardPaymentMethod($get('payment_method_id')))
@@ -158,6 +181,8 @@ class SalesOrderResource extends Resource
                             ->label('1º vencimento')
                             ->default(fn (): string => today()->toDateString())
                             ->nullable()
+                            ->visible(fn (Get $get): bool => ! static::usesAdvanceCardPlan($get))
+                            ->helperText('Não usado em planos Na hora/D+N dias úteis (a compensação é calculada pela data da venda + dias úteis).')
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         Forms\Components\TextInput::make('interval_days')
                             ->label('Intervalo entre parcelas (dias)')
@@ -166,7 +191,8 @@ class SalesOrderResource extends Resource
                             ->minValue(1)
                             ->maxValue(365)
                             ->default(30)
-                            ->required()
+                            ->required(fn (Get $get): bool => ! static::usesAdvanceCardPlan($get))
+                            ->visible(fn (Get $get): bool => ! static::usesAdvanceCardPlan($get))
                             ->columnSpan(['default' => 12, 'sm' => 6, 'lg' => 3]),
                         MoneyInput::make('discount_cents', 'Desconto')
                             ->default(0)

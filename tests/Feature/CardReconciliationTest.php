@@ -3201,6 +3201,77 @@ CSV;
         $this->travelBack();
     }
 
+    public function test_advance_plan_hides_due_date_fields_and_confirms_order_without_first_due_date(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = $this->acquirer('InfinitePay');
+        $infinitePay->update([
+            'allows_installments' => true,
+            'max_installments' => 12,
+            'repayment_days' => 1,
+            'settlement_plan' => SettlementPlan::BusinessDays->value,
+        ]);
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        AcquirerFee::create([
+            'acquirer_id' => $infinitePay->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 12,
+            'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+
+        $customer = $company->customers()->create(['name' => 'Cliente Sem Vencimento', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+
+        Livewire::test(CreateSalesOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+                'acquirer_id' => $infinitePay->id,
+                'card_brand_id' => $mastercard->id,
+            ])
+            ->assertFormFieldHidden('first_due_date')
+            ->assertFormFieldHidden('interval_days');
+
+        $this->travelTo('2026-12-23 10:00:00');
+        $saleService = app(SaleService::class);
+        $order = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $infinitePay->id,
+            'card_brand_id' => $mastercard->id,
+            'issue_date' => '2026-12-23',
+            'installments' => 3,
+        ]);
+        $this->assertNull($order->first_due_date);
+
+        $saleService->addItem($order, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço D+1',
+            'quantity' => 1,
+            'unit_price_cents' => 61189,
+        ]);
+
+        $sale = $saleService->confirmOrder($order->refresh(), $admin);
+        $record = CardReconciliation::query()->where('sale_id', $sale->id)->firstOrFail();
+
+        $this->assertSame('2026-12-24', $record->expected_compensation_date->toDateString());
+        $this->assertSame('2026-12-24', $record->due_date->toDateString());
+        $this->assertCount(1, $record->schedules()->get());
+        $this->assertSame('2026-12-24', $record->schedules()->firstOrFail()->due_date->toDateString());
+
+        $entry = $this->financialEntriesForCompany($company)->firstOrFail();
+        $this->assertSame('2026-12-24', $entry->due_date->toDateString());
+        $this->assertSame(59353, (int) $entry->original_amount_cents);
+
+        $this->travelBack();
+    }
+
     private function financialEntriesForCompany(Company $company)
     {
         return FinancialEntry::query()
