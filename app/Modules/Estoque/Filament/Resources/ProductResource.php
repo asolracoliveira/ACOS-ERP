@@ -154,15 +154,43 @@ class ProductResource extends Resource
                                 },
                             )
                             ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('name')
-                            ->label('Nome')
-                            ->required()
+                        Forms\Components\TextInput::make('barcode')
+                            ->label('Código de barras')
                             ->maxLength(255)
-                            ->columnSpan(self::span(6)),
+                            ->columnSpan(self::span(5)),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
                             ->default(true)
                             ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('created_at_display')
+                            ->label('Data cadastro')
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
+                                ? $record->created_at->format('d/m/Y')
+                                : now()->format('d/m/Y'))
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\TextInput::make('ncm')
+                            ->label('Código NCM')
+                            ->maxLength(8)
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\TextInput::make('ncm_ex')
+                            ->label('EX')
+                            ->maxLength(10)
+                            ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('cest')
+                            ->label('CEST')
+                            ->maxLength(7)
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\TextInput::make('name')
+                            ->label('Nome')
+                            ->required()
+                            ->maxLength(255)
+                            ->columnSpanFull(),
+                        Forms\Components\Textarea::make('description')
+                            ->label('Descrição')
+                            ->rows(3)
+                            ->columnSpanFull(),
                         Forms\Components\Select::make('category_id')
                             ->label('Categoria')
                             ->relationship(
@@ -306,35 +334,7 @@ class ProductResource extends Resource
                             ->preload()
                             ->native(false)
                             ->nullable()
-                            ->columnSpan(self::span(4)),
-                        Forms\Components\TextInput::make('unit')
-                            ->label('Unidade')
-                            ->default('un')
-                            ->required()
-                            ->maxLength(10)
-                            ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('barcode')
-                            ->label('Código de barras')
-                            ->maxLength(255)
-                            ->columnSpan(self::span(4)),
-                        Forms\Components\TextInput::make('ncm')
-                            ->label('NCM')
-                            ->maxLength(8)
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('cest')
-                            ->label('CEST')
-                            ->maxLength(7)
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\Toggle::make('manages_batches')
-                            ->label('Controla lotes')
-                            ->default(false)
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\Toggle::make('manages_serials')
-                            ->label('Controla números de série')
-                            ->default(false)
-                            ->helperText('Ative e salve para gerenciar o Controle de unidades abaixo.')
-                            ->columnSpan(self::span(2)),
+                            ->columnSpan(self::span(3)),
                         static::moneyField('cost_cents', 'Custo')
                             ->columnSpan(self::span(3)),
                         static::moneyField('price_cents', 'Preço de venda')
@@ -343,11 +343,35 @@ class ProductResource extends Resource
                             ->label('Margem / markup')
                             ->state(fn (Get $get): string => static::marginSummary($get('cost_cents'), $get('price_cents')))
                             ->columnSpan(self::span(3)),
+                        Forms\Components\TextInput::make('unit')
+                            ->label('Unidade')
+                            ->default('un')
+                            ->required()
+                            ->maxLength(10)
+                            ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
+                            ->columnSpan(self::span(3)),
                         Forms\Components\TextInput::make('min_stock')
                             ->label('Estoque mínimo')
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\TextInput::make('current_stock_display')
+                            ->label('Estoque atual')
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->formatStateUsing(fn (mixed $record): string => $record instanceof Product
+                                ? number_format($record->stockBalance(), 3, ',', '.')
+                                : '0,000')
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\Toggle::make('manages_batches')
+                            ->label('Controla lotes')
+                            ->default(false)
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\Toggle::make('manages_serials')
+                            ->label('Controla números de série')
+                            ->default(false)
+                            ->helperText('Ative e salve para gerenciar o Controle de unidades abaixo.')
                             ->columnSpan(self::span(3)),
                         Forms\Components\Select::make('location_units')
                             ->label('Unidades')
@@ -365,19 +389,7 @@ class ProductResource extends Resource
                             ->label('Número')
                             ->placeholder('Ex.: 22')
                             ->maxLength(50)
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('current_stock_display')
-                            ->label('Estoque atual')
-                            ->disabled()
-                            ->dehydrated(false)
-                            ->formatStateUsing(fn (mixed $record): string => $record instanceof Product
-                                ? number_format($record->stockBalance(), 3, ',', '.')
-                                : '0,000')
-                            ->columnSpan(self::span(2)),
-                        Forms\Components\Textarea::make('description')
-                            ->label('Descrição')
-                            ->rows(3)
-                            ->columnSpanFull(),
+                            ->columnSpan(self::span(4)),
                     ])
                     ->columns(12)
                     ->dense()

@@ -66,6 +66,7 @@ class ProductsTest extends TestCase
                 'unit' => 'un',
                 'barcode' => '7891234567890',
                 'ncm' => '84713012',
+                'ncm_ex' => '001',
                 'cest' => '2106400',
                 'cost_cents' => '1.000,00',
                 'price_cents' => '1.500,00',
@@ -88,6 +89,7 @@ class ProductsTest extends TestCase
         $this->assertSame($subcategory->id, $product->subcategory_id);
         $this->assertSame($brand->id, $product->brand_id);
         $this->assertSame($supplier->id, $product->supplier_id);
+        $this->assertSame('001', $product->ncm_ex);
         $this->assertSame(100000, (int) $product->getRawOriginal('cost_cents'));
         $this->assertSame(150000, (int) $product->getRawOriginal('price_cents'));
         $this->assertSame(['matriz', 'filial'], $product->location_units);
@@ -137,6 +139,10 @@ class ProductsTest extends TestCase
             ->assertOk()
             ->assertSeeText('Editar produto')
             ->assertSeeText('Dados do produto')
+            ->assertSeeText('Código de barras')
+            ->assertSeeText('Data cadastro')
+            ->assertSeeText('Código NCM')
+            ->assertSeeText('EX')
             ->assertSeeText('Categoria')
             ->assertSeeText('Subcategoria')
             ->assertSeeText('Marca')
