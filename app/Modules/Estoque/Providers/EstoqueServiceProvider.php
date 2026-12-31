@@ -11,6 +11,7 @@ use App\Modules\Estoque\Models\ProductBatch;
 use App\Modules\Estoque\Models\ProductBrand;
 use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductSerial;
+use App\Modules\Estoque\Models\ProductUnit;
 use App\Modules\Estoque\Models\Service;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
@@ -78,6 +79,7 @@ class EstoqueServiceProvider extends ModuleServiceProvider
         Company::resolveRelationUsing('products', fn (Company $company) => $company->hasMany(Product::class));
         Company::resolveRelationUsing('productCategories', fn (Company $company) => $company->hasMany(ProductCategory::class));
         Company::resolveRelationUsing('productBrands', fn (Company $company) => $company->hasMany(ProductBrand::class));
+        Company::resolveRelationUsing('productUnits', fn (Company $company) => $company->hasMany(ProductUnit::class));
         Company::resolveRelationUsing('productBatches', fn (Company $company) => $company->hasMany(ProductBatch::class));
         Company::resolveRelationUsing('productSerials', fn (Company $company) => $company->hasMany(ProductSerial::class));
         Company::resolveRelationUsing('stockMovements', fn (Company $company) => $company->hasMany(StockMovement::class));
@@ -85,6 +87,7 @@ class EstoqueServiceProvider extends ModuleServiceProvider
 
         Company::created(function (Company $company): void {
             Warehouse::ensureDefaults($company);
+            ProductUnit::ensureDefaults($company);
         });
     }
 

@@ -11,6 +11,7 @@ use App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductBrand;
 use App\Modules\Estoque\Models\ProductCategory;
+use App\Modules\Estoque\Models\ProductUnit;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
 use App\Modules\Estoque\Services\ProductBarcodeService;
@@ -371,12 +372,41 @@ class ProductResource extends Resource
                                 return $brand->getKey();
                             })
                             ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('unit')
+                        Forms\Components\Select::make('unit')
                             ->label('Unidade')
+                            ->options(fn (): array => ProductUnit::optionsForCompany((string) $tenantId()))
                             ->default('un')
                             ->required()
-                            ->maxLength(10)
-                            ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
+                            ->searchable()
+                            ->native(false)
+                            ->placeholder('Selecione')
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('Unidade de medida')
+                                    ->placeholder('Ex.: CX')
+                                    ->required()
+                                    ->maxLength(10),
+                            ])
+                            ->createOptionUsing(function (array $data) use ($tenantId): string {
+                                $name = ProductUnit::normalizeName((string) $data['name']);
+
+                                if ($name === '') {
+                                    throw ValidationException::withMessages([
+                                        'name' => 'Informe a unidade de medida.',
+                                    ]);
+                                }
+
+                                $unit = ProductUnit::withTrashed()->firstOrCreate(
+                                    ['company_id' => $tenantId(), 'name' => $name],
+                                    ['is_active' => true],
+                                );
+
+                                if ($unit->trashed()) {
+                                    $unit->restore();
+                                }
+
+                                return $unit->name;
+                            })
                             ->columnSpan(self::span(1)),
                         Forms\Components\Select::make('sell_on_ecommerce')
                             ->label('Vender no e-commerce')

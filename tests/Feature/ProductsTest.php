@@ -18,6 +18,7 @@ use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductKitItem;
 use App\Modules\Estoque\Models\ProductSerial;
+use App\Modules\Estoque\Models\ProductUnit;
 use App\Modules\Estoque\Models\ProductVariation;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
@@ -161,6 +162,51 @@ class ProductsTest extends TestCase
             ->assertDontSeeText('SKU')
             ->assertSeeText('Controle de unidades');
 
+    }
+
+    public function test_unit_field_lists_default_units_and_allows_quick_creating_measurement_units(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $this->assertDatabaseHas('product_units', ['company_id' => $company->id, 'name' => 'un']);
+        $this->assertDatabaseHas('product_units', ['company_id' => $company->id, 'name' => 'kg']);
+
+        Livewire::test(CreateProduct::class)
+            ->assertFormFieldExists('unit')
+            ->callFormComponentAction('unit', 'createOption', data: ['name' => 'CX'])
+            ->assertHasNoFormComponentActionErrors()
+            ->assertFormSet(['unit' => 'cx']);
+
+        $this->assertDatabaseHas('product_units', [
+            'company_id' => $company->id,
+            'name' => 'cx',
+            'is_active' => true,
+        ]);
+
+        Livewire::test(CreateProduct::class)
+            ->callFormComponentAction('unit', 'createOption', data: ['name' => ' cx '])
+            ->assertHasNoFormComponentActionErrors();
+
+        $this->assertSame(1, ProductUnit::query()->where('company_id', $company->id)->where('name', 'cx')->count());
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'sku' => '0099',
+                'name' => 'Produto Caixa',
+                'unit' => 'cx',
+                'cost_cents' => '10,00',
+                'price_cents' => '20,00',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('products', [
+            'company_id' => $company->id,
+            'name' => 'Produto Caixa',
+            'unit' => 'cx',
+        ]);
     }
 
     public function test_barcode_can_be_generated_from_product_form_in_ean8_sequence(): void
