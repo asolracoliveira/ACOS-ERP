@@ -184,11 +184,22 @@ class ProductResource extends Resource
                                             ->send();
                                     })
                             )
-                            ->columnSpan(self::span(5)),
-                        Forms\Components\Toggle::make('is_active')
-                            ->label('Ativo')
-                            ->default(true)
+                            ->columnSpan(self::span(3)),
+                        Forms\Components\TextInput::make('ncm')
+                            ->label('Código NCM')
+                            ->maxLength(8)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
                             ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('ncm_ex')
+                            ->label('EX')
+                            ->maxLength(10)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 4rem;'])
+                            ->columnSpan(self::span(1)),
+                        Forms\Components\TextInput::make('cest')
+                            ->label('CEST')
+                            ->maxLength(7)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
+                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('created_at_display')
                             ->label('Data cadastro')
                             ->disabled()
@@ -197,19 +208,11 @@ class ProductResource extends Resource
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
                                 ? $record->created_at->format('d/m/Y')
                                 : now()->format('d/m/Y'))
-                            ->columnSpan(self::span(3)),
-                        Forms\Components\TextInput::make('ncm')
-                            ->label('Código NCM')
-                            ->maxLength(8)
-                            ->columnSpan(self::span(3)),
-                        Forms\Components\TextInput::make('ncm_ex')
-                            ->label('EX')
-                            ->maxLength(10)
                             ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('cest')
-                            ->label('CEST')
-                            ->maxLength(7)
-                            ->columnSpan(self::span(3)),
+                        Forms\Components\Toggle::make('is_active')
+                            ->label('Ativo')
+                            ->default(true)
+                            ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('name')
                             ->label('Nome')
                             ->required()
