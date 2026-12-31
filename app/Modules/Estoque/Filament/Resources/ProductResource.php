@@ -34,6 +34,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -220,6 +221,7 @@ class ProductResource extends Resource
                                 modifyQueryUsing: fn (Builder $query): Builder => $query
                                     ->where('company_id', $tenantId())
                                     ->whereNull('parent_id')
+                                    ->orderBy('position')
                                     ->orderBy('name'),
                             )
                             ->searchable()
@@ -229,20 +231,22 @@ class ProductResource extends Resource
                             ->live()
                             ->afterStateUpdated(fn (Set $set) => $set('subcategory_id', null))
                             ->createOptionForm([
-                                Forms\Components\TextInput::make('name')
-                                    ->label('Nome da categoria')
-                                    ->required()
-                                    ->maxLength(255),
+                                Forms\Components\Hidden::make('name')->default('manager'),
                             ])
-                            ->createOptionUsing(function (array $data) use ($tenantId): string {
-                                $category = ProductCategory::create([
-                                    'company_id' => $tenantId(),
-                                    'parent_id' => null,
-                                    'name' => trim((string) $data['name']),
-                                    'is_active' => true,
-                                ]);
-
-                                return $category->getKey();
+                            ->createOptionUsing(function (): string {
+                                return '';
+                            })
+                            ->createOptionAction(function (Action $action) use ($tenantId): Action {
+                                return $action
+                                    ->label('Gerenciar categorias')
+                                    ->modalHeading('Categoria de produtos')
+                                    ->modalDescription('Crie, edite, reordene, exclua categorias ou crie sub-categorias utilizando até 4 níveis. Arraste as categorias para movê-las entre os níveis.')
+                                    ->modalWidth(Width::ThreeExtraLarge)
+                                    ->modalSubmitAction(false)
+                                    ->modalCancelAction(false)
+                                    ->modalContent(fn () => view('filament.resources.products.category-manager-modal', [
+                                        'companyId' => $tenantId(),
+                                    ]));
                             })
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
@@ -269,12 +273,7 @@ class ProductResource extends Resource
                                     return [];
                                 }
 
-                                return ProductCategory::query()
-                                    ->where('company_id', $tenantId())
-                                    ->where('parent_id', $categoryId)
-                                    ->orderBy('name')
-                                    ->pluck('name', 'id')
-                                    ->all();
+                                return ProductCategory::descendantOptions((string) $tenantId(), (string) $categoryId);
                             })
                             ->searchable()
                             ->preload()
@@ -302,6 +301,7 @@ class ProductResource extends Resource
                                 $subcategory = ProductCategory::create([
                                     'company_id' => $tenantId(),
                                     'parent_id' => $categoryId,
+                                    'position' => ProductCategory::nextPosition((string) $tenantId(), (string) $categoryId),
                                     'name' => trim((string) $data['name']),
                                     'is_active' => true,
                                 ]);
@@ -316,11 +316,15 @@ class ProductResource extends Resource
 
                                     $categoryId = $get('category_id');
 
-                                    $valid = filled($categoryId) && ProductCategory::withTrashed()
-                                        ->where('company_id', $tenantId())
-                                        ->whereKey($value)
-                                        ->where('parent_id', $categoryId)
-                                        ->exists();
+                                    $selected = filled($categoryId)
+                                        ? ProductCategory::withTrashed()
+                                            ->where('company_id', $tenantId())
+                                            ->whereKey($value)
+                                            ->first()
+                                        : null;
+
+                                    $valid = $selected instanceof ProductCategory
+                                        && $selected->isDescendantOf((string) $categoryId);
 
                                     if (! $valid) {
                                         $fail('Selecione uma subcategoria vinculada à categoria escolhida.');

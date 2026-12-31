@@ -4,6 +4,7 @@ namespace App\Modules\Estoque\Providers;
 
 use App\Modules\Core\Models\Company;
 use App\Modules\Estoque\Console\Commands\ExportScaleItemsCommand;
+use App\Modules\Estoque\Livewire\ProductCategoryManager;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductBatch;
 use App\Modules\Estoque\Models\ProductBrand;
@@ -21,6 +22,7 @@ use App\Modules\Estoque\Policies\StockMovementPolicy;
 use App\Modules\Estoque\Policies\WarehousePolicy;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Livewire;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class EstoqueServiceProvider extends ModuleServiceProvider
@@ -62,6 +64,7 @@ class EstoqueServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Gate::policy(Product::class, ProductPolicy::class);
+        Livewire::component('product-category-manager', ProductCategoryManager::class);
         Gate::policy(ProductCategory::class, ProductCategoryPolicy::class);
         Gate::policy(ProductBrand::class, ProductBrandPolicy::class);
         Gate::policy(ProductSerial::class, ProductSerialPolicy::class);

@@ -4,6 +4,7 @@ namespace App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 
 use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Core\Models\Company;
+use App\Modules\Estoque\Filament\Concerns\ManagesProductCategories;
 use App\Modules\Estoque\Filament\Resources\ProductResource;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 class CreateProduct extends CreateRecord
 {
     use HasCadastroFormLayout;
+    use ManagesProductCategories;
 
     protected static string $resource = ProductResource::class;
 

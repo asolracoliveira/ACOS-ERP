@@ -12,6 +12,7 @@ use App\Modules\Estoque\Filament\Resources\ProductResource\Pages\ListProducts;
 use App\Modules\Estoque\Filament\Resources\ProductResource\RelationManagers\ProductUnitsRelationManager;
 use App\Modules\Estoque\Filament\Resources\ProductSerialResource;
 use App\Modules\Estoque\Filament\Resources\WarehouseResource;
+use App\Modules\Estoque\Livewire\ProductCategoryManager;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductCategory;
 use App\Modules\Estoque\Models\ProductSerial;
@@ -203,19 +204,144 @@ class ProductsTest extends TestCase
         ]);
     }
 
-    public function test_category_and_subcategory_can_be_quick_created_from_product_form(): void
+    public function test_category_manager_creates_four_level_hierarchy_and_selection_fills_form(): void
     {
         $company = Company::factory()->create();
         $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
         $this->setUpTenant($company, $admin);
 
         Livewire::test(CreateProduct::class)
-            ->callFormComponentAction('category_id', 'createOption', data: ['name' => 'Periféricos'])
-            ->assertHasNoFormComponentActionErrors();
+            ->assertFormComponentActionExists('category_id', 'createOption');
 
-        $category = ProductCategory::query()->where('name', 'Periféricos')->firstOrFail();
-        $this->assertNull($category->parent_id);
-        $this->assertSame($company->id, $category->company_id);
+        $manager = Livewire::test(ProductCategoryManager::class, ['companyId' => $company->id])
+            ->assertSeeText('Criar nova categoria principal')
+            ->assertSeeText('Fechar')
+            ->assertSeeText('Selecionar');
+
+        $manager->call('startCreateRoot')
+            ->set('newRootName', 'Eletrônicos')
+            ->call('createRoot')
+            ->assertHasNoErrors();
+
+        $root = ProductCategory::query()->where('name', 'Eletrônicos')->firstOrFail();
+        $this->assertNull($root->parent_id);
+        $this->assertSame(1, $root->position);
+
+        $manager->call('startAddChild', $root->id)
+            ->set('newChildName', 'Notebooks')
+            ->call('createChild')
+            ->assertHasNoErrors();
+        $level2 = ProductCategory::query()->where('name', 'Notebooks')->firstOrFail();
+        $this->assertSame($root->id, $level2->parent_id);
+
+        $manager->call('startAddChild', $level2->id)
+            ->set('newChildName', 'Gamers')
+            ->call('createChild')
+            ->assertHasNoErrors();
+        $level3 = ProductCategory::query()->where('name', 'Gamers')->firstOrFail();
+        $this->assertSame($level2->id, $level3->parent_id);
+
+        $manager->call('startAddChild', $level3->id)
+            ->set('newChildName', 'Acessórios')
+            ->call('createChild')
+            ->assertHasNoErrors();
+        $level4 = ProductCategory::query()->where('name', 'Acessórios')->firstOrFail();
+        $this->assertSame($level3->id, $level4->parent_id);
+
+        $manager->call('startAddChild', $level4->id)
+            ->assertSet('addingChildTo', null);
+
+        $manager->call('selectCategory', $level4->id)
+            ->call('confirmSelection');
+
+        Livewire::test(CreateProduct::class)
+            ->call('applyProductCategorySelection', $root->id)
+            ->assertSet('data.category_id', $root->id)
+            ->assertSet('data.subcategory_id', null)
+            ->call('applyProductCategorySelection', $level2->id)
+            ->assertSet('data.category_id', $root->id)
+            ->assertSet('data.subcategory_id', $level2->id)
+            ->call('applyProductCategorySelection', $level4->id)
+            ->assertSet('data.category_id', $root->id)
+            ->assertSet('data.subcategory_id', $level4->id);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'sku' => '0050',
+                'name' => 'Notebook Gamer',
+                'unit' => 'un',
+                'cost_cents' => '100,00',
+                'price_cents' => '200,00',
+                'category_id' => $root->id,
+                'subcategory_id' => $level4->id,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $product = Product::query()->where('name', 'Notebook Gamer')->firstOrFail();
+        $this->assertSame($root->id, $product->category_id);
+        $this->assertSame($level4->id, $product->subcategory_id);
+    }
+
+    public function test_category_manager_reorders_moves_edits_deletes_and_blocks_invalid_moves(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $rootA = $company->productCategories()->create(['name' => 'Raiz A', 'position' => 1, 'is_active' => true]);
+        $rootB = $company->productCategories()->create(['name' => 'Raiz B', 'position' => 2, 'is_active' => true]);
+        $childA = $company->productCategories()->create(['name' => 'Filha A', 'parent_id' => $rootA->id, 'position' => 1, 'is_active' => true]);
+        $childB = $company->productCategories()->create(['name' => 'Filha B', 'parent_id' => $rootB->id, 'position' => 1, 'is_active' => true]);
+        $level3 = $company->productCategories()->create(['name' => 'Neta A', 'parent_id' => $childA->id, 'position' => 1, 'is_active' => true]);
+        $level4 = $company->productCategories()->create(['name' => 'Bisneta A', 'parent_id' => $level3->id, 'position' => 1, 'is_active' => true]);
+
+        $manager = Livewire::test(ProductCategoryManager::class, ['companyId' => $company->id]);
+
+        $manager->call('startEdit', $childA->id)
+            ->set('editingName', 'Filha A Editada')
+            ->call('saveEdit')
+            ->assertHasNoErrors();
+        $this->assertSame('Filha A Editada', $childA->fresh()->name);
+
+        $manager->call('reorderCategory', $childB->id, $rootA->id, [$childA->id, $childB->id]);
+        $childB->refresh();
+        $childA->refresh();
+        $this->assertSame($rootA->id, $childB->parent_id);
+        $this->assertSame(1, $childA->position);
+        $this->assertSame(2, $childB->position);
+
+        $manager->call('reorderCategory', $rootA->id, $childB->id, [$childB->id, $rootA->id]);
+        $this->assertNull($rootA->fresh()->parent_id);
+
+        $manager->call('reorderCategory', $rootB->id, $level4->id, [$level4->id, $rootB->id]);
+        $this->assertNull($rootB->fresh()->parent_id);
+
+        $product = $company->products()->create([
+            'sku' => '0001',
+            'name' => 'Produto Categoria',
+            'category_id' => $rootA->id,
+            'unit' => 'un',
+        ]);
+
+        $manager->call('deleteCategory', $rootA->id);
+        $this->assertNotSoftDeleted('product_categories', ['id' => $rootA->id]);
+
+        $manager->call('deleteCategory', $product->category_id === $rootA->id ? $childA->id : $rootA->id);
+        $this->assertNotSoftDeleted('product_categories', ['id' => $childA->id]);
+
+        $empty = $company->productCategories()->create(['name' => 'Vazia', 'position' => 9, 'is_active' => true]);
+        $manager->call('deleteCategory', $empty->id);
+        $this->assertSoftDeleted('product_categories', ['id' => $empty->id]);
+    }
+
+    public function test_subcategory_can_still_be_quick_created_in_product_form(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $category = $company->productCategories()->create(['name' => 'Periféricos', 'is_active' => true, 'position' => 1]);
 
         Livewire::test(CreateProduct::class)
             ->fillForm(['category_id' => $category->id])
@@ -225,6 +351,7 @@ class ProductsTest extends TestCase
         $subcategory = ProductCategory::query()->where('name', 'Teclados')->firstOrFail();
         $this->assertSame($category->id, $subcategory->parent_id);
         $this->assertSame($company->id, $subcategory->company_id);
+        $this->assertSame(1, $subcategory->position);
 
         $otherCategory = $company->productCategories()->create(['name' => 'Outros', 'is_active' => true]);
 
@@ -240,23 +367,6 @@ class ProductsTest extends TestCase
             ])
             ->call('create')
             ->assertHasFormErrors(['subcategory_id']);
-
-        Livewire::test(CreateProduct::class)
-            ->fillForm([
-                'sku' => '0001',
-                'name' => 'Teclado Mecânico',
-                'unit' => 'un',
-                'cost_cents' => '100,00',
-                'price_cents' => '200,00',
-                'category_id' => $category->id,
-                'subcategory_id' => $subcategory->id,
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $product = Product::query()->where('name', 'Teclado Mecânico')->firstOrFail();
-        $this->assertSame($category->id, $product->category_id);
-        $this->assertSame($subcategory->id, $product->subcategory_id);
     }
 
     public function test_product_list_filters_search_category_hierarchy_and_adjust_stock_action(): void

@@ -3,6 +3,7 @@
 namespace App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 
 use App\Filament\Concerns\HasCadastroFormLayout;
+use App\Modules\Estoque\Filament\Concerns\ManagesProductCategories;
 use App\Modules\Estoque\Filament\Resources\ProductResource;
 use App\Modules\Estoque\Filament\Resources\ProductResource\RelationManagers\ProductUnitsRelationManager;
 use Filament\Actions\Action;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Support\Htmlable;
 class EditProduct extends EditRecord
 {
     use HasCadastroFormLayout;
+    use ManagesProductCategories;
 
     protected static string $resource = ProductResource::class;
 
