@@ -10,6 +10,7 @@ use App\Modules\Core\Models\Supplier;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryType;
+use App\Modules\Vendas\Models\Sale;
 use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'customer_id',
     'supplier_id',
     'service_order_id',
+    'sale_id',
     'description',
     'document_number',
     'issue_date',
@@ -97,6 +99,11 @@ class FinancialEntry extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
     }
 
     public function settlements(): HasMany

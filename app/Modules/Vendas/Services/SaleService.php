@@ -17,6 +17,7 @@ use App\Modules\Financeiro\Models\CardReconciliation;
 use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Services\CardReconciliationService;
+use App\Modules\Financeiro\Services\SaleReceivableService;
 use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Models\Sale;
@@ -299,6 +300,7 @@ class SaleService
             ]);
 
             app(CardReconciliationService::class)->generateFromSale($sale->refresh());
+            app(SaleReceivableService::class)->generateForSale($sale->refresh(), $user);
 
             return $sale->refresh();
         });
@@ -354,11 +356,18 @@ class SaleService
                 ->flatMap(fn (CardReconciliation $reconciliation) => $reconciliation->schedules->pluck('financial_entry_id'))
                 ->filter()
                 ->unique()
-                ->values();
+                ->values()
+                ->all();
 
-            $entries = $entryIds->isEmpty()
-                ? collect()
-                : FinancialEntry::withTrashed()->whereIn('id', $entryIds->all())->get();
+            $entries = FinancialEntry::withTrashed()
+                ->where(function ($query) use ($sale, $entryIds): void {
+                    $query->where('sale_id', $sale->getKey());
+
+                    if ($entryIds !== []) {
+                        $query->orWhereIn('id', $entryIds);
+                    }
+                })
+                ->get();
 
             foreach ($entries as $entry) {
                 if ($entry->settled_amount_cents > 0 || $entry->settlements()->exists()) {

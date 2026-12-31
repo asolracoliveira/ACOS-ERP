@@ -10,6 +10,7 @@ use App\Modules\Financeiro\Enums\CardFeeBearer;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
 use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryStatus;
+use App\Modules\Financeiro\Enums\FinancialEntryType;
 use App\Modules\Financeiro\Enums\SettlementPlan;
 use App\Modules\Financeiro\Filament\Resources\AcquirerBrandResource;
 use App\Modules\Financeiro\Filament\Resources\AcquirerBrandResource\Pages\CreateAcquirerBrand;
@@ -3270,6 +3271,112 @@ CSV;
         $this->assertSame(59353, (int) $entry->original_amount_cents);
 
         $this->travelBack();
+    }
+
+    public function test_credit_sale_and_boleto_generate_accounts_receivable_titles_and_reopen_removes_them(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $customer = $company->customers()->create(['name' => 'Cliente Crediário', 'is_active' => true]);
+        $creditSale = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Crediário')->firstOrFail();
+        $boleto = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Boleto')->firstOrFail();
+        $pix = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'PIX')->firstOrFail();
+        $card = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+
+        $this->assertTrue($creditSale->generatesReceivable());
+        $this->assertTrue($boleto->generatesReceivable());
+        $this->assertFalse($pix->generatesReceivable());
+        $this->assertFalse($card->generatesReceivable());
+
+        $saleService = app(SaleService::class);
+
+        // Crediário 3x: gera 3 títulos no valor total rateado e nos vencimentos do pedido.
+        $creditOrder = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $creditSale->id,
+            'issue_date' => '2026-12-30',
+            'installments' => 3,
+            'first_due_date' => '2027-01-10',
+            'interval_days' => 30,
+        ]);
+        $saleService->addItem($creditOrder, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço crediário',
+            'quantity' => 1,
+            'unit_price_cents' => 10000,
+        ]);
+        $creditSaleRecord = $saleService->confirmOrder($creditOrder->refresh(), $admin);
+
+        $this->assertSame(0, CardReconciliation::query()->where('sale_id', $creditSaleRecord->id)->count());
+
+        $creditEntries = FinancialEntry::query()
+            ->where('sale_id', $creditSaleRecord->id)
+            ->orderBy('installment_number')
+            ->get();
+
+        $this->assertCount(3, $creditEntries);
+        $this->assertSame([3334, 3333, 3333], $creditEntries->pluck('original_amount_cents')->all());
+        $this->assertSame(['2027-01-10', '2027-02-09', '2027-03-11'], $creditEntries->map(fn (FinancialEntry $entry): string => $entry->due_date->toDateString())->all());
+        $this->assertSame([1, 2, 3], $creditEntries->pluck('installment_number')->all());
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => $entry->total_installments === 3));
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => $entry->entry_type === FinancialEntryType::Installment));
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => $entry->status === FinancialEntryStatus::Open));
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => $entry->customer_id === $customer->id));
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => $entry->chartAccount?->code === '1.01.02.004'));
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => $entry->document_number === (string) $creditSaleRecord->number));
+        $this->assertTrue($creditEntries->every(fn (FinancialEntry $entry): bool => str_contains($entry->description, 'Crediário')));
+        $this->assertSame(1, $creditEntries->pluck('group_uuid')->filter()->unique()->count());
+
+        // Boleto 1x: gera 1 título único no vencimento informado.
+        $boletoOrder = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $boleto->id,
+            'issue_date' => '2026-12-30',
+            'installments' => 1,
+            'first_due_date' => '2027-01-20',
+            'interval_days' => 30,
+        ]);
+        $saleService->addItem($boletoOrder, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço boleto',
+            'quantity' => 1,
+            'unit_price_cents' => 5000,
+        ]);
+        $boletoSale = $saleService->confirmOrder($boletoOrder->refresh(), $admin);
+
+        $boletoEntries = FinancialEntry::query()->where('sale_id', $boletoSale->id)->get();
+        $this->assertCount(1, $boletoEntries);
+        $this->assertSame(5000, $boletoEntries->first()->original_amount_cents);
+        $this->assertSame('2027-01-20', $boletoEntries->first()->due_date->toDateString());
+        $this->assertSame(FinancialEntryType::OneTime, $boletoEntries->first()->entry_type);
+        $this->assertNull($boletoEntries->first()->group_uuid);
+        $this->assertStringContainsString('Boleto', $boletoEntries->first()->description);
+
+        // PIX não gera título no Contas a Receber.
+        $pixOrder = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $pix->id,
+            'issue_date' => '2026-12-30',
+            'installments' => 1,
+            'first_due_date' => '2026-12-30',
+            'interval_days' => 30,
+        ]);
+        $saleService->addItem($pixOrder, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço PIX',
+            'quantity' => 1,
+            'unit_price_cents' => 3000,
+        ]);
+        $pixSale = $saleService->confirmOrder($pixOrder->refresh(), $admin);
+        $this->assertSame(0, FinancialEntry::query()->where('sale_id', $pixSale->id)->count());
+
+        // Reabrir o pedido do crediário remove os títulos gerados.
+        $saleService->reopenOrderForCorrection($creditOrder->refresh(), $admin);
+        $this->assertSame(0, FinancialEntry::query()->where('sale_id', $creditSaleRecord->id)->count());
+        $this->assertSame(SalesOrderStatus::Orcamento, $creditOrder->refresh()->status);
+        $this->assertCount(1, FinancialEntry::query()->where('sale_id', $boletoSale->id)->get());
     }
 
     private function financialEntriesForCompany(Company $company)

@@ -205,6 +205,25 @@ class PaymentMethod extends Model
         return $this->cardType() !== null;
     }
 
+    public function isCreditSale(): bool
+    {
+        $label = Str::lower(Str::ascii(trim(((string) $this->type).' '.((string) $this->name))));
+
+        return str_contains($label, 'crediario');
+    }
+
+    public function isBoleto(): bool
+    {
+        $label = Str::lower(Str::ascii(trim(((string) $this->type).' '.((string) $this->name))));
+
+        return str_contains($label, 'boleto');
+    }
+
+    public function generatesReceivable(): bool
+    {
+        return $this->isCreditSale() || $this->isBoleto();
+    }
+
     public function isAvailableFor(FinancialEntryDirection $direction): bool
     {
         $purpose = $this->purpose instanceof PaymentMethodPurpose

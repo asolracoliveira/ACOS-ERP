@@ -325,6 +325,7 @@ class CardReconciliationService
                     'chart_of_account_id' => $chartAccount->getKey(),
                     'customer_id' => $sale->customer_id,
                     'service_order_id' => null,
+                    'sale_id' => $sale->getKey(),
                     'description' => mb_substr($description, 0, 255),
                     'document_number' => (string) $sale->number,
                     'issue_date' => $emissionDate->toDateString(),
