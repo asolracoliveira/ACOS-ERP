@@ -147,6 +147,7 @@ class ProductsTest extends TestCase
             ->assertSeeText('Data cadastro')
             ->assertSee('max-width: 11rem;', false)
             ->assertSee('max-width: 18rem;', false)
+            ->assertSee('max-width: 16rem;', false)
             ->assertSee('max-width: 8rem;', false)
             ->assertDontSee('max-width: 4rem;', false)
             ->assertSee('max-width: 6rem;', false)

@@ -211,21 +211,7 @@ class ProductResource extends Resource
                             ->required()
                             ->native(false)
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 14rem;'])
-                            ->columnSpan(self::span(3)),
-                        Forms\Components\TextInput::make('ncm')
-                            ->label('Código NCM')
-                            ->maxLength(8)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
                             ->columnSpan(self::span(2)),
-                        Forms\Components\TextInput::make('cest')
-                            ->label('CEST')
-                            ->maxLength(7)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
-                            ->columnSpan(self::span(1)),
-                        Forms\Components\Textarea::make('description')
-                            ->label('Descrição')
-                            ->rows(3)
-                            ->columnSpanFull(),
                         Forms\Components\Select::make('category_id')
                             ->label('Categoria')
                             ->relationship(
@@ -258,7 +244,22 @@ class ProductResource extends Resource
 
                                 return $category->getKey();
                             })
-                            ->columnSpan(self::span(3)),
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
+                            ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('ncm')
+                            ->label('Código NCM')
+                            ->maxLength(8)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
+                            ->columnSpan(self::span(2)),
+                        Forms\Components\TextInput::make('cest')
+                            ->label('CEST')
+                            ->maxLength(7)
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
+                            ->columnSpan(self::span(1)),
+                        Forms\Components\Textarea::make('description')
+                            ->label('Descrição')
+                            ->rows(3)
+                            ->columnSpanFull(),
                         Forms\Components\Select::make('subcategory_id')
                             ->label('Subcategoria')
                             ->options(function (Get $get) use ($tenantId): array {
@@ -326,7 +327,7 @@ class ProductResource extends Resource
                                     }
                                 };
                             })
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         Forms\Components\Select::make('brand_id')
                             ->label('Marca')
                             ->relationship(
@@ -355,7 +356,7 @@ class ProductResource extends Resource
 
                                 return $brand->getKey();
                             })
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         Forms\Components\Select::make('supplier_id')
                             ->label('Fornecedor')
                             ->relationship(
@@ -369,7 +370,7 @@ class ProductResource extends Resource
                             ->preload()
                             ->native(false)
                             ->nullable()
-                            ->columnSpan(self::span(3)),
+                            ->columnSpan(self::span(4)),
                         static::moneyField('cost_cents', 'Custo')
                             ->columnSpan(self::span(3)),
                         static::moneyField('price_cents', 'Preço de venda')
