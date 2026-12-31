@@ -151,15 +151,6 @@ class ProductsTest extends TestCase
             ->assertSeeText('Nome do Produto')
             ->assertSeeText('Código de barras')
             ->assertSeeText('Data cadastro')
-            ->assertSee('max-width: 11rem;', false)
-            ->assertSee('max-width: 18rem;', false)
-            ->assertSee('max-width: 20rem;', false)
-            ->assertSee('max-width: 14rem;', false)
-            ->assertSee('max-width: 16rem;', false)
-            ->assertSee('max-width: 8rem;', false)
-            ->assertDontSee('max-width: 4rem;', false)
-            ->assertSee('max-width: 6rem;', false)
-            ->assertDontSee('max-width: 10rem;', false)
             ->assertSeeText('Tipo')
             ->assertSeeText('Vender no e-commerce')
             ->assertSeeText('Código NCM')
@@ -170,8 +161,6 @@ class ProductsTest extends TestCase
             ->assertDontSeeText('SKU')
             ->assertSeeText('Controle de unidades');
 
-        $editHtml = $this->get("/admin/{$company->id}/products/{$product->id}/edit")->getContent();
-        $this->assertGreaterThanOrEqual(2, substr_count($editHtml, 'max-width: 8rem;'));
     }
 
     public function test_barcode_can_be_generated_from_product_form_in_ean8_sequence(): void

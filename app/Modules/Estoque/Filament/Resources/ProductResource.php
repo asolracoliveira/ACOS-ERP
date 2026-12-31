@@ -145,7 +145,6 @@ class ProductResource extends Resource
                             ->label('Código')
                             ->placeholder('Ex.: 0001')
                             ->maxLength(30)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 11rem;'])
                             ->regex('/^\d{4,}$/')
                             ->validationMessages([
                                 'regex' => 'O código deve conter somente números, com pelo menos 4 dígitos (ex.: 0001).',
@@ -167,7 +166,6 @@ class ProductResource extends Resource
                         Forms\Components\TextInput::make('barcode')
                             ->label('Código de barras')
                             ->maxLength(255)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 18rem;'])
                             ->suffixAction(
                                 Action::make('generateBarcode')
                                     ->label('Gerar código de barras')
@@ -195,12 +193,10 @@ class ProductResource extends Resource
                         Forms\Components\TextInput::make('ncm')
                             ->label('Código NCM')
                             ->maxLength(8)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
                             ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('cest')
                             ->label('CEST')
                             ->maxLength(7)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
                             ->columnSpan(self::span(1)),
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
@@ -210,7 +206,6 @@ class ProductResource extends Resource
                             ->label('Data cadastro')
                             ->disabled()
                             ->dehydrated(false)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
                                 ? $record->created_at->format('d/m/Y')
                                 : now()->format('d/m/Y'))
@@ -222,7 +217,6 @@ class ProductResource extends Resource
                             ->required()
                             ->live()
                             ->native(false)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 20rem;'])
                             ->suffixAction(
                                 Action::make('productComposition')
                                     ->label('Composição de produtos e variações')
@@ -280,7 +274,6 @@ class ProductResource extends Resource
                                         'companyId' => $tenantId(),
                                     ]));
                             })
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
                         Forms\Components\Select::make('subcategory_id')
                             ->label('Subcategoria')
@@ -347,7 +340,6 @@ class ProductResource extends Resource
                                     }
                                 };
                             })
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
                         Forms\Components\Select::make('brand_id')
                             ->label('Marca')
@@ -378,7 +370,6 @@ class ProductResource extends Resource
 
                                 return $brand->getKey();
                             })
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
                         Forms\Components\TextInput::make('unit')
                             ->label('Unidade')
@@ -386,7 +377,6 @@ class ProductResource extends Resource
                             ->required()
                             ->maxLength(10)
                             ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
                             ->columnSpan(self::span(1)),
                         Forms\Components\Select::make('sell_on_ecommerce')
                             ->label('Vender no e-commerce')
@@ -400,7 +390,6 @@ class ProductResource extends Resource
                             ->native(false)
                             ->formatStateUsing(fn (mixed $state): string => $state ? '1' : '0')
                             ->dehydrateStateUsing(fn (mixed $state): bool => (string) $state === '1' || $state === true || $state === 1)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 14rem;'])
                             ->columnSpan(self::span(2)),
                         Forms\Components\Textarea::make('description')
                             ->label('Descrição')
