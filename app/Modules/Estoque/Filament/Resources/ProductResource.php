@@ -202,6 +202,7 @@ class ProductResource extends Resource
                         Forms\Components\Toggle::make('is_active')
                             ->label('Ativo')
                             ->default(true)
+                            ->extraFieldWrapperAttributes(['style' => 'display: grid; height: 100%; place-content: center; justify-items: center;'])
                             ->columnSpan(self::span(1)),
                         Forms\Components\TextInput::make('created_at_display')
                             ->label('Data cadastro')
