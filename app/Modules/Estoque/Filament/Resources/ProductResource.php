@@ -250,6 +250,36 @@ class ProductResource extends Resource
                             })
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
+                        Forms\Components\Select::make('brand_id')
+                            ->label('Marca')
+                            ->relationship(
+                                name: 'brand',
+                                titleAttribute: 'name',
+                                modifyQueryUsing: fn (Builder $query): Builder => $query
+                                    ->where('company_id', $tenantId())
+                                    ->orderBy('name'),
+                            )
+                            ->searchable()
+                            ->preload()
+                            ->native(false)
+                            ->nullable()
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('Nome da marca')
+                                    ->required()
+                                    ->maxLength(255),
+                            ])
+                            ->createOptionUsing(function (array $data) use ($tenantId): string {
+                                $brand = ProductBrand::create([
+                                    'company_id' => $tenantId(),
+                                    'name' => trim((string) $data['name']),
+                                    'is_active' => true,
+                                ]);
+
+                                return $brand->getKey();
+                            })
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
+                            ->columnSpan(self::span(2)),
                         Forms\Components\TextInput::make('unit')
                             ->label('Unidade')
                             ->default('un')
@@ -339,36 +369,7 @@ class ProductResource extends Resource
                                     }
                                 };
                             })
-                            ->columnSpan(self::span(4)),
-                        Forms\Components\Select::make('brand_id')
-                            ->label('Marca')
-                            ->relationship(
-                                name: 'brand',
-                                titleAttribute: 'name',
-                                modifyQueryUsing: fn (Builder $query): Builder => $query
-                                    ->where('company_id', $tenantId())
-                                    ->orderBy('name'),
-                            )
-                            ->searchable()
-                            ->preload()
-                            ->native(false)
-                            ->nullable()
-                            ->createOptionForm([
-                                Forms\Components\TextInput::make('name')
-                                    ->label('Nome da marca')
-                                    ->required()
-                                    ->maxLength(255),
-                            ])
-                            ->createOptionUsing(function (array $data) use ($tenantId): string {
-                                $brand = ProductBrand::create([
-                                    'company_id' => $tenantId(),
-                                    'name' => trim((string) $data['name']),
-                                    'is_active' => true,
-                                ]);
-
-                                return $brand->getKey();
-                            })
-                            ->columnSpan(self::span(4)),
+                            ->columnSpan(self::span(6)),
                         Forms\Components\Select::make('supplier_id')
                             ->label('Fornecedor')
                             ->relationship(
@@ -382,7 +383,7 @@ class ProductResource extends Resource
                             ->preload()
                             ->native(false)
                             ->nullable()
-                            ->columnSpan(self::span(4)),
+                            ->columnSpan(self::span(6)),
                         static::moneyField('cost_cents', 'Custo')
                             ->columnSpan(self::span(4)),
                         static::moneyField('price_cents', 'Preço de venda')
