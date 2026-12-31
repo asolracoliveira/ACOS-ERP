@@ -250,6 +250,75 @@ class ProductResource extends Resource
                             })
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
                             ->columnSpan(self::span(2)),
+                        Forms\Components\Select::make('subcategory_id')
+                            ->label('Subcategoria')
+                            ->options(function (Get $get) use ($tenantId): array {
+                                $categoryId = $get('category_id');
+
+                                if (blank($categoryId)) {
+                                    return [];
+                                }
+
+                                return ProductCategory::descendantOptions((string) $tenantId(), (string) $categoryId);
+                            })
+                            ->searchable()
+                            ->preload()
+                            ->native(false)
+                            ->nullable()
+                            ->disabled(fn (Get $get): bool => blank($get('category_id')))
+                            ->helperText(fn (Get $get): ?string => blank($get('category_id'))
+                                ? 'Escolha a categoria primeiro.'
+                                : null)
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('Nome da subcategoria')
+                                    ->required()
+                                    ->maxLength(255),
+                            ])
+                            ->createOptionUsing(function (array $data, Get $get) use ($tenantId): string {
+                                $categoryId = $get('category_id');
+
+                                if (blank($categoryId)) {
+                                    throw ValidationException::withMessages([
+                                        'category_id' => 'Selecione a categoria antes de cadastrar uma subcategoria.',
+                                    ]);
+                                }
+
+                                $subcategory = ProductCategory::create([
+                                    'company_id' => $tenantId(),
+                                    'parent_id' => $categoryId,
+                                    'position' => ProductCategory::nextPosition((string) $tenantId(), (string) $categoryId),
+                                    'name' => trim((string) $data['name']),
+                                    'is_active' => true,
+                                ]);
+
+                                return $subcategory->getKey();
+                            })
+                            ->rule(function (Get $get) use ($tenantId): \Closure {
+                                return function (string $attribute, mixed $value, \Closure $fail) use ($get, $tenantId): void {
+                                    if (blank($value)) {
+                                        return;
+                                    }
+
+                                    $categoryId = $get('category_id');
+
+                                    $selected = filled($categoryId)
+                                        ? ProductCategory::withTrashed()
+                                            ->where('company_id', $tenantId())
+                                            ->whereKey($value)
+                                            ->first()
+                                        : null;
+
+                                    $valid = $selected instanceof ProductCategory
+                                        && $selected->isDescendantOf((string) $categoryId);
+
+                                    if (! $valid) {
+                                        $fail('Selecione uma subcategoria vinculada à categoria escolhida.');
+                                    }
+                                };
+                            })
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
+                            ->columnSpan(self::span(2)),
                         Forms\Components\Select::make('brand_id')
                             ->label('Marca')
                             ->relationship(
@@ -302,74 +371,6 @@ class ProductResource extends Resource
                             ->label('Descrição')
                             ->rows(3)
                             ->columnSpanFull(),
-                        Forms\Components\Select::make('subcategory_id')
-                            ->label('Subcategoria')
-                            ->options(function (Get $get) use ($tenantId): array {
-                                $categoryId = $get('category_id');
-
-                                if (blank($categoryId)) {
-                                    return [];
-                                }
-
-                                return ProductCategory::descendantOptions((string) $tenantId(), (string) $categoryId);
-                            })
-                            ->searchable()
-                            ->preload()
-                            ->native(false)
-                            ->nullable()
-                            ->disabled(fn (Get $get): bool => blank($get('category_id')))
-                            ->helperText(fn (Get $get): string => blank($get('category_id'))
-                                ? 'Selecione a categoria para escolher ou cadastrar uma subcategoria.'
-                                : 'Subcategorias vinculadas à categoria selecionada.')
-                            ->createOptionForm([
-                                Forms\Components\TextInput::make('name')
-                                    ->label('Nome da subcategoria')
-                                    ->required()
-                                    ->maxLength(255),
-                            ])
-                            ->createOptionUsing(function (array $data, Get $get) use ($tenantId): string {
-                                $categoryId = $get('category_id');
-
-                                if (blank($categoryId)) {
-                                    throw ValidationException::withMessages([
-                                        'category_id' => 'Selecione a categoria antes de cadastrar uma subcategoria.',
-                                    ]);
-                                }
-
-                                $subcategory = ProductCategory::create([
-                                    'company_id' => $tenantId(),
-                                    'parent_id' => $categoryId,
-                                    'position' => ProductCategory::nextPosition((string) $tenantId(), (string) $categoryId),
-                                    'name' => trim((string) $data['name']),
-                                    'is_active' => true,
-                                ]);
-
-                                return $subcategory->getKey();
-                            })
-                            ->rule(function (Get $get) use ($tenantId): \Closure {
-                                return function (string $attribute, mixed $value, \Closure $fail) use ($get, $tenantId): void {
-                                    if (blank($value)) {
-                                        return;
-                                    }
-
-                                    $categoryId = $get('category_id');
-
-                                    $selected = filled($categoryId)
-                                        ? ProductCategory::withTrashed()
-                                            ->where('company_id', $tenantId())
-                                            ->whereKey($value)
-                                            ->first()
-                                        : null;
-
-                                    $valid = $selected instanceof ProductCategory
-                                        && $selected->isDescendantOf((string) $categoryId);
-
-                                    if (! $valid) {
-                                        $fail('Selecione uma subcategoria vinculada à categoria escolhida.');
-                                    }
-                                };
-                            })
-                            ->columnSpan(self::span(6)),
                         Forms\Components\Select::make('supplier_id')
                             ->label('Fornecedor')
                             ->relationship(
