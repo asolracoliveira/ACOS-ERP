@@ -170,6 +170,16 @@ class Product extends Model
         return $this->hasMany(StockMovement::class);
     }
 
+    public function variations(): HasMany
+    {
+        return $this->hasMany(ProductVariation::class)->orderBy('code');
+    }
+
+    public function kitItems(): HasMany
+    {
+        return $this->hasMany(ProductKitItem::class)->orderBy('component_product_id');
+    }
+
     /**
      * Saldo atual calculado pelas movimentações (entradas menos saídas).
      */

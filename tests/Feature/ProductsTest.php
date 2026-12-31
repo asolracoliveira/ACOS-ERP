@@ -13,9 +13,12 @@ use App\Modules\Estoque\Filament\Resources\ProductResource\RelationManagers\Prod
 use App\Modules\Estoque\Filament\Resources\ProductSerialResource;
 use App\Modules\Estoque\Filament\Resources\WarehouseResource;
 use App\Modules\Estoque\Livewire\ProductCategoryManager;
+use App\Modules\Estoque\Livewire\ProductCompositionManager;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductCategory;
+use App\Modules\Estoque\Models\ProductKitItem;
 use App\Modules\Estoque\Models\ProductSerial;
+use App\Modules\Estoque\Models\ProductVariation;
 use App\Modules\Estoque\Models\StockMovement;
 use App\Modules\Estoque\Models\Warehouse;
 use App\Modules\Estoque\Services\ProductBarcodeService;
@@ -521,6 +524,158 @@ class ProductsTest extends TestCase
         $this->assertSame(12.0, $alpha->fresh()->stockBalance());
         $this->assertFalse($alpha->fresh()->isLowStock());
         $this->assertTrue($gamma->isLowStock());
+    }
+
+    public function test_composition_action_appears_only_for_variable_and_kit_products(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $product = $company->products()->create([
+            'sku' => '0001',
+            'name' => 'Produto Composição',
+            'kind' => ProductKind::Simple->value,
+            'unit' => 'un',
+            'is_active' => true,
+        ]);
+
+        Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->assertDontSee('Composição de produtos e variações')
+            ->fillForm(['kind' => ProductKind::Variable->value])
+            ->assertSee('Composição de produtos e variações')
+            ->fillForm(['kind' => ProductKind::Kit->value])
+            ->assertSee('Composição de produtos e variações')
+            ->fillForm(['kind' => ProductKind::Simple->value])
+            ->assertDontSee('Composição de produtos e variações');
+
+        Livewire::test(CreateProduct::class)
+            ->assertDontSee('Composição de produtos e variações')
+            ->fillForm(['kind' => ProductKind::Variable->value])
+            ->assertSee('Composição de produtos e variações')
+            ->fillForm(['kind' => ProductKind::Kit->value])
+            ->assertSee('Composição de produtos e variações');
+    }
+
+    public function test_composition_manager_manages_product_variations_and_kit_items(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $variable = $company->products()->create([
+            'sku' => '0010',
+            'name' => 'Camiseta',
+            'kind' => ProductKind::Variable->value,
+            'unit' => 'un',
+            'is_active' => true,
+        ]);
+
+        $manager = Livewire::test(ProductCompositionManager::class, [
+            'companyId' => $company->id,
+            'productId' => $variable->id,
+        ])
+            ->assertSeeText('Camiseta')
+            ->assertSeeText('+ Nova variação');
+
+        $manager->call('startCreateVariation')
+            ->set('variationName', 'Azul / M')
+            ->set('variationBarcode', '790000001')
+            ->set('variationCost', '10,00')
+            ->set('variationPrice', '25,00')
+            ->call('saveVariation')
+            ->assertHasNoErrors();
+
+        $first = ProductVariation::query()->where('product_id', $variable->id)->firstOrFail();
+        $this->assertSame('0001', $first->code);
+        $this->assertSame('Azul / M', $first->name);
+        $this->assertSame('790000001', $first->barcode);
+        $this->assertSame(1000, (int) $first->getRawOriginal('cost_cents'));
+        $this->assertSame(2500, (int) $first->getRawOriginal('price_cents'));
+        $this->assertTrue($first->is_active);
+
+        $manager->call('startCreateVariation')
+            ->set('variationName', 'Vermelho / G')
+            ->call('saveVariation')
+            ->assertHasNoErrors();
+
+        $second = ProductVariation::query()->where('product_id', $variable->id)->where('name', 'Vermelho / G')->firstOrFail();
+        $this->assertSame('0002', $second->code);
+
+        $manager->call('startEditVariation', $first->id)
+            ->set('variationName', 'Azul / M Editada')
+            ->set('variationPrice', '30,00')
+            ->call('saveVariation')
+            ->assertHasNoErrors();
+
+        $first->refresh();
+        $this->assertSame('Azul / M Editada', $first->name);
+        $this->assertSame(3000, (int) $first->getRawOriginal('price_cents'));
+
+        $manager->call('startCreateVariation')
+            ->set('variationName', 'Duplicada')
+            ->set('variationCode', '0001')
+            ->call('saveVariation')
+            ->assertHasErrors(['variationCode']);
+
+        $manager->call('deleteVariation', $second->id);
+        $this->assertSoftDeleted('product_variations', ['id' => $second->id]);
+
+        $kit = $company->products()->create([
+            'sku' => '0020',
+            'name' => 'Kit Escritório',
+            'kind' => ProductKind::Kit->value,
+            'unit' => 'un',
+            'is_active' => true,
+        ]);
+        $componentA = $company->products()->create(['sku' => '0021', 'name' => 'Caneta', 'unit' => 'un', 'price_cents' => 5, 'is_active' => true]);
+        $componentB = $company->products()->create(['sku' => '0022', 'name' => 'Caderno', 'unit' => 'un', 'price_cents' => 15, 'is_active' => true]);
+
+        $kitManager = Livewire::test(ProductCompositionManager::class, [
+            'companyId' => $company->id,
+            'productId' => $kit->id,
+        ])
+            ->assertSeeText('Kit Escritório')
+            ->assertSeeText('+ Adicionar produto');
+
+        $kitManager->call('startAddKitItem')
+            ->set('kitProductId', $componentA->id)
+            ->set('kitQuantity', '2')
+            ->call('saveKitItem')
+            ->assertHasNoErrors();
+
+        $item = ProductKitItem::query()->where('product_id', $kit->id)->firstOrFail();
+        $this->assertSame($componentA->id, $item->component_product_id);
+        $this->assertSame(2.0, (float) $item->quantity);
+
+        $kitManager->call('startEditKitItem', $item->id)
+            ->set('kitQuantity', '3')
+            ->call('saveKitItem')
+            ->assertHasNoErrors();
+        $this->assertSame(3.0, (float) $item->fresh()->quantity);
+
+        $kitManager->call('startAddKitItem')
+            ->set('kitProductId', $componentA->id)
+            ->set('kitQuantity', '1')
+            ->call('saveKitItem')
+            ->assertHasErrors(['kitProductId']);
+
+        $kitManager->call('startAddKitItem')
+            ->set('kitProductId', $kit->id)
+            ->set('kitQuantity', '1')
+            ->call('saveKitItem')
+            ->assertHasErrors(['kitProductId']);
+
+        $kitManager->call('startAddKitItem')
+            ->set('kitProductId', $componentB->id)
+            ->set('kitQuantity', '1')
+            ->call('saveKitItem')
+            ->assertHasNoErrors();
+
+        $this->assertSame(2, ProductKitItem::query()->where('product_id', $kit->id)->count());
+
+        $kitManager->call('deleteKitItem', $item->id);
+        $this->assertSame(1, ProductKitItem::query()->where('product_id', $kit->id)->count());
     }
 
     public function test_units_relation_manager_creates_edits_bulk_units_and_shows_full_ficha_with_timeline(): void

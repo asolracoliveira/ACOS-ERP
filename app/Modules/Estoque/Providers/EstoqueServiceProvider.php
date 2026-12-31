@@ -5,6 +5,7 @@ namespace App\Modules\Estoque\Providers;
 use App\Modules\Core\Models\Company;
 use App\Modules\Estoque\Console\Commands\ExportScaleItemsCommand;
 use App\Modules\Estoque\Livewire\ProductCategoryManager;
+use App\Modules\Estoque\Livewire\ProductCompositionManager;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Estoque\Models\ProductBatch;
 use App\Modules\Estoque\Models\ProductBrand;
@@ -65,6 +66,7 @@ class EstoqueServiceProvider extends ModuleServiceProvider
 
         Gate::policy(Product::class, ProductPolicy::class);
         Livewire::component('product-category-manager', ProductCategoryManager::class);
+        Livewire::component('product-composition-manager', ProductCompositionManager::class);
         Gate::policy(ProductCategory::class, ProductCategoryPolicy::class);
         Gate::policy(ProductBrand::class, ProductBrandPolicy::class);
         Gate::policy(ProductSerial::class, ProductSerialPolicy::class);

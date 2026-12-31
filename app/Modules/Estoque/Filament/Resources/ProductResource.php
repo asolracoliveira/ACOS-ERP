@@ -220,8 +220,28 @@ class ProductResource extends Resource
                             ->options(ProductKind::options())
                             ->default(ProductKind::Simple->value)
                             ->required()
+                            ->live()
                             ->native(false)
                             ->extraFieldWrapperAttributes(['style' => 'max-width: 14rem;'])
+                            ->hintAction(
+                                Action::make('productComposition')
+                                    ->label('Composição de produtos e variações')
+                                    ->icon('heroicon-o-squares-2x2')
+                                    ->button()
+                                    ->color('gray')
+                                    ->visible(fn (Get $get): bool => in_array($get('kind'), [
+                                        ProductKind::Variable->value,
+                                        ProductKind::Kit->value,
+                                    ], true))
+                                    ->modalHeading('Composição de produtos e variações')
+                                    ->modalDescription('Gerencie as variações do produto ou os produtos que compõem o kit.')
+                                    ->modalWidth(Width::ThreeExtraLarge)
+                                    ->modalSubmitAction(false)
+                                    ->modalCancelActionLabel('Fechar')
+                                    ->modalContent(fn (mixed $record) => view('filament.resources.products.composition-modal', [
+                                        'product' => $record instanceof Product ? $record : null,
+                                    ]))
+                            )
                             ->columnSpan(self::span(2)),
                         Forms\Components\Select::make('category_id')
                             ->label('Categoria')
