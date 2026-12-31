@@ -306,6 +306,38 @@ class SalesOrderResource extends Resource
                             ->success()
                             ->send();
                     }),
+                Action::make('reopenForCorrection')
+                    ->label('Reabrir para correção')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('warning')
+                    ->iconButton()
+                    ->tooltip('Reabrir pedido para correção')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reabrir pedido para correção')
+                    ->modalDescription('A venda gerada, a agenda/lançamentos da Conciliação de cartões e os títulos do Contas a Receber sem baixa serão desfeitos. O pedido voltará para edição como Orçamento. Se a conciliação já tiver sido realizada ou houver título baixado, a reabertura será bloqueada.')
+                    ->modalSubmitActionLabel('Reabrir pedido')
+                    ->visible(fn (SalesOrder $record): bool => (bool) auth()->user()?->can('reopen', $record))
+                    ->action(function (SalesOrder $record, $livewire): void {
+                        abort_unless((bool) auth()->user()?->can('reopen', $record), 403);
+
+                        try {
+                            app(SaleService::class)->reopenOrderForCorrection($record, auth()->user());
+
+                            Notification::make()
+                                ->title('Pedido reaberto para correção')
+                                ->body('Edite os itens ou valores e confirme o pedido novamente.')
+                                ->success()
+                                ->send();
+
+                            $livewire->redirect(SalesOrderResource::getUrl('edit', ['record' => $record]), navigate: false);
+                        } catch (\Throwable $exception) {
+                            Notification::make()
+                                ->title('Não foi possível reabrir o pedido')
+                                ->body(mb_substr($exception->getMessage(), 0, 300))
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 Action::make('cancel')
                     ->label('Cancelar pedido')
                     ->icon('heroicon-o-x-circle')

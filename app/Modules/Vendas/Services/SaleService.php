@@ -8,9 +8,12 @@ use App\Modules\Core\Models\Customer;
 use App\Modules\Core\Models\Seller;
 use App\Modules\Estoque\Models\Product;
 use App\Modules\Financeiro\Enums\CardPaymentMethod;
+use App\Modules\Financeiro\Enums\CardReconciliationStatus;
 use App\Modules\Financeiro\Enums\FinancialEntryDirection;
 use App\Modules\Financeiro\Models\Acquirer;
 use App\Modules\Financeiro\Models\CardBrand;
+use App\Modules\Financeiro\Models\CardReconciliation;
+use App\Modules\Financeiro\Models\FinancialEntry;
 use App\Modules\Financeiro\Models\PaymentMethod;
 use App\Modules\Financeiro\Services\CardReconciliationService;
 use App\Modules\Vendas\Enums\SaleItemType;
@@ -292,6 +295,95 @@ class SaleService
             app(CardReconciliationService::class)->generateFromSale($sale->refresh());
 
             return $sale->refresh();
+        });
+    }
+
+    /**
+     * Reabre um pedido já confirmado para correção, desfazendo a venda,
+     * a conciliação de cartões (prevista) e os títulos não baixados em Contas a Receber.
+     *
+     * @throws ValidationException
+     */
+    public function reopenOrderForCorrection(SalesOrder $order, ?User $user = null): SalesOrder
+    {
+        return DB::transaction(function () use ($order, $user): SalesOrder {
+            $locked = SalesOrder::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+            $sale = Sale::query()->where('sales_order_id', $locked->getKey())->first();
+
+            if ($sale === null) {
+                throw ValidationException::withMessages([
+                    'sale' => 'Este pedido não possui venda confirmada para reabrir.',
+                ]);
+            }
+
+            if (in_array($locked->status, [SalesOrderStatus::Finalizado, SalesOrderStatus::Cancelado], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pedidos finalizados ou cancelados não podem ser reabertos para correção.',
+                ]);
+            }
+
+            $reconciliations = CardReconciliation::query()
+                ->where('sale_id', $sale->getKey())
+                ->with(['schedules'])
+                ->get();
+
+            foreach ($reconciliations as $reconciliation) {
+                if ($reconciliation->realized_gross_amount_cents !== null
+                    || in_array($reconciliation->status, [CardReconciliationStatus::Reconciled, CardReconciliationStatus::PartiallyReconciled], true)) {
+                    throw ValidationException::withMessages([
+                        'sale' => 'A venda já possui conciliação de cartões realizada. Desvincule/reabra a conciliação antes de corrigir o pedido.',
+                    ]);
+                }
+
+                foreach ($reconciliation->schedules as $schedule) {
+                    if ($schedule->realized_gross_amount_cents !== null || $schedule->status === CardReconciliationStatus::Reconciled) {
+                        throw ValidationException::withMessages([
+                            'sale' => 'A agenda da conciliação de cartões já possui parcela conciliada. Desvincule/reabra a conciliação antes de corrigir o pedido.',
+                        ]);
+                    }
+                }
+            }
+
+            $entryIds = $reconciliations
+                ->flatMap(fn (CardReconciliation $reconciliation) => $reconciliation->schedules->pluck('financial_entry_id'))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $entries = $entryIds->isEmpty()
+                ? collect()
+                : FinancialEntry::withTrashed()->whereIn('id', $entryIds->all())->get();
+
+            foreach ($entries as $entry) {
+                if ($entry->settled_amount_cents > 0 || $entry->settlements()->exists()) {
+                    throw ValidationException::withMessages([
+                        'sale' => 'A venda possui títulos baixados no Contas a Receber. Estorne as baixas antes de corrigir o pedido.',
+                    ]);
+                }
+            }
+
+            foreach ($entries as $entry) {
+                $entry->forceDelete();
+            }
+
+            foreach ($reconciliations as $reconciliation) {
+                foreach ($reconciliation->schedules as $schedule) {
+                    $schedule->delete();
+                }
+
+                $reconciliation->forceDelete();
+            }
+
+            $sale->items()->delete();
+            $sale->forceDelete();
+
+            $locked->update([
+                'status' => SalesOrderStatus::Orcamento->value,
+                'confirmed_at' => null,
+                'updated_by' => $user?->getKey() ?? auth()->id(),
+            ]);
+
+            return $locked->refresh();
         });
     }
 

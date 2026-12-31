@@ -28,4 +28,10 @@ class SalesOrderPolicy
             && $order->status->isConfirmable()
             && ! $order->sale()->exists();
     }
+
+    public function reopen(User $user, SalesOrder $order): bool
+    {
+        return $this->canManageSales($user, $order->company_id)
+            && $order->sale()->exists();
+    }
 }

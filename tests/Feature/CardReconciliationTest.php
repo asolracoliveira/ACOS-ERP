@@ -44,7 +44,11 @@ use App\Modules\Financeiro\Services\CardReconciliationReportService;
 use App\Modules\Financeiro\Services\CardReconciliationService;
 use App\Modules\OrdemServico\Services\ServiceOrderService;
 use App\Modules\Vendas\Enums\SaleItemType;
+use App\Modules\Vendas\Enums\SalesOrderStatus;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages\CreateSalesOrder;
+use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages\ListSalesOrders;
+use App\Modules\Vendas\Models\Sale;
+use App\Modules\Vendas\Policies\SalesOrderPolicy;
 use App\Modules\Vendas\Services\SaleService;
 use App\Support\BrazilianBusinessDays;
 use Filament\Actions\Testing\TestAction;
@@ -2921,6 +2925,199 @@ CSV;
         $this->get("/admin/{$company->id}/service-orders/{$order->id}/edit")
             ->assertOk()
             ->assertSeeText('Identificador/NSU da adquirente');
+    }
+
+    public function test_reopen_order_for_correction_reverts_generated_records_and_reconfirms_with_fixed_value(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $leitor = User::factory()->withCompany($company, CompanyRole::Leitura)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = $this->acquirer('InfinitePay');
+        $infinitePay->update([
+            'allows_installments' => true,
+            'max_installments' => 12,
+            'repayment_days' => 1,
+            'settlement_plan' => SettlementPlan::BusinessDays->value,
+        ]);
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+
+        AcquirerFee::create([
+            'acquirer_id' => $infinitePay->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 12,
+            'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+
+        $this->travelTo('2026-12-23 10:00:00');
+
+        $customer = $company->customers()->create(['name' => 'Cliente Correção', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $saleService = app(SaleService::class);
+        $order = $saleService->createOrder($company, [
+            'customer_id' => $customer->id,
+            'payment_method_id' => $credit->id,
+            'acquirer_id' => $infinitePay->id,
+            'card_brand_id' => $mastercard->id,
+            'issue_date' => '2026-12-23',
+            'installments' => 3,
+            'first_due_date' => '2027-01-10',
+            'interval_days' => 30,
+        ]);
+        $saleService->addItem($order, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço valor errado',
+            'quantity' => 1,
+            'unit_price_cents' => 100000,
+        ]);
+        $sale = $saleService->confirmOrder($order->refresh(), $admin);
+
+        $this->assertSame(1, $sale->number);
+        $this->assertSame(SalesOrderStatus::Pedido, $order->refresh()->status);
+        $record = CardReconciliation::query()->where('sale_id', $sale->id)->firstOrFail();
+        $this->assertSame(100000, $record->expected_gross_amount_cents);
+        $this->assertSame(1, $this->financialEntriesForCompany($company)->count());
+        $this->assertSame(97000, $this->financialEntriesForCompany($company)->firstOrFail()->original_amount_cents);
+        $saleId = $sale->id;
+
+        $policy = new SalesOrderPolicy;
+        $this->assertTrue($policy->reopen($admin, $order->refresh()));
+        $this->assertFalse($policy->reopen($leitor, $order->refresh()));
+
+        Livewire::test(ListSalesOrders::class)
+            ->assertTableActionVisible('reopenForCorrection', $order->refresh());
+
+        $reopened = $saleService->reopenOrderForCorrection($order->refresh(), $admin);
+
+        $this->assertSame(SalesOrderStatus::Orcamento, $reopened->status);
+        $this->assertNull($reopened->confirmed_at);
+        $this->assertSame(0, Sale::withTrashed()->where('sales_order_id', $order->id)->count());
+        $this->assertDatabaseMissing('sales', ['id' => $saleId]);
+        $this->assertDatabaseMissing('sale_items', ['sale_id' => $saleId]);
+        $this->assertSame(0, CardReconciliation::withTrashed()->where('sale_id', $saleId)->count());
+        $this->assertSame(0, CardReconciliationSchedule::query()->count());
+        $this->assertSame(0, $this->financialEntriesForCompany($company)->count());
+        $this->assertSame(1, $reopened->items()->count());
+
+        $item = $reopened->items()->firstOrFail();
+        $saleService->updateItem($item, [
+            'type' => SaleItemType::Service->value,
+            'description' => 'Serviço valor corrigido',
+            'quantity' => 1,
+            'unit_price_cents' => 65177,
+        ], $admin);
+
+        $reopened->refresh();
+        $this->assertSame(65177, $reopened->total_cents);
+
+        $fixedSale = $saleService->confirmOrder($reopened->refresh(), $admin);
+
+        $this->assertSame(1, $fixedSale->number);
+        $this->assertSame(65177, $fixedSale->total_cents);
+        $fixedRecord = CardReconciliation::query()->where('sale_id', $fixedSale->id)->firstOrFail();
+        $this->assertSame(65177, $fixedRecord->expected_gross_amount_cents);
+        $this->assertSame(1955, $fixedRecord->expected_fee_amount_cents);
+        $this->assertSame(63222, $fixedRecord->expected_net_amount_cents);
+        $fixedEntry = $this->financialEntriesForCompany($company)->firstOrFail();
+        $this->assertSame(63222, $fixedEntry->original_amount_cents);
+        $this->assertSame('2026-12-24', $fixedEntry->due_date->toDateString());
+
+        $this->travelBack();
+    }
+
+    public function test_reopen_order_for_correction_is_blocked_when_reconciliation_is_realized_or_receivable_is_settled(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $infinitePay = $this->acquirer('InfinitePay');
+        $infinitePay->update([
+            'allows_installments' => true,
+            'max_installments' => 12,
+            'repayment_days' => 1,
+            'settlement_plan' => SettlementPlan::BusinessDays->value,
+        ]);
+        $mastercard = CardBrand::query()->where('name', 'Mastercard')->firstOrFail();
+        AcquirerFee::create([
+            'acquirer_id' => $infinitePay->id,
+            'card_type' => CardPaymentMethod::Credit->value,
+            'installment_from' => 1,
+            'installment_to' => 12,
+            'fee_percent' => 3.00,
+            'fee_bearer' => CardFeeBearer::Merchant->value,
+            'is_active' => true,
+        ]);
+
+        $this->travelTo('2026-12-24 10:00:00');
+
+        $customer = $company->customers()->create(['name' => 'Cliente Bloqueio', 'is_active' => true]);
+        $credit = PaymentMethod::query()->where('company_id', $company->id)->where('name', 'Cartão de Crédito')->firstOrFail();
+        $saleService = app(SaleService::class);
+
+        $makeOrder = function () use ($company, $customer, $credit, $infinitePay, $mastercard, $saleService, $admin): array {
+            $order = $saleService->createOrder($company, [
+                'customer_id' => $customer->id,
+                'payment_method_id' => $credit->id,
+                'acquirer_id' => $infinitePay->id,
+                'card_brand_id' => $mastercard->id,
+                'issue_date' => '2026-12-23',
+                'installments' => 1,
+                'first_due_date' => '2026-12-24',
+                'interval_days' => 30,
+            ]);
+            $saleService->addItem($order, [
+                'type' => SaleItemType::Service->value,
+                'description' => 'Serviço',
+                'quantity' => 1,
+                'unit_price_cents' => 10000,
+            ]);
+            $sale = $saleService->confirmOrder($order->refresh(), $admin);
+
+            return [$order->refresh(), $sale];
+        };
+
+        [$orderRealized, $saleRealized] = $makeOrder();
+        $record = CardReconciliation::query()->where('sale_id', $saleRealized->id)->firstOrFail();
+        app(CardReconciliationService::class)->mergeRealized($record, [
+            'gross_amount_cents' => 10000,
+            'fee_amount_cents' => 300,
+            'net_amount_cents' => 9700,
+            'compensation_date' => '2026-12-24',
+        ], $admin);
+
+        try {
+            $saleService->reopenOrderForCorrection($orderRealized, $admin);
+            $this->fail('Era esperado bloqueio de venda com conciliação realizada.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('sale', $exception->errors());
+            $this->assertStringContainsString('conciliação', $exception->errors()['sale'][0]);
+        }
+
+        $this->assertDatabaseHas('sales', ['id' => $saleRealized->id]);
+        $this->assertDatabaseHas('card_reconciliations', ['id' => $record->id]);
+
+        [$orderSettled, $saleSettled] = $makeOrder();
+        $entry = $this->financialEntriesForCompany($company)
+            ->first(fn (FinancialEntry $financialEntry): bool => $financialEntry->document_number === (string) $saleSettled->number);
+        $this->assertNotNull($entry);
+        $entry->update(['settled_amount_cents' => 100]);
+
+        try {
+            $saleService->reopenOrderForCorrection($orderSettled, $admin);
+            $this->fail('Era esperado bloqueio de venda com título baixado.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('sale', $exception->errors());
+            $this->assertStringContainsString('títulos baixados', $exception->errors()['sale'][0]);
+        }
+
+        $this->assertDatabaseHas('sales', ['id' => $saleSettled->id]);
+
+        $this->travelBack();
     }
 
     private function financialEntriesForCompany(Company $company)

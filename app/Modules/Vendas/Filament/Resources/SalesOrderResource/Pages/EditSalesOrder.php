@@ -46,6 +46,34 @@ class EditSalesOrder extends EditRecord
 
                     $this->redirect(SaleResource::getUrl('view', ['record' => $sale]));
                 }),
+            Action::make('reopenForCorrection')
+                ->label('Reabrir para correção')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalHeading('Reabrir pedido para correção')
+                ->modalDescription('A venda gerada, a agenda/lançamentos da Conciliação de cartões e os títulos do Contas a Receber sem baixa serão desfeitos. O pedido voltará para edição como Orçamento. Se a conciliação já tiver sido realizada ou houver título baixado, a reabertura será bloqueada.')
+                ->modalSubmitActionLabel('Reabrir pedido')
+                ->visible(fn (): bool => (bool) auth()->user()?->can('reopen', $this->getRecord()))
+                ->action(function (): void {
+                    try {
+                        app(SaleService::class)->reopenOrderForCorrection($this->getRecord(), auth()->user());
+
+                        Notification::make()
+                            ->title('Pedido reaberto para correção')
+                            ->body('Edite os itens ou valores e confirme o pedido novamente.')
+                            ->success()
+                            ->send();
+
+                        $this->redirect(SalesOrderResource::getUrl('edit', ['record' => $this->getRecord()]));
+                    } catch (\Throwable $exception) {
+                        Notification::make()
+                            ->title('Não foi possível reabrir o pedido')
+                            ->body(mb_substr($exception->getMessage(), 0, 300))
+                            ->danger()
+                            ->send();
+                    }
+                }),
             Action::make('cancel')
                 ->label('Cancelar pedido')
                 ->icon('heroicon-o-x-circle')
