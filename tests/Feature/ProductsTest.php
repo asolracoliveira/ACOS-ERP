@@ -161,6 +161,9 @@ class ProductsTest extends TestCase
             ->assertSeeText('Código')
             ->assertDontSeeText('SKU')
             ->assertSeeText('Controle de unidades');
+
+        $editHtml = $this->get("/admin/{$company->id}/products/{$product->id}/edit")->getContent();
+        $this->assertGreaterThanOrEqual(2, substr_count($editHtml, 'max-width: 8rem;'));
     }
 
     public function test_barcode_can_be_generated_from_product_form_in_ean8_sequence(): void

@@ -196,7 +196,7 @@ class ProductResource extends Resource
                             ->label('Data cadastro')
                             ->disabled()
                             ->dehydrated(false)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 10rem;'])
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 8rem;'])
                             ->formatStateUsing(fn (mixed $record): string => $record instanceof Product && $record->created_at !== null
                                 ? $record->created_at->format('d/m/Y')
                                 : now()->format('d/m/Y'))
