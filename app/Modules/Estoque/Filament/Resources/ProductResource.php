@@ -222,7 +222,7 @@ class ProductResource extends Resource
                             ->required()
                             ->live()
                             ->native(false)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 20rem;'])
                             ->suffixAction(
                                 Action::make('productComposition')
                                     ->label('Composição de produtos e variações')
@@ -243,7 +243,7 @@ class ProductResource extends Resource
                                         'product' => $record instanceof Product ? $record : null,
                                     ]))
                             )
-                            ->columnSpan(self::span(2)),
+                            ->columnSpan(self::span(3)),
                         Forms\Components\Select::make('category_id')
                             ->label('Categoria')
                             ->relationship(
@@ -386,7 +386,7 @@ class ProductResource extends Resource
                             ->required()
                             ->maxLength(10)
                             ->datalist(['UN', 'KG', 'G', 'L', 'ML', 'CX', 'PC', 'M', 'M²', 'M³', 'DZ', 'PAR'])
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 10rem;'])
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 6rem;'])
                             ->columnSpan(self::span(1)),
                         Forms\Components\Select::make('sell_on_ecommerce')
                             ->label('Vender no e-commerce')
@@ -400,8 +400,8 @@ class ProductResource extends Resource
                             ->native(false)
                             ->formatStateUsing(fn (mixed $state): string => $state ? '1' : '0')
                             ->dehydrateStateUsing(fn (mixed $state): bool => (string) $state === '1' || $state === true || $state === 1)
-                            ->extraFieldWrapperAttributes(['style' => 'max-width: 18rem;'])
-                            ->columnSpan(self::span(3)),
+                            ->extraFieldWrapperAttributes(['style' => 'max-width: 14rem;'])
+                            ->columnSpan(self::span(2)),
                         Forms\Components\Textarea::make('description')
                             ->label('Descrição')
                             ->rows(3)
