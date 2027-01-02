@@ -34,6 +34,7 @@ use App\Modules\Vendas\Enums\SaleItemType;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\Pages\EditSalesOrder;
 use App\Modules\Vendas\Filament\Resources\SalesOrderResource\RelationManagers\ItemsRelationManager;
 use App\Modules\Vendas\Services\SaleService;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -160,8 +161,78 @@ class ProductsTest extends TestCase
             ->assertSeeText('Marca')
             ->assertSeeText('Código')
             ->assertDontSeeText('SKU')
-            ->assertSeeText('Controle de unidades');
+            ->assertSeeText('Gerenciar unidades')
+            ->assertDontSeeText('Ative e salve para gerenciar o Controle de unidades abaixo.')
+            ->assertDontSeeText('Nova unidade');
 
+    }
+
+    public function test_edit_product_opens_units_modal_from_form_button_with_relation_manager_inside(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        $product = $company->products()->create([
+            'sku' => '0044',
+            'name' => 'Produto com modal de unidades',
+            'unit' => 'un',
+            'price_cents' => 3000,
+            'manages_serials' => true,
+            'is_active' => true,
+        ]);
+
+        $action = TestAction::make('manageUnits')->schemaComponent('manages_serials');
+
+        $page = Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->assertSeeText('Gerenciar unidades')
+            ->assertDontSeeText('Nova unidade')
+            ->assertActionVisible($action)
+            ->mountAction($action)
+            ->assertActionMounted($action);
+
+        $mountedAction = $page->instance()->getMountedAction();
+
+        $this->assertNotNull($mountedAction);
+        $this->assertSame('Controle de unidades', $mountedAction->getModalHeading());
+        $this->assertNotNull($mountedAction->getModalContent());
+        $this->assertStringContainsString(
+            'acos-units-modal',
+            (string) $mountedAction->getExtraModalWindowAttributeBag()->get('class'),
+        );
+    }
+
+    public function test_create_product_can_save_and_open_units_modal_from_form_button(): void
+    {
+        $company = Company::factory()->create();
+        $admin = User::factory()->withCompany($company, CompanyRole::Admin)->create();
+        $this->setUpTenant($company, $admin);
+
+        Livewire::test(CreateProduct::class)
+            ->assertDontSeeText('Gerenciar unidades')
+            ->fillForm(['manages_serials' => true])
+            ->assertSeeText('Gerenciar unidades');
+
+        $component = Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'sku' => '0045',
+                'name' => 'Produto criado pelo modal',
+                'unit' => 'un',
+                'cost_cents' => '10,00',
+                'price_cents' => '20,00',
+                'manages_serials' => true,
+            ])
+            ->call('createAndOpenUnits')
+            ->assertHasNoFormErrors()
+            ->assertRedirect();
+
+        $product = Product::query()->where('sku', '0045')->firstOrFail();
+        $redirect = $component->effects['redirect'] ?? null;
+
+        $this->assertNotNull($redirect);
+        $this->assertStringContainsString('/products/'.$product->getRouteKey().'/edit', $redirect);
+        $this->assertStringContainsString('action=manageUnits', $redirect);
+        $this->assertStringContainsString('schemaComponent', $redirect);
     }
 
     public function test_unit_field_lists_default_units_and_allows_quick_creating_measurement_units(): void

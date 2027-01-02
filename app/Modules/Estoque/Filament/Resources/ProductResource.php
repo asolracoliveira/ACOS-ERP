@@ -472,7 +472,37 @@ class ProductResource extends Resource
                         Forms\Components\Toggle::make('manages_serials')
                             ->label('Controla números de série')
                             ->default(false)
-                            ->helperText('Ative e salve para gerenciar o Controle de unidades abaixo.')
+                            ->live()
+                            ->afterLabel([
+                                Action::make('manageUnits')
+                                    ->label('Gerenciar unidades')
+                                    ->icon('heroicon-o-qr-code')
+                                    ->color('gray')
+                                    ->outlined()
+                                    ->button()
+                                    ->visible(fn (Get $get): bool => (bool) $get('manages_serials'))
+                                    ->extraAttributes(function (mixed $record): array {
+                                        $count = $record instanceof Product ? $record->serials()->count() : 0;
+
+                                        return [
+                                            'class' => 'acos-manage-units-btn',
+                                            'data-count' => (string) $count,
+                                            'aria-label' => 'Gerenciar unidades ('.$count.')',
+                                        ];
+                                    })
+                                    ->modalHeading('Controle de unidades')
+                                    ->modalDescription(fn (mixed $record): string => $record instanceof Product
+                                        ? $record->name.' · Código '.$record->sku
+                                        : '')
+                                    ->modalIcon('heroicon-o-qr-code')
+                                    ->modalWidth(Width::SevenExtraLarge)
+                                    ->extraModalWindowAttributes(['class' => 'acos-units-modal'])
+                                    ->modalSubmitAction(false)
+                                    ->modalCancelAction(fn (Action $action): Action => $action->label('Concluir')->color('primary'))
+                                    ->modalContent(fn (mixed $record) => view('filament.resources.products.units-modal', [
+                                        'product' => $record instanceof Product ? $record : null,
+                                    ])),
+                            ])
                             ->columnSpan(self::span(6)),
                         Forms\Components\Select::make('location_units')
                             ->label('Unidades')

@@ -11,6 +11,7 @@ use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class CreateProduct extends CreateRecord
 {
@@ -18,6 +19,8 @@ class CreateProduct extends CreateRecord
     use ManagesProductCategories;
 
     protected static string $resource = ProductResource::class;
+
+    protected bool $openUnitsAfterCreate = false;
 
     public function getTitle(): string|Htmlable
     {
@@ -49,9 +52,31 @@ class CreateProduct extends CreateRecord
         return parent::handleRecordCreation($data);
     }
 
+    public function createAndOpenUnits(): void
+    {
+        $this->openUnitsAfterCreate = true;
+
+        try {
+            $this->create();
+        } catch (ValidationException $exception) {
+            $this->unmountAction();
+
+            throw $exception;
+        } finally {
+            $this->openUnitsAfterCreate = false;
+        }
+    }
+
     protected function getRedirectUrl(): string
     {
-        return ProductResource::getUrl('edit', ['record' => $this->record]);
+        $parameters = ['record' => $this->record];
+
+        if ($this->openUnitsAfterCreate) {
+            $parameters['action'] = 'manageUnits';
+            $parameters['actionContext'] = ['schemaComponent' => 'form.manages_serials'];
+        }
+
+        return ProductResource::getUrl('edit', $parameters);
     }
 
     protected function getCancelFormAction(): Action

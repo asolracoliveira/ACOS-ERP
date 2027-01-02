@@ -5,7 +5,6 @@ namespace App\Modules\Estoque\Filament\Resources\ProductResource\Pages;
 use App\Filament\Concerns\HasCadastroFormLayout;
 use App\Modules\Estoque\Filament\Concerns\ManagesProductCategories;
 use App\Modules\Estoque\Filament\Resources\ProductResource;
-use App\Modules\Estoque\Filament\Resources\ProductResource\RelationManagers\ProductUnitsRelationManager;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -38,16 +37,6 @@ class EditProduct extends EditRecord
     {
         return [
             DeleteAction::make(),
-        ];
-    }
-
-    /**
-     * @return array<class-string>
-     */
-    public function getRelationManagers(): array
-    {
-        return [
-            ProductUnitsRelationManager::class,
         ];
     }
 
